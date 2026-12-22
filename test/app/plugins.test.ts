@@ -1,0 +1,146 @@
+import { afterAll, beforeAll, expect, test } from "@rstest/core";
+import { randomUUID } from "node:crypto";
+import { start, type Thread } from "./host.ts";
+import { review } from "./review.ts";
+import { rpc } from "./rpc.ts";
+
+let app: Awaited<ReturnType<typeof start>>;
+beforeAll(async () => {
+  app = await start();
+});
+afterAll(async () => {
+  await app?.close();
+});
+
+async function withT3(
+  title: string,
+  run: (thread: Thread) => Promise<void>,
+  files?: Record<string, string>,
+) {
+  const thread = await app.open(title, files);
+  try {
+    await run(thread);
+  } finally {
+    await thread.page.close();
+  }
+}
+
+test("Draft action inserts text in the host editor", () =>
+  withT3("draft-action", async ({ page }) => {
+    await page.getByRole("button", { name: "Insert fixture draft" }).click();
+    await page
+      .getByTestId("composer-editor")
+      .filter({ hasText: "Federated draft action" })
+      .waitFor();
+  }));
+
+test("Composer layout counts edits in the host editor", () =>
+  withT3("composer-layout", async ({ page }) => {
+    await page.getByTestId("federated-composer-layout").waitFor();
+    await page.getByTestId("composer-editor").click();
+    await page.keyboard.insertText("Hello");
+    await page
+      .getByTestId("federated-composer-summary")
+      .filter({ hasText: "5 characters · 0 attachments" })
+      .waitFor();
+  }));
+
+test("Follow pauses on the agent's file read and resumes", () =>
+  withT3(
+    "follow",
+    async ({ page }) => {
+      await page.getByRole("button", { name: "Toggle right panel" }).click();
+      await page.getByRole("button", { name: "Follow", exact: true }).click();
+      const panel = page.getByTestId("federated-follow-panel");
+      await panel.getByRole("button", { name: /Read .*notes\.ts/ }).click();
+      await panel.getByRole("region", { name: /notes\.ts/ }).waitFor();
+      await panel.getByRole("button", { name: "Resume" }).click();
+      await panel.getByTestId("follow-status").filter({ hasText: "Following" }).waitFor();
+    },
+    { "notes.ts": "export const note = 22;" },
+  ));
+
+test("PR Lens opens the selected file's diff from its map", () =>
+  withT3("pr-lens", async ({ page, scope, workspaceRoot }) => {
+    await review(page, scope.projectId, workspaceRoot);
+    await page.getByRole("button", { name: "Code", exact: true }).click();
+    await page.getByRole("button", { name: "Review layout" }).click();
+    await page.getByText("PR Lens", { exact: true }).click();
+    const lens = page.getByRole("dialog", { name: "PR Lens workspace" });
+    await lens.getByRole("button", { name: /hello\.ts/ }).click();
+    await lens.getByRole("button", { name: "Open diff" }).click();
+    await page.getByText("export const greeting = 'hello';", { exact: false }).first().waitFor();
+  }));
+
+test("CPA supplies the authenticated loopback model catalog", () =>
+  withT3("cpa", async (thread) => {
+    const config = await rpc(thread, "server.getConfig", {});
+    const proxy = config.providers.find((p: { instanceId: string }) => p.instanceId === "proxy");
+    expect(app.requests).toContain("Bearer test-key");
+    expect(proxy.preparationCatalog).toEqual({
+      selection: "scriptedalchemy/cpa#office",
+      endpoint: 1,
+      modelCount: 1,
+    });
+    expect(proxy.models).toContainEqual(expect.objectContaining({ slug: "suite-model" }));
+  }));
+
+test("Find symbol disables search without the TraceDecay package", () =>
+  withT3("tracedecay-search", async (thread) => {
+    const config = await rpc(thread, "server.getConfig", {});
+    expect(config.featurePlugins).toContainEqual(
+      expect.objectContaining({ pluginId: "example/tracedecay-search", available: false }),
+    );
+    const search = thread.page.getByRole("button", { name: "Symbol search unavailable" });
+    await search.waitFor();
+    expect(await search.isDisabled()).toBe(true);
+  }));
+
+test("Peekaboo reports the missing Mac dependency", () =>
+  withT3("peekaboo", async (thread) => {
+    if (process.platform === "linux") {
+      expect(app.peekabooError).toContain("No companion variant supports linux/");
+      return;
+    }
+    const config = await rpc(thread, "server.getConfig", {});
+    expect(config.featurePlugins).toContainEqual(
+      expect.objectContaining({ pluginId: "t3/peekaboo", available: true }),
+    );
+    await thread.page.goto("/settings/tools");
+    await thread.page.getByRole("button", { name: "Manage access" }).click();
+    await thread.page.getByText(/Install the Peekaboo CLI|Open Peekaboo.app/).waitFor();
+  }));
+
+test("TLA-ts reports the failed invariant and both actions", () =>
+  withT3(
+    "tla-ts",
+    async (thread) => {
+      const { featurePlugins } = await rpc(thread, "server.getConfig", {});
+      const { pluginId, generation, releaseId } = featurePlugins.find(
+        (p: { pluginId: string }) => p.pluginId === "t3/tla-ts",
+      );
+      const result = await rpc(thread, "plugins.invoke", {
+        pluginId,
+        generation,
+        releaseId,
+        operationId: "tla-results",
+        operationVersion: "1",
+        scope: thread.scope,
+        requestId: randomUUID(),
+        input: {},
+      });
+      expect(result.value.models).toEqual([
+        expect.objectContaining({
+          name: "count.tla.ts",
+          status: "violation",
+          property: "small",
+          steps: ["inc", "inc"],
+        }),
+      ]);
+    },
+    {
+      "tla/count.tla.ts": `let n = 0;
+export function inc() { if (n < 2) n++; }
+export function small() { return n < 2; }`,
+    },
+  ));

@@ -1,0 +1,221 @@
+import { spawn, execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import * as fs from "node:fs/promises";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { resolve, join, dirname } from "node:path";
+import { promisify } from "node:util";
+import { chromium } from "playwright";
+import { resolveT3 } from "./release.ts";
+
+const run = promisify(execFile);
+
+async function listen(server: Server) {
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  return (server.address() as AddressInfo).port;
+}
+
+async function serveCPA(resources: AsyncDisposableStack) {
+  const requests: string[] = [];
+  const server = createServer(async (req, res) => {
+    res.setHeader("Connection", "close");
+    if (req.url === "/v1/models") {
+      requests.push(req.headers.authorization ?? "");
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify({ data: [{ id: "suite-model", display_name: "Suite model" }] }));
+      return;
+    }
+    try {
+      const file = resolve("out", "." + req.url);
+      if (!file.startsWith(resolve("out/cpa") + "/")) throw Error();
+      res.setHeader("Access-Control-Allow-Origin", "*");
+      res.setHeader(
+        "Content-Type",
+        file.endsWith(".json") ? "application/json" : "application/javascript",
+      );
+      res.end(await fs.readFile(file));
+    } catch {
+      res.writeHead(404).end();
+    }
+  });
+  const port = await listen(server);
+  resources.use(server);
+  return { proxy: "http://127.0.0.1:" + port, requests };
+}
+
+type Plugin = { kind: string; url: string; slug: string; sha256: string };
+
+export async function start() {
+  const resources = new AsyncDisposableStack();
+  const home = await fs.realpath(await fs.mkdtemp(join(tmpdir(), "plugins-")));
+  resources.defer(() => fs.rm(home, { recursive: true, force: true, maxRetries: 3 }));
+  try {
+    const env: NodeJS.ProcessEnv = {
+      PATH: process.env.PATH,
+      HOME: home,
+      T3CODE_HOME: home,
+      TMPDIR: home,
+    };
+    const registry: { t3code: { ref: string }; plugins: Plugin[] } = JSON.parse(
+      await fs.readFile("out/registry.json", "utf8"),
+    );
+    const bin = await resolveT3(registry.t3code.ref, env, home);
+    const cli = async (...args: string[]) =>
+      (
+        await run(bin, [...args, "--base-dir", home], { cwd: home, env, timeout: 150000 })
+      ).stdout.trim();
+    const { proxy, requests } = await serveCPA(resources);
+    await fs.mkdir(home + "/userdata/cpa", { recursive: true });
+    await fs.writeFile(
+      home + "/userdata/cpa/profiles.json",
+      JSON.stringify({ profiles: { office: { addresses: [proxy], apiKey: "test-key" } } }),
+      { mode: 0o600 },
+    );
+    await fs.writeFile(
+      home + "/userdata/settings.json",
+      JSON.stringify({
+        providerInstances: {
+          fixture: {
+            driver: "acpRegistry",
+            displayName: "Fixture",
+            enabled: true,
+            config: {
+              source: "local",
+              commandPath: process.execPath,
+              commandArgs: [resolve("test/app/agent.ts")],
+            },
+          },
+          proxy: {
+            driver: "codex",
+            displayName: "Suite proxy",
+            enabled: true,
+            config: { binaryPath: "/usr/bin/false", setupMode: "existing" },
+            environment: [
+              {
+                name: "T3CODE_PROVIDER_PREPARATION",
+                value: "scriptedalchemy/cpa#office",
+                sensitive: false,
+              },
+            ],
+          },
+        },
+      }),
+    );
+    let peekabooError = "";
+    for (const { kind, url, slug, sha256 } of registry.plugins) {
+      const path = resolve("out", url);
+      switch (kind) {
+        case "feature":
+          await run("tar", ["-xzf", path, "-C", home]);
+          await cli("plugins", "feature", "add", join(home, slug), "--lock-sha256", sha256);
+          break;
+        case "provider":
+          await cli("plugins", "add", proxy + "/" + url);
+          break;
+        case "companion":
+          try {
+            await cli("plugins", "feature", "enable", path, "--manifest-sha256", sha256);
+          } catch (error) {
+            if (slug !== "peekaboo" || process.platform !== "linux") throw error;
+            peekabooError = String(error);
+          }
+          break;
+        case "memory-planner":
+          env.T3CODE_PROJECT_MEMORY_PLAN = path;
+          break;
+        default:
+          throw Error("Unknown plugin kind: " + kind);
+      }
+    }
+    const socket = createServer();
+    const port = await listen(socket);
+    await socket[Symbol.asyncDispose]();
+    const origin = "http://127.0.0.1:" + port;
+    const watcher = fs.watch(home + "/userdata", { signal: AbortSignal.timeout(150000) });
+    const child = spawn(
+      bin,
+      ["--base-dir", home, "--no-browser", "--host", "127.0.0.1", "--port", String(port)],
+      { cwd: home, env, stdio: "ignore" },
+    );
+    const exit = once(child, "exit");
+    resources.defer(async () => {
+      if (child.pid && child.exitCode === null) {
+        child.kill();
+        const timer = setTimeout(() => child.kill("SIGKILL"), 8000);
+        await exit;
+        clearTimeout(timer);
+      }
+    });
+    await Promise.race([
+      (async () => {
+        for await (const event of watcher) if (event.filename === "server-runtime.json") break;
+      })(),
+      exit.then((status) => {
+        throw Error("T3 exited before ready " + status);
+      }),
+    ]);
+    const state = JSON.parse(await fs.readFile(home + "/userdata/server-runtime.json", "utf8"));
+    if (state.origin !== origin || state.pid !== child.pid)
+      throw Error("Unexpected T3 server in " + home);
+    const { environmentId, orchestrationProtocolVersion } = await (
+      await fetch(origin + "/.well-known/t3/environment")
+    ).json();
+    const { credential } = JSON.parse(await cli("auth", "pairing", "create", "--json"));
+    const browser = await chromium.launch();
+    resources.defer(() => browser.close());
+    const context = await browser.newContext({ baseURL: origin });
+    const auth = await context.request.post("/api/auth/browser-session", { data: { credential } });
+    if (!auth.ok()) throw Error(await auth.text());
+    const storageState = await context.storageState();
+    const open = async (title: string, files: Record<string, string> = {}) => {
+      const workspaceRoot = join(home, "projects", title);
+      await fs.mkdir(workspaceRoot, { recursive: true });
+      await run("git", ["init", "-q"], { cwd: workspaceRoot, env });
+      for (const [file, content] of Object.entries(files)) {
+        const path = join(workspaceRoot, file);
+        await fs.mkdir(dirname(path), { recursive: true });
+        await fs.writeFile(path, content);
+      }
+      const projectId = randomUUID();
+      const created = await context.request.post("/api/projects/mutate", {
+        data: { type: "project.create", projectId, title, commandId: randomUUID(), workspaceRoot },
+      });
+      if (!created.ok()) throw Error(await created.text());
+      const result = JSON.parse(
+        await cli(
+          "thread",
+          "start",
+          workspaceRoot,
+          "Hello",
+          "--provider",
+          "fixture",
+          "--model",
+          "default",
+          "--wait",
+          "--json",
+        ),
+      );
+      if (result.status !== "completed") throw Error("Thread ended with status " + result.status);
+      const page = await browser.newPage({
+        baseURL: origin,
+        storageState,
+        viewport: { width: 1600, height: 960 },
+      });
+      await page.goto("/" + environmentId + "/" + result.threadId);
+      return {
+        page,
+        workspaceRoot,
+        scope: { projectId, environmentId, threadId: result.threadId },
+        protocol: orchestrationProtocolVersion,
+      };
+    };
+    return { open, close: () => resources.disposeAsync(), requests, peekabooError };
+  } catch (e) {
+    await resources.disposeAsync();
+    throw e;
+  }
+}
+export type Thread = Awaited<ReturnType<Awaited<ReturnType<typeof start>>["open"]>>;
