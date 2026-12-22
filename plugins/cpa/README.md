@@ -6,7 +6,7 @@ The provider instance retains its identity in T3. Give a dedicated instance a re
 
 ## Install
 
-CPA 2.1 uses T3's format 2 provider preparations. To install or update an account that already uses CPA, register the versioned descriptor on the T3 server and restart the desktop app or server. Reload any web clients. Keep the existing server profiles and provider selections.
+CPA 3.0 requires a T3 server with version 2 provider preparations and plugin settings. Keep CPA 2.1 on older servers. To install or update an account that already uses CPA, register the versioned descriptor on the T3 server and restart the desktop app or server. Reload any web clients. Keep the existing server profiles and provider selections.
 
 ```sh
 t3 plugins add <provider.json URL>
@@ -21,17 +21,17 @@ Serve `provider.json`, `node/` and `web/` from the build together under a versio
 
 ## Configure the server
 
-1. In the state directory of the T3 server that runs the provider, create a private directory named `cpa` (mode 0700 on Unix). The default server state directory is under the T3 home at `userdata`.
-2. Copy [profiles.example.json](profiles.example.json) to `cpa/profiles.json` there. Set the file mode to 0600 on Unix. The plugin rejects group or world permissions on that file. On Windows restrict access to the server account.
-3. Replace the example addresses with one to four trusted origins and fill in the CPA client key on the server. All origins in the profile must be trusted to receive that key. Keep the file private and outside this package. Choose public names for profiles and alternate orders. T3 sends those names to clients.
-4. Start or restart that T3 server. Under **Settings → Providers**, open the intended unmanaged Codex or Claude Code instance. Choose **Setup → Provider preparation → CLIProxyAPI · office**. This uses the order in the example. Choosing **CLIProxyAPI · office-backup-first** instead checks the second address first. A single update selects the plugin and the order.
-5. Enable the instance. **Endpoint 2 · Startup catalog (1)** means the second address in the selected order answered and supplied one model ID. Check provider status separately before sending a request. A successful catalog read does not establish driver readiness or verify billing.
+1. Open **Settings → Plugins → CLIProxyAPI** on the environment that runs your accounts.
+2. Add a server name, its URL and an API key or secret reference. Only add backup URLs you trust with the same key. Save and test the connection.
+3. In **Settings → Providers**, choose that server under **Provider preparation** on an unmanaged Codex or Claude Code account. Enable the account and check its status before sending a request.
 
 ## Choose and recover a route
 
-The optional `orders` object maps public names to lists of positions starting at 1. For example, `[2, 1]` tries the backup then the primary, while `[2]` limits that choice to the backup. Neither requires copying the key or pasting a URL into T3. Add another profile for a different key. Use up to 64 unique names across the file. A name starts with a letter or digit and can include dots, hyphens and underscores, up to 64 characters. The complete file must fit in 64 KiB. An invalid file publishes no choices.
+CPA tries the primary URL and up to three backups in order. A connection test checks the model catalog from the T3 server. It cannot verify billing or driver readiness. Saved edits take effect when the account has no active sessions. Renaming a server keeps existing account selections.
 
-- If a catalog is temporarily unavailable, disable and re-enable the instance to probe again. Refresh checks the existing driver. Restart the server after editing the file to reload the choice list.
+On upgrade, CPA imports a private `cpa/profiles.json` once, including a separate server for each alternate order. Keep Unix file permissions at 0600 for import. After import manage servers in Settings. Changes to the file are ignored, even after removing all servers. Keep a private backup if you plan to roll back.
+
+- If a catalog is temporarily unavailable, disable and re-enable the instance to probe again.
 - If a selected profile or plugin disappears, the instance stays unavailable. Restore it or explicitly choose another route. Choose **Off** to return to the original account. Disable automated work before changing an instance's destination.
 - A v1 development selection needs explicit reselection in v2. Old plain profile or URL variables are ignored and can be removed from the environment. The plugin does not migrate the fork's native proxy settings.
 

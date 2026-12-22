@@ -91,7 +91,11 @@ export async function installedRemote(t, distribution, setup) {
       selection,
       async (release) => {
         const remote = await loadNodePluginArtifact(
-          { pluginId: release.pluginId, releaseId: release.releaseId, artifact: release.artifacts.node },
+          {
+            pluginId: release.pluginId,
+            releaseId: release.releaseId,
+            artifact: release.artifacts.node,
+          },
           providerNodeShares,
         );
         if (release.pluginId === pluginId) providerPlugin = remote.providerPlugin;
@@ -101,13 +105,20 @@ export async function installedRemote(t, distribution, setup) {
       { stateDir: scratch, fs: yield* FileSystem.FileSystem, path: yield* Path.Path },
     );
   });
-  const catalog = await Effect.runPromise(
-    (layer ? load.pipe(Effect.provide(layer)) : load).pipe(Effect.provide(platform)),
-  );
+  const { layerTest } = await serverModule('config');
+  const reload = () =>
+    Effect.runPromise(
+      (layer ? load.pipe(Effect.provide(layer)) : load).pipe(
+        Effect.provide(layerTest(scratch, scratch)),
+        Effect.provide(platform),
+      ),
+    );
+  const catalog = await reload();
   assert.ok(catalog.providerPlugins.some((plugin) => plugin.pluginId === pluginId && plugin.available));
   const { release } = selected;
   return {
     catalog,
+    reload,
     release,
     readWebManifest: () => readWebManifest(release),
     providerPlugin,

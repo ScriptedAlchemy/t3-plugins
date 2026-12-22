@@ -1,3 +1,7 @@
+import type {
+  ProviderPreparationSettings,
+  ProviderPreparationSettingsHooks,
+} from '@t3tools/plugin-api/provider-preparation';
 import * as Effect from 'effect/Effect';
 import * as FileSystem from 'effect/FileSystem';
 import * as Path from 'effect/Path';
@@ -5,6 +9,9 @@ import { ProviderHost } from 't3_api/provider-host';
 
 type Profile = { addresses: string[]; apiKey: string };
 type Catalog = { models: [string, ...string[]]; displayNames: [string, string][] };
+
+class InsecureAddress extends Error {}
+const isLoopback = (url: URL) => ['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname);
 
 function origin(value: unknown, allowInsecure: boolean): string {
   if (
@@ -14,17 +21,12 @@ function origin(value: unknown, allowInsecure: boolean): string {
   )
     throw new Error('Invalid endpoint');
   const url = new URL(value);
-  if (
-    url.protocol === 'http:' &&
-    !['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname) &&
-    !allowInsecure
-  ) {
-    throw new Error('Use HTTPS outside loopback');
+  if (url.protocol === 'http:' && !isLoopback(url) && !allowInsecure) {
+    throw new InsecureAddress();
   }
   return url.origin;
 }
 
-// Names are public. Destinations, ordering and keys never come from the client.
 function decodeProfiles(json: string) {
   const { profiles } = JSON.parse(json);
   const choices = new Map<string, Profile>();
@@ -113,15 +115,23 @@ function isCatalogText(value: unknown): value is string {
   );
 }
 
+class CatalogError extends Error {}
+
 async function catalog(address: string, apiKey: string, signal: AbortSignal): Promise<Catalog> {
   const response = await fetch(address + '/v1/models', {
     redirect: 'error',
     signal,
     headers: { Authorization: 'Bearer ' + apiKey },
+  }).catch(() => {
+    throw new CatalogError('The server did not answer.');
   });
   if (!response.ok || !response.body) {
     await response.body?.cancel();
-    throw new Error('Catalog unavailable');
+    throw new CatalogError(
+      response.status === 401 || response.status === 403
+        ? 'The server answered but refused the key.'
+        : 'The server answered but did not return a model list.',
+    );
   }
   const reader = response.body.getReader();
   const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -144,22 +154,108 @@ async function catalog(address: string, apiKey: string, signal: AbortSignal): Pr
   const displayNames = new Map<string, string>();
   for (const entry of data) {
     const id = entry?.id;
-    if (!isCatalogText(id)) continue;
+    if (!isCatalogText(id) || id.includes(apiKey)) continue;
     ids.add(id);
     const name = typeof entry.display_name === 'string' ? entry.display_name.trim() : '';
-    if (isCatalogText(name) && name !== id && !displayNames.has(id)) displayNames.set(id, name);
+    if (isCatalogText(name) && !name.includes(apiKey) && name !== id && !displayNames.has(id))
+      displayNames.set(id, name);
   }
   const [first, ...rest] = ids;
-  if (!first) throw new Error('Empty catalog');
+  if (!first) throw new CatalogError('The server accepted the key but lists no models.');
   return { models: [first, ...rest], displayNames: [...displayNames] };
 }
 
-export function probeCatalog(address: string, apiKey: string) {
+function probe(address: string, apiKey: string) {
   return Effect.tryPromise({
     try: (signal) => catalog(address, apiKey, signal),
-    catch: () => 'CPA catalog unavailable.',
+    catch: (error) =>
+      error instanceof CatalogError ? error.message : 'The server did not return a valid model list.',
   }).pipe(
     Effect.timeout('1500 millis'),
-    Effect.orElseSucceed(() => undefined),
+    Effect.catch((error) => Effect.succeed(typeof error === 'string' ? error : 'The server did not answer.')),
   );
 }
+
+export function probeCatalog(address: string, apiKey: string) {
+  return probe(address, apiKey).pipe(
+    Effect.map((result) => (typeof result === 'string' ? undefined : result)),
+  );
+}
+
+const importRows = Effect.fn('CPA.importRows')(
+  function* (stateDir: string) {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    if (!(yield* fs.exists(path.join(stateDir, 'cpa', 'profiles.json')))) return [];
+    const profiles = yield* readProfiles(stateDir);
+    return Array.from(profiles, ([id, { addresses, apiKey }]) => ({
+      id,
+      values: {
+        name: id,
+        addresses: addresses.join('\n'),
+        apiKey,
+        allowInsecureHttp: addresses.some(
+          (address) => address.startsWith('http:') && !isLoopback(new URL(address)),
+        ),
+      },
+    }));
+  },
+  Effect.mapError(() => 'Cannot import CPA profiles.'),
+);
+
+function parseServer({ row }: ProviderPreparationSettings): Profile | string {
+  if (!row || typeof row.addresses !== 'string') return 'Enter a server address.';
+  const urls = row.addresses
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (!urls.length || urls.length > 4) return 'Enter one to four server addresses.';
+  const addresses = [];
+  for (const value of urls) {
+    try {
+      addresses.push(origin(value, row.allowInsecureHttp === true));
+    } catch (error) {
+      return error instanceof InsecureAddress
+        ? 'Confirm that this server may receive the key over unencrypted HTTP.'
+        : 'Invalid address. Enter an HTTP or HTTPS origin, optionally ending in /v1.';
+    }
+  }
+  if (new Set(addresses).size !== addresses.length) return 'Remove duplicate server addresses.';
+  if (typeof row.apiKey !== 'string' || !/^[\x21-\x7e]{1,4096}$/u.test(row.apiKey))
+    return 'Enter a valid API key.';
+  return { addresses, apiKey: row.apiKey };
+}
+
+export const configuredProfile = Effect.fn('CPA.configuredProfile')(function* (
+  settings: ProviderPreparationSettings,
+) {
+  const profile = parseServer(settings);
+  if (typeof profile === 'string') return yield* Effect.fail(profile);
+  return profile;
+});
+
+export const settingsHooks = {
+  importRows,
+  importNotice: 'Imported cpa/profiles.json. Manage servers here now. Changes to that file are ignored.',
+  validate(settings) {
+    const result = parseServer(settings);
+    return typeof result === 'string' ? result : undefined;
+  },
+  test: Effect.fn('CPA.test')(function* (settings: ProviderPreparationSettings) {
+    const profile = yield* configuredProfile(settings);
+    let message = 'The server did not answer.';
+    for (const [index, address] of profile.addresses.entries()) {
+      const result = yield* probe(address, profile.apiKey);
+      if (typeof result === 'string') {
+        message = result;
+        continue;
+      }
+      const count = result.models.length;
+      return {
+        ok: true,
+        message: `Server ${index + 1} answered and accepted the key. It lists ${count} model${count === 1 ? '' : 's'}.`,
+      };
+    }
+    return { ok: false, message };
+  }),
+} satisfies ProviderPreparationSettingsHooks;

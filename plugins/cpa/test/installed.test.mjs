@@ -17,7 +17,7 @@ test(
   'the installed Node remote loads through the provider catalog without taking ownership of a driver',
   { skip: !t3, timeout: 60000 },
   async (t) => {
-    const { release, catalog, readWebManifest } = await installedRemote(
+    const { release, catalog, readWebManifest, scratch, reload } = await installedRemote(
       t,
       process.env.CPA_TEST_DISTRIBUTION,
       async (scratch) => {
@@ -60,6 +60,13 @@ test(
       JSON.stringify(catalog.providerPlugins),
       /fixture-key|private.example|standby.example/,
     );
+    const saved = catalog.preparedInputs.pluginSettings.get(release.pluginId).read();
+    assert.deepEqual(saved.lists.servers[1].values.apiKey, { saved: true });
+    assert.equal(saved.lists.servers[1].values.addresses, 'https://standby.example\nhttps://private.example');
+    assert.doesNotMatch(JSON.stringify(saved), /fixture-key/);
+    await writeFile(join(scratch, 'cpa/profiles.json'), '{"profiles":{}}');
+    const restarted = await reload();
+    assert.deepEqual(restarted.preparedInputs.pluginSettings.get(release.pluginId).read(), saved);
     assert.equal(plugin.available, true);
     assert.ok(catalog.owners.every((owner) => owner.pluginId === 't3/builtin'));
     for (const kind of ['codex', 'claudeAgent']) {
