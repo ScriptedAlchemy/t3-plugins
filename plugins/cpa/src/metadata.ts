@@ -3,7 +3,7 @@ import type { ProviderPreparationDeclaration } from '@t3tools/plugin-api/provide
 
 export const identity = {
   pluginId: 'scriptedalchemy/cpa',
-  releaseId: 'cpa-v2.1.0',
+  releaseId: 'cpa-v3.0.0',
   hostApiVersion: '1',
 } as const;
 
@@ -27,10 +27,40 @@ export const claudeOverrides = {
 
 export const declaration = {
   localId: 'route',
-  version: '1',
+  version: '2',
   order: 100,
   optIn: true,
   presets: true,
+  settings: [
+    {
+      type: 'list',
+      key: 'servers',
+      label: 'Servers',
+      description:
+        'Try addresses in order. All addresses must be trusted to receive your key. Changes apply when the account has no active sessions.',
+      displayNameField: 'name',
+      testable: true,
+      fields: [
+        { type: 'text', key: 'name', label: 'Server name', required: true },
+        {
+          type: 'text',
+          key: 'addresses',
+          multiline: true,
+          description: 'Enter up to four URLs, one per line, in the order to try them.',
+          label: 'Server URLs',
+          placeholder: 'http://127.0.0.1:8317',
+          required: true,
+        },
+        { type: 'secret', key: 'apiKey', label: 'API key', required: true },
+        {
+          type: 'boolean',
+          key: 'allowInsecureHttp',
+          label: 'Allow unencrypted HTTP outside this machine',
+          description: 'Anyone on the network path could read your key and messages.',
+        },
+      ],
+    },
+  ],
   driverKinds: [ProviderDriverKind.make('codex'), ProviderDriverKind.make('claudeAgent')],
   configFields: ['setupMode', 'launchArgs', 'customModels'],
   environmentNames: [

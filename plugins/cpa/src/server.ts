@@ -11,7 +11,7 @@ import * as Schema from 'effect/Schema';
 import type * as FileSystem from 'effect/FileSystem';
 import type * as Path from 'effect/Path';
 import { claudeOverrides, codexKey, codexOverrides, declaration, identity } from './metadata.ts';
-import { readProfile, probeCatalog, listPresets } from './profiles.ts';
+import { readProfile, probeCatalog, listPresets, configuredProfile, settingsHooks } from './profiles.ts';
 
 const validPatch = Schema.is(ProviderPreparationPatch);
 const quote = (arg: string) => '"' + arg.replace(/["\\$`]/gu, '\\$&') + '"';
@@ -56,7 +56,7 @@ const prepare = Effect.fn('CPA.prepare')(function* (request: ProviderPreparation
     )
   )
     return yield* Effect.fail('Remove conflicting launch settings.');
-  const profile = yield* readProfile(name);
+  const profile = yield* request.settings ? configuredProfile(request.settings) : readProfile(name);
   // A catalog can fit the HTTP limit yet exceed the host's launch budget.
   // Try the next configured address only during discovery, never for generation.
   for (const [index, address] of profile.addresses.entries()) {
@@ -89,5 +89,5 @@ export const providerPlugin = {
   ...identity,
   target: 'node',
   providers: [],
-  preparations: [{ declaration, prepare, listPresets }],
+  preparations: [{ declaration, prepare, listPresets, settings: settingsHooks }],
 } satisfies ServerProviderPlugin<ProviderHost | FileSystem.FileSystem | Path.Path>;

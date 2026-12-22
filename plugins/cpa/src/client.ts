@@ -11,8 +11,7 @@ export const providerPlugin = {
       label: 'CLIProxyAPI',
       description:
         'Proxy charges may apply. Use unmanaged Codex or Claude Code. To retry, disable and re-enable this instance.',
-      emptyDescription:
-        'Ask the server operator to configure cpa/profiles.json and restart T3 to load the profiles.',
+      emptyDescription: 'Add a server under Settings → Plugins → CLIProxyAPI.',
     },
   ],
 } satisfies ClientProviderPlugin;
