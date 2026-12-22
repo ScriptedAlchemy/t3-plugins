@@ -36,7 +36,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REQUESTED: ${{ inputs.t3code_ref }}
         run: |
-          ref="${REQUESTED:-$(gh release list -R "$T3CODE_REPOSITORY" --limit 1 --json tagName --jq '.[0].tagName')}"
+          ref="${REQUESTED:-$(gh release list -R "$T3CODE_REPOSITORY" --limit 30 --json tagName --jq 'map(.tagName | select(test("^v[0-9]")))[0] // ""')}"
+          # The repository also publishes releases that are not the app.
           test -n "$ref"
           echo "T3CODE_REF=$ref" >> "$GITHUB_ENV"
 
