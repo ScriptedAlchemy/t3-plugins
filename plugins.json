@@ -11,7 +11,7 @@
     "kind": "feature",
     "title": "PR Lens",
     "description": "Adds a review map with diagrams to the Code tab of a pull request.",
-    "copiedFrom": "6222212bbdc003639e47868ef606ccfcb6584fd9"
+    "copiedFrom": "5c719c4d2e50b3b24cc212f5e882c92dd7a11221"
   },
   {
     "slug": "follow",
