@@ -1,0 +1,58 @@
+[
+  {
+    "slug": "cpa",
+    "kind": "provider",
+    "source": "plugins/cpa",
+    "title": "CLIProxyAPI",
+    "description": "Run a Codex or Claude Code account through your own CLIProxyAPI server."
+  },
+  {
+    "slug": "pr-lens",
+    "kind": "feature",
+    "title": "PR Lens",
+    "description": "Adds a review map with diagrams to the Code tab of a pull request."
+  },
+  {
+    "slug": "follow",
+    "kind": "feature",
+    "title": "Follow",
+    "description": "Adds a panel that shows the file, browser tab, device, or pull request the agent is working on."
+  },
+  {
+    "slug": "composer-layout",
+    "kind": "feature",
+    "title": "Composer layout",
+    "description": "Adds a compact composer and an optional plain-text editor."
+  },
+  {
+    "slug": "draft-action",
+    "kind": "feature",
+    "title": "Draft action",
+    "description": "Sample plugin. Adds a toolbar button that inserts a draft and a check that runs before you send."
+  },
+  {
+    "slug": "tracedecay-search",
+    "kind": "feature",
+    "title": "Find symbol",
+    "description": "Search the current checkout for a symbol from the composer. Needs a TraceDecay package on the server.",
+    "platforms": ["darwin-arm64", "linux-x64", "win32-x64"]
+  },
+  {
+    "slug": "peekaboo",
+    "kind": "companion",
+    "title": "Peekaboo",
+    "description": "Lets an agent see a Mac window you select and click in it. Needs the Peekaboo app."
+  },
+  {
+    "slug": "tla-ts",
+    "kind": "companion",
+    "title": "TLA-ts",
+    "description": "Checks the TLA-ts models in your checkout and gives the agent any counterexample."
+  },
+  {
+    "slug": "memory-plan",
+    "kind": "memory-planner",
+    "title": "Memory planner",
+    "description": "The default planner for automatic memory recall, as a separate build. T3 Code already includes it."
+  }
+]

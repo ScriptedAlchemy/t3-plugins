@@ -1,0 +1,9 @@
+{
+  "profiles": {
+    "office": {
+      "addresses": ["https://primary.example", "https://backup.example"],
+      "apiKey": "",
+      "orders": { "office-backup-first": [2, 1] }
+    }
+  }
+}

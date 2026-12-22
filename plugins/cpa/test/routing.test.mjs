@@ -1,0 +1,242 @@
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import * as NodeServices from '@effect/platform-node/NodeServices';
+import { ProviderHost } from '@t3tools/provider-core/server/ProviderHost';
+import { ProviderPreparationPatch } from '@t3tools/plugin-api/provider-preparation';
+import { tokenizeCliArgs } from '@t3tools/shared/cliArgs';
+import * as Effect from 'effect/Effect';
+import * as Schema from 'effect/Schema';
+import { providerPlugin } from '../src/server.ts';
+
+const key = 'offline-sample';
+const reply = (data) => (_req, res) => res.end(JSON.stringify({ data }));
+
+async function endpoint(t, handler) {
+  const hits = [];
+  const server = createServer((req, res) => {
+    hits.push([req.method, req.url, req.headers.authorization]);
+    handler(req, res);
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  return { url: 'http://127.0.0.1:' + server.address().port, hits };
+}
+
+async function profile(t, entries, mode = 0o600) {
+  const stateDir = await mkdtemp(join(tmpdir(), 'cpa-route-'));
+  t.after(() => rm(stateDir, { recursive: true, force: true }));
+  await mkdir(join(stateDir, 'cpa'));
+  await writeFile(join(stateDir, 'cpa/profiles.json'), JSON.stringify({ profiles: entries }), { mode });
+  if (mode !== 0o600) await chmod(join(stateDir, 'cpa/profiles.json'), mode);
+  return (driverKind, config = {}, presetId = 'default') =>
+    Effect.runPromise(
+      providerPlugin.preparations[0]
+        .prepare({ instanceId: 'example', driverKind, presetId, environment: [], config })
+        .pipe(
+          Effect.provideService(ProviderHost, { paths: { stateDir } }),
+          Effect.provide(NodeServices.layer),
+          Effect.map(Schema.decodeUnknownSync(ProviderPreparationPatch)),
+        ),
+    );
+}
+
+test('Codex probes in order, preserves quoted arguments and routes the catalog and exec to one origin', async (t) => {
+  const denied = await endpoint(t, (_, res) => res.writeHead(401).end());
+  const good = await endpoint(
+    t,
+    reply([{ id: 'my/model' }, { id: 'my/model' }, null, { id: 'm'.repeat(256) }, { id: 'm'.repeat(257) }]),
+  );
+  const unused = await endpoint(t, reply([{ id: 'wrong' }]));
+  const run = await profile(t, {
+    default: { addresses: [denied.url, good.url + '/v1/', unused.url], apiKey: key },
+  });
+  const result = await run('codex', { launchArgs: '--flag "two words" -- unused' });
+  for (const server of [denied, good])
+    assert.deepEqual(server.hits, [['GET', '/v1/models', 'Bearer ' + key]]);
+  assert.deepEqual(unused.hits, []);
+  assert.deepEqual(result.config.customModels, ['my/model', 'm'.repeat(256)]);
+  assert.deepEqual(result.catalog, { endpoint: 2, models: ['my/model', 'm'.repeat(256)] });
+  const args = tokenizeCliArgs(result.config.launchArgs);
+  assert.deepEqual(args.slice(0, 2), ['--flag', 'two words']);
+  assert.deepEqual(args.slice(-2), ['--', 'unused']);
+  assert.deepEqual(args.slice(2, 5), ['-c', 'model_provider="t3_cli_proxy"', '-c']);
+  assert.ok(args[5].includes('base_url="' + good.url + '/v1"'));
+  assert.ok(args[5].includes('model_catalog_url="' + good.url + '/v1/models"'));
+  assert.ok(!JSON.stringify(result.config).includes(key));
+  assert.ok(!result.continuationKey.includes(key));
+  assert.deepEqual(
+    result.environment.filter((item) => item.sensitive),
+    [{ name: 'T3_CLI_PROXY_API_KEY', value: key, sensitive: true }],
+  );
+});
+
+test('display names never change the exact endpoint IDs or the driver configuration', async (t) => {
+  const id = 'traex/gpt-6.2-sol';
+  const label = 'GPT 6.2 Sol · TraeX · 1M';
+  const server = await endpoint(
+    t,
+    reply([
+      { id },
+      { id, display_name: '  ' + label + '  ', context_length: 1000000 },
+      { id, display_name: 'Conflicting duplicate' },
+      { id: 'gpt-6.2-sol' },
+      { id: 'claude-opus-5-5', display_name: 'claude-opus-5-5' },
+      { id: 'blank', display_name: '   ' },
+      { id: 'invalid', display_name: 1 },
+      { id: 'control', display_name: 'invalid\nlabel' },
+      { id: 'long', display_name: 'x'.repeat(257) },
+      { id: ' invalid', display_name: 'Invalid ID' },
+      { id: 'bad\u0085id', display_name: 'Invalid control character' },
+    ]),
+  );
+  const run = await profile(t, { default: { addresses: [server.url], apiKey: key } });
+  const models = [id, 'gpt-6.2-sol', 'claude-opus-5-5', 'blank', 'invalid', 'control', 'long'];
+  for (const driver of ['codex', 'claudeAgent']) {
+    const patch = await run(driver);
+    assert.deepEqual(patch.catalog, { endpoint: 1, models, displayNames: [[id, label]] });
+    assert.deepEqual(patch.config.customModels, models);
+  }
+});
+
+test('optional labels cannot push a usable endpoint over the launch budget', async (t) => {
+  const data = Array.from({ length: 300 }, (_, n) => ({ id: 'm' + n, display_name: 'x'.repeat(256) }));
+  const first = await endpoint(t, reply(data));
+  const backup = await endpoint(t, reply([{ id: 'other' }]));
+  const run = await profile(t, { default: { addresses: [first.url, backup.url], apiKey: key } });
+  const patch = await run('codex');
+  assert.deepEqual(patch.catalog, { endpoint: 1, models: data.map(({ id }) => id) });
+  assert.deepEqual(backup.hits, []);
+});
+
+test('Claude uses the selected server profile and ignores a redirect and an empty catalog', async (t) => {
+  const unused = await endpoint(t, reply([{ id: 'wrong' }]));
+  const redirect = await endpoint(t, (_, res) =>
+    res.writeHead(302, { location: unused.url + '/v1/models' }).end(),
+  );
+  const empty = await endpoint(t, reply([]));
+  const good = await endpoint(t, reply([{ id: 'claude-test' }]));
+  const run = await profile(t, {
+    default: { addresses: [unused.url], apiKey: key },
+    office: { addresses: [redirect.url, empty.url, good.url], apiKey: key },
+  });
+  const patch = await run('claudeAgent', {}, 'office');
+  const env = Object.fromEntries(patch.environment.map((row) => [row.name, row.value]));
+  assert.equal(env.ANTHROPIC_BASE_URL, good.url);
+  assert.equal(env.ANTHROPIC_AUTH_TOKEN, key);
+  assert.equal(env.ANTHROPIC_API_KEY, '');
+  assert.equal(env.CLAUDE_CODE_USE_BEDROCK, '0');
+  assert.equal(env.CLAUDE_CODE_OAUTH_TOKEN, '');
+  assert.deepEqual(patch.config.customModels, ['claude-test']);
+  assert.deepEqual(unused.hits, []);
+  assert.equal(redirect.hits.length, 1);
+  assert.equal(empty.hits.length, 1);
+});
+
+test('invalid profiles and incompatible instances never probe an endpoint', async (t) => {
+  const good = await endpoint(t, reply([{ id: 'ignored' }]));
+  const run = await profile(t, {
+    default: { addresses: [good.url], apiKey: key },
+  });
+  for (const value of ['bad', 'blank', 'excessive', 'http', '../default', 'missing', 'constructor']) {
+    await assert.rejects(run('codex', {}, value));
+  }
+  await assert.rejects(run('codex', { setupMode: 'managed' }));
+  for (const launchArgs of [
+    '-c model_provider=other',
+    '-pother',
+    '-cmodel_provider=other',
+    '--config "model_provider = other"',
+  ])
+    await assert.rejects(run('codex', { launchArgs }));
+  await assert.rejects(run('claudeAgent', { launchArgs: '--settings custom.json' }));
+  await assert.rejects(run('unknown'));
+  assert.deepEqual(good.hits, []);
+});
+
+test('unavailable catalogs fail without leaking response details or using a default route', async (t) => {
+  const invalid = await endpoint(t, (_, res) => res.end(key));
+  const unavailable = await endpoint(t, (_, res) => res.writeHead(503).end());
+  const run = await profile(t, { default: { addresses: [invalid.url, unavailable.url], apiKey: key } });
+  await assert.rejects(run('codex'), (error) => typeof error === 'string' && !error.includes(key));
+  assert.equal(invalid.hits.length, 1);
+  assert.equal(unavailable.hits.length, 1);
+});
+
+test('a preset can change the order or subset without accepting client destinations', async (t) => {
+  const first = await endpoint(t, reply([{ id: 'first' }]));
+  const second = await endpoint(t, reply([{ id: 'second' }]));
+  const outside = await endpoint(t, reply([{ id: 'outside' }]));
+  const run = await profile(t, {
+    default: { addresses: [first.url, second.url], apiKey: key, orders: { backup: [2, 1], only: [2] } },
+  });
+  await assert.rejects(run('claudeAgent', {}, first.url + ', ' + outside.url));
+  assert.deepEqual(outside.hits, []);
+  for (const preset of ['backup', 'only']) {
+    const result = await run('claudeAgent', {}, preset);
+    assert.deepEqual(result.catalog, { models: ['second'], endpoint: 1 });
+  }
+  assert.equal(second.hits.length, 2);
+  assert.deepEqual(first.hits, []);
+});
+
+test('an invalid file never supplies an ambiguous or partial set of routes', async (t) => {
+  const good = await endpoint(t, reply([{ id: 'unused' }]));
+  for (const invalid of [
+    { addresses: [good.url, good.url + '/unexpected'] },
+    { apiKey: '' },
+    { addresses: Array(5).fill(good.url) },
+    { addresses: ['http://proxy.invalid'] },
+    { orders: { backup: [2] } },
+    { orders: { default: [1] } },
+    { orders: { backup: [1, 1] } },
+    { orders: { backup: ['1'] } },
+  ]) {
+    const run = await profile(t, { default: { addresses: [good.url], apiKey: key, ...invalid } });
+    await assert.rejects(run('codex'));
+  }
+  assert.deepEqual(good.hits, []);
+});
+
+test(
+  'a shared profile file is rejected before checking the catalog',
+  { skip: process.platform === 'win32' },
+  async (t) => {
+    const good = await endpoint(t, reply([{ id: 'unused' }]));
+    const run = await profile(t, { default: { addresses: [good.url], apiKey: key } }, 0o644);
+    await assert.rejects(run('claudeAgent'), (error) => typeof error === 'string');
+    assert.deepEqual(good.hits, []);
+  },
+);
+
+test(
+  'a stalled or oversized catalog cannot keep a usable backup out of service',
+  { timeout: 10000 },
+  async (t) => {
+    const stalled = await endpoint(t, () => {});
+    const large = await endpoint(t, reply([{ id: 'oversized' }, { id: 'x'.repeat(1024 * 1024) }]));
+    // A valid list can fit in the HTTP response but exceed T3's provider patch budget.
+    const crowded = await endpoint(
+      t,
+      reply(Array.from({ length: 200 }, (_, n) => ({ id: 'x'.repeat(190) + n }))),
+    );
+    const good = await endpoint(t, reply([{ id: 'usable' }]));
+    const run = await profile(t, {
+      default: { addresses: [stalled.url, large.url, crowded.url, good.url], apiKey: key },
+    });
+    const patch = await run('codex');
+    assert.deepEqual(patch.config.customModels, ['usable']);
+    assert.deepEqual(
+      [stalled, large, crowded, good].map((server) => server.hits.length),
+      [1, 1, 1, 1],
+    );
+  },
+);

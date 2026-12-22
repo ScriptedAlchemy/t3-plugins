@@ -1,0 +1,132 @@
+name: Publish plugins
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      t3code_ref:
+        description: T3 Code tag, branch, or commit to build against. Defaults to the latest release.
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.event_name == 'pull_request' && github.ref || 'site' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  T3CODE_REPOSITORY: ScriptedAlchemy/t3code
+
+jobs:
+  # Runs third-party build code, so it gets no write access.
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Choose the T3 Code version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.t3code_ref }}
+        run: |
+          ref="${REQUESTED:-$(gh release list -R "$T3CODE_REPOSITORY" --limit 1 --json tagName --jq '.[0].tagName')}"
+          test -n "$ref"
+          echo "T3CODE_REF=$ref" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.T3CODE_REPOSITORY }}
+          ref: ${{ env.T3CODE_REF }}
+          path: t3code
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: t3code/package.json
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: t3code/package.json
+          cache: pnpm
+          cache-dependency-path: t3code/pnpm-lock.yaml
+
+      - name: Install T3 Code dependencies
+        working-directory: t3code
+        run: >-
+          pnpm install --frozen-lockfile --ignore-scripts
+          --filter "./packages/plugin-*..." --filter "@t3tools/provider-fixture..."
+          --filter "@t3tools/scripts..." --filter "t3..."
+
+      - name: Build every plugin
+        run: node scripts/build.mjs t3code out
+
+      - name: Test CPA through the T3 plugin loader
+        working-directory: plugins/cpa
+        env:
+          T3_ROOT: ${{ github.workspace }}/t3code
+        run: node --test test/*.test.mjs
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugins
+          path: out/
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plugins
+          path: out
+
+      # gh-pages holds every published build. Main holds only source.
+      - name: Add this build to the published site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git fetch --depth 1 origin gh-pages; then
+            git worktree add -B gh-pages site FETCH_HEAD
+          else
+            git worktree add --orphan -b gh-pages site
+          fi
+          SITE_URL="$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url)"
+          export SITE_URL
+          node scripts/publish.mjs out site
+          cd site
+          git add --all
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --quiet -m "Publish plugins from $GITHUB_SHA"
+          git push origin gh-pages
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
