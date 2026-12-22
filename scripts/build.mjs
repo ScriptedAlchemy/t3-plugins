@@ -5,12 +5,15 @@ import { createHash } from "node:crypto";
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
+import { stagePlugins } from "./stage.mjs";
 
 const run = promisify(execFile);
 const root = resolve(import.meta.dirname, "..");
 const [t3, out] = process.argv.slice(2).map((path) => resolve(path));
 if (!t3 || !out) throw new Error("Usage: build.mjs <t3code checkout> <new output directory>");
 await mkdir(out);
+
+const staged = await stagePlugins(t3);
 
 const platforms = [
   ["darwin", "arm64"],
@@ -66,7 +69,7 @@ const builders = {
   },
 
   async feature({ slug, platforms: supported = allPlatforms }, stage) {
-    const cwd = join(t3, "packages", `plugin-${slug}`);
+    const cwd = staged(slug);
     await node(cwd, "--run", "build:federation");
     const work = `${stage}.work`;
     await mkdir(work);
@@ -95,7 +98,7 @@ const builders = {
   },
 
   async companion({ slug }, stage) {
-    const cwd = join(t3, "packages", `plugin-${slug}`);
+    const cwd = staged(slug);
     // Peekaboo builds both Mac variants at once. TLA-ts builds one variant for each target.
     const targets = slug === "tla-ts" ? platforms : [["darwin", "arm64"]];
     let manifest;
@@ -103,7 +106,7 @@ const builders = {
       // The server package resolves every import below. The plugin packages do not.
       await evaluate(
         join(t3, "apps/server"),
-        `import { buildCompanion } from "../../packages/plugin-${slug}/scripts/build.ts";
+        `import { buildCompanion } from ${JSON.stringify(join(cwd, "scripts/build.ts"))};
          import * as HostProcess from "@t3tools/shared/HostProcess";
          import * as NodeServices from "@effect/platform-node/NodeServices";
          import * as Effect from "effect/Effect";
@@ -178,6 +181,18 @@ const failed = settled.flatMap((result, index) =>
 );
 for (const { slug, reason } of failed) console.error(`${slug} failed\n`, reason.stdout ?? "", reason);
 if (failed.length) process.exit(1);
+
+// This package has every import the build needs.
+const workspace = join(staged("tracedecay-search"), ".t3-api");
+await cp(join(root, "t3-api"), workspace, { recursive: true });
+await Promise.all(
+  ["web", "node"].map(async (target) => {
+    const directory = join(out, "t3-api", target);
+    await node(workspace, "build.mjs", target, directory);
+    await rm(join(directory, "mf-stats.json"));
+  }),
+);
+await rm(workspace, { recursive: true });
 
 const { stdout: commit } = await run("git", ["rev-parse", "HEAD"], { cwd: t3 });
 const registry = {

@@ -1,0 +1,14 @@
+{
+  "name": "t3-plugins",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node scripts/test.mjs"
+  },
+  "devDependencies": {
+    "@module-federation/rstest": "2.9.7",
+    "@rsbuild/core": "2.3.10",
+    "@rstest/core": "0.12.6"
+  },
+  "packageManager": "pnpm@12.26.0"
+}

@@ -72,6 +72,25 @@ jobs:
       - name: Build every plugin
         run: node scripts/build.mjs t3code out
 
+      # Remove with the T3 Code copies (ScriptedAlchemy/t3code#576).
+      - name: Warn about plugin changes made in T3 Code
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          trees="$(gh api "repos/$T3CODE_REPOSITORY/contents/packages" --jq '.[] | "\(.name) \(.sha)"')"
+          jq -r '.[] | select(.copiedFrom) | "\(.slug) \(.copiedFrom)"' plugins.json | while read -r slug copied; do
+            current="$(awk -v name="plugin-$slug" '$1 == name { print $2 }' <<< "$trees")"
+            if [[ -n "$current" && "$current" != "$copied" ]]; then
+              echo "::warning file=plugins.json::$slug changed in T3 Code. Port the change, then set copiedFrom to $current."
+            fi
+          done
+
+      - name: Install the test tools
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Test the plugins against the t3_api build
+        run: pnpm test
+
       - name: Test CPA through the T3 plugin loader
         working-directory: plugins/cpa
         env:

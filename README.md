@@ -35,4 +35,23 @@ To build locally, use a T3 Code checkout with its dependencies installed.
 node scripts/build.mjs ../t3code out
 ```
 
-[`plugins.json`](plugins.json) lists what gets built. The CPA source is in [`plugins/cpa`](plugins/cpa). The other plugins still build from `packages/plugin-*` in T3 Code and will move here.
+## Test
+
+After a build, run the plugin tests with [Rstest](https://rstest.rs).
+
+```sh
+pnpm install
+T3_ROOT=../t3code pnpm test
+```
+
+The tests load `t3_api`, T3 Code's plugin API, as a Module Federation remote. It comes from `out/t3-api`. To test against another version, set `T3_API_URL` to its Node manifest, for example `https://scriptedalchemy.github.io/t3-plugins/t3-api/<tag>/node/mf-manifest.json`. [`latest.json`](https://scriptedalchemy.github.io/t3-plugins/t3-api/latest.json) names the newest tag.
+
+This repo builds `t3_api` until T3 Code [publishes it](https://github.com/ScriptedAlchemy/t3code/issues/575).
+
+## Where things are
+
+[`plugins.json`](plugins.json) lists what gets built, and [`plugins`](plugins) has the source. Builds and tests copy each plugin into the T3 Code checkout as `packages/t3-plugins-<name>`, because the plugins still use its workspace packages. T3 Code's own files are left alone.
+
+T3 Code still has a copy of each plugin until [t3code#576](https://github.com/ScriptedAlchemy/t3code/issues/576) removes it. Make changes here. `copiedFrom` in `plugins.json` records the version that was copied, and CI warns if the copy in T3 Code changes after that.
+
+The memory planner still builds from T3 Code, because its server uses it directly.

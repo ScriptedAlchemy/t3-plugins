@@ -36,6 +36,14 @@ for (const plugin of registry.plugins) {
   for (const { path } of builds.slice(KEEP_COMPANION_BUILDS - 1)) await rm(path, { recursive: true });
 }
 
+// Release tags never move, so their t3_api address is permanent. Other refs are only for trying a build.
+const { ref } = registry.t3code;
+if (/^v\d[\w.-]*$/.test(ref)) {
+  const api = join("t3-api", ref);
+  if (!(await exists(join(site, api)))) await cp(join(build, "t3-api"), join(site, api), { recursive: true });
+  await writeFile(join(site, "t3-api/latest.json"), JSON.stringify(registry.t3code, null, 2) + "\n");
+}
+
 const escape = (text) => text.replace(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`);
 const install = ({ kind, slug, url, sha256 }) => {
   const address = base + url;

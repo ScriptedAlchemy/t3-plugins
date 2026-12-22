@@ -1,0 +1,36 @@
+# TraceDecay symbol search
+
+**Find symbol** searches the Git checkout of the current thread in the web and desktop composer. The client sends only the search text. The server returns up to ten names, kinds and relative locations from a sample of files. An empty result can miss declarations outside that sample.
+
+Before the first message, **Find symbol** uses the selected host's project code search if the host supports it and the connection has `filesystem:read`. A draft searches the project's current checkout, including when the first message will start on another branch or worktree. If the checkout is still being indexed, the dialog says so and shows the results once the index is ready, without another search.
+
+The built-in search and code intelligence tools stay available.
+
+## Set up the server
+
+Use Node or the T3 Desktop backend, with Git installed. A single-executable Node build is not supported. The server needs a matching TraceDecay package for macOS on Apple silicon, Linux x64 with glibc, or Windows x64 with MSVC. Remote clients need no native files.
+
+Keep the package outside the web root. Its directory must contain `federation-artifacts.json` and `plugin-artifacts/installed/`. Obtain the SHA-256 digest of `federation-artifacts.json` separately from a trusted build. Anyone who controls both the package and the digest can run code on the server.
+
+The plugin selects one compatible Node-API variant. It verifies the inventory, worker script, compressed addon and expanded addon before launch. It stages `engine.mjs` and a read-only `engine.node` in a private directory. The package must include the expanded size and digest in the addon's `gzip` field.
+
+## Install the feature
+
+On the machine that runs T3, run the Find symbol commands from the [plugin list](https://scriptedalchemy.github.io/t3-plugins/). Then set these variables where the server starts.
+
+```sh
+export T3_TRACEDECAY_PACKAGE_DIR=/absolute/path/to/package
+export T3_TRACEDECAY_PACKAGE_SHA256='<trusted SHA-256>'
+```
+
+Pass the paired **search feature** to `plugins feature add`. Point `T3_TRACEDECAY_PACKAGE_DIR` at the **native companion** and supply its own trusted manifest digest. The search feature reads only the worker resources from the companion. Installing the full TraceDecay workspace as the search feature can fail with `Invalid feature selection`. Leave `T3CODE_FEATURE_PLUGINS` unset.
+
+To turn off the feature, run `t3 plugins feature disable example/tracedecay-search`, restart the server and reload the client. See [install a paired release](https://github.com/ScriptedAlchemy/t3code/blob/main/docs/operations/federated-provider-pilot.md#install-a-paired-release) for upgrades and rollback.
+
+## Check the result
+
+Open a saved thread with `orchestration:read` and `filesystem:read` in a Git project. Choose **Find symbol**, enter a declaration name and press Enter. Escape closes the dialog and cancels the search. The plugin runs one worker at a time. A concurrent search, an unsupported checkout or a failed integrity check makes search unavailable.
+
+To test that state, unset either companion package variable and restart the server.
+
+If a search fails, check the server's debug log for `TraceDecay search unavailable`. The reason distinguishes a busy worker or staging failure from a child process exit, an invalid reply or a worker reporting that it could not answer. After staging, `elapsed` shows how long the search ran. A killed process alone does not prove a timeout. The log omits queries, paths and worker output.
