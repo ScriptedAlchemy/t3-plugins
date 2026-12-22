@@ -85,13 +85,13 @@ test("CPA supplies the authenticated loopback model catalog", () =>
     expect(proxy.models).toContainEqual(expect.objectContaining({ slug: "suite-model" }));
   }));
 
-test("Find symbol disables search without the TraceDecay package", () =>
+test("Find symbol says that it needs TraceDecay", () =>
   withT3("tracedecay-search", async (thread) => {
     const config = await rpc(thread, "server.getConfig", {});
     expect(config.featurePlugins).toContainEqual(
       expect.objectContaining({ pluginId: "example/tracedecay-search", available: false }),
     );
-    const search = thread.page.getByRole("button", { name: "Symbol search unavailable" });
+    const search = thread.page.getByRole("button", { name: "Symbol search needs TraceDecay on the server" });
     await search.waitFor();
     expect(await search.isDisabled()).toBe(true);
   }));
@@ -119,17 +119,24 @@ test("TLA-ts reports the failed invariant and both actions", () =>
       const { pluginId, generation, releaseId } = featurePlugins.find(
         (p: { pluginId: string }) => p.pluginId === "t3/tla-ts",
       );
-      const result = await rpc(thread, "plugins.invoke", {
-        pluginId,
-        generation,
-        releaseId,
-        operationId: "tla-results",
-        operationVersion: "1",
-        scope: thread.scope,
-        requestId: randomUUID(),
-        input: {},
-      });
-      expect(result.value.models).toEqual([
+      const readModels = async () => {
+        const result = await rpc(thread, "plugins.invoke", {
+          pluginId,
+          generation,
+          releaseId,
+          operationId: "tla-results",
+          operationVersion: "1",
+          scope: thread.scope,
+          requestId: randomUUID(),
+          input: {},
+        });
+        return result.value.models;
+      };
+      // A check that is still running is reported as pending.
+      await expect
+        .poll(async () => (await readModels())[0]?.status, { timeout: 60_000 })
+        .not.toBe("pending");
+      expect(await readModels()).toEqual([
         expect.objectContaining({
           name: "count.tla.ts",
           status: "violation",

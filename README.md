@@ -46,6 +46,8 @@ T3_ROOT=../t3code pnpm test
 
 The tests load `t3_api`, T3 Code's plugin API, as a Module Federation remote. It comes from `out/t3-api`. To test against another version, set `T3_API_URL` to its Node manifest, for example `https://scriptedalchemy.github.io/t3-plugins/t3-api/<tag>/node/mf-manifest.json`. [`latest.json`](https://scriptedalchemy.github.io/t3-plugins/t3-api/latest.json) names the newest tag.
 
+`pnpm test:app` installs every plugin from `out` into a temporary T3 Code and checks that each one works. It downloads the T3 Code release that `out` was built for, or uses the matching `t3` at `T3_BIN`. Run `pnpm exec playwright install chromium --only-shell` once first. It never touches your own T3 Code, and it uses no paid model. CI runs these tests before it publishes.
+
 This repo builds `t3_api` until T3 Code [publishes it](https://github.com/ScriptedAlchemy/t3code/issues/575).
 
 ## Where things are

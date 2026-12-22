@@ -174,18 +174,20 @@ function SymbolSearch() {
     snapshot: { environmentId, projectId, threadId },
   } = useComposerController();
   const client = useFeatureClient();
+  let label = "Symbol search unavailable";
   if (projectId && threadId) {
     const scope = { environmentId, projectId, threadId };
-    if (client.availability(identity, search, scope).available) {
-      return <SearchDialog scope={scope} />;
-    }
+    const availability = client.availability(identity, search, scope);
+    if (availability.available) return <SearchDialog scope={scope} />;
+    // The server half starts only with a TraceDecay package it can verify.
+    if (availability.code === "unavailable") label = "Symbol search needs TraceDecay on the server";
   }
   if (projectId && threadId === null && client.projectSymbolSearch) {
     return <SearchDialog project={client.projectSymbolSearch} />;
   }
   return (
     <ComposerParts.ActionButton disabled onClick={() => {}}>
-      Symbol search unavailable
+      {label}
     </ComposerParts.ActionButton>
   );
 }
