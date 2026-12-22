@@ -27,7 +27,7 @@ function tester<R>(runPromise: RunPromise<R>) {
       each:
         <Case>(cases: ReadonlyArray<Case>) =>
         (name: string, test: Test<[Case], R>, options?: Options) =>
-          base.each([...cases])(name, (value) => run(test)(value as Case), timeout(options)),
+          base.for([...cases])(name, (value) => run(test)(value as Case), timeout(options)),
     },
   );
 }
