@@ -1,0 +1,181 @@
+{
+  "format": 1,
+  "name": "T3 Code plugins",
+  "t3code": {
+    "ref": "v0.1.17-nightly.20261222.363",
+    "commit": "b9f73529021d25571e9deaac65aafd9b4e9843f8"
+  },
+  "plugins": [
+    {
+      "slug": "cpa",
+      "kind": "provider",
+      "title": "CLIProxyAPI",
+      "description": "Run a Codex or Claude Code account through your own CLIProxyAPI server.",
+      "pluginId": "scriptedalchemy/cpa",
+      "releaseId": "cpa-v2.1.0",
+      "hostApiVersion": "1",
+      "effectVersion": "4.2.0",
+      "sha256": "48e0dda9579f264fc5fc4c03e9952cdcb8c39fcf524295504db067f70491c35d",
+      "platforms": [
+        "darwin-arm64",
+        "darwin-x64",
+        "linux-arm64",
+        "linux-x64",
+        "win32-arm64",
+        "win32-x64"
+      ],
+      "url": "cpa/cpa-v2.1.0/48e0dda9579f/provider.json"
+    },
+    {
+      "slug": "pr-lens",
+      "kind": "feature",
+      "title": "PR Lens",
+      "description": "Adds a review map with diagrams to the Code tab of a pull request.",
+      "pluginId": "community/pr-lens",
+      "releaseId": "pr-lens-v2",
+      "hostApiVersion": "1",
+      "effectVersion": "4.2.0",
+      "sha256": "2efb6da9cd91511ab7522985df443251550faf3fd0802644ea318ef8e93670d1",
+      "platforms": [
+        "darwin-arm64",
+        "darwin-x64",
+        "linux-arm64",
+        "linux-x64",
+        "win32-arm64",
+        "win32-x64"
+      ],
+      "url": "pr-lens/pr-lens-v2/2efb6da9cd91/pr-lens.tar.gz"
+    },
+    {
+      "slug": "follow",
+      "kind": "feature",
+      "title": "Follow",
+      "description": "Adds a panel that shows the file, browser tab, device, or pull request the agent is working on.",
+      "pluginId": "t3/follow",
+      "releaseId": "follow-v1",
+      "hostApiVersion": "1",
+      "effectVersion": "4.2.0",
+      "sha256": "f5c93ad5d1adb47a37dbbecf040ca489bed92553786889c3faa921ce9f079831",
+      "platforms": [
+        "darwin-arm64",
+        "darwin-x64",
+        "linux-arm64",
+        "linux-x64",
+        "win32-arm64",
+        "win32-x64"
+      ],
+      "url": "follow/follow-v1/f5c93ad5d1ad/follow.tar.gz"
+    },
+    {
+      "slug": "composer-layout",
+      "kind": "feature",
+      "title": "Composer layout",
+      "description": "Adds a compact composer and an optional plain-text editor.",
+      "pluginId": "t3/composer-layout",
+      "releaseId": "composer-layout-v2",
+      "hostApiVersion": "1",
+      "effectVersion": "4.2.0",
+      "sha256": "dae62a717c00bac1676b880b1a4692918ac15fe59fd61fc67093f5bb874e0708",
+      "platforms": [
+        "darwin-arm64",
+        "darwin-x64",
+        "linux-arm64",
+        "linux-x64",
+        "win32-arm64",
+        "win32-x64"
+      ],
+      "url": "composer-layout/composer-layout-v2/dae62a717c00/composer-layout.tar.gz"
+    },
+    {
+      "slug": "draft-action",
+      "kind": "feature",
+      "title": "Draft action",
+      "description": "Sample plugin. Adds a toolbar button that inserts a draft and a check that runs before you send.",
+      "pluginId": "t3/draft-action",
+      "releaseId": "draft-action-v1",
+      "hostApiVersion": "1",
+      "effectVersion": "4.2.0",
+      "sha256": "1cb4c8da7cc769b3253d329f172b90386aca05c2a59fa900a0bf98e00b5b2575",
+      "platforms": [
+        "darwin-arm64",
+        "darwin-x64",
+        "linux-arm64",
+        "linux-x64",
+        "win32-arm64",
+        "win32-x64"
+      ],
+      "url": "draft-action/draft-action-v1/1cb4c8da7cc7/draft-action.tar.gz"
+    },
+    {
+      "slug": "tracedecay-search",
+      "kind": "feature",
+      "title": "Find symbol",
+      "description": "Search the current checkout for a symbol from the composer. Needs a TraceDecay package on the server.",
+      "pluginId": "example/tracedecay-search",
+      "releaseId": "symbol-search-v1",
+      "hostApiVersion": "1",
+      "effectVersion": "4.2.0",
+      "sha256": "f096fb977176f6302e4cf89b717608ddefc7a9a64a6789ac73ae24a263901d93",
+      "platforms": [
+        "darwin-arm64",
+        "linux-x64",
+        "win32-x64"
+      ],
+      "url": "tracedecay-search/symbol-search-v1/f096fb977176/tracedecay-search.tar.gz"
+    },
+    {
+      "slug": "peekaboo",
+      "kind": "companion",
+      "title": "Peekaboo",
+      "description": "Lets an agent see a Mac window you select and click in it. Needs the Peekaboo app.",
+      "pluginId": "t3/peekaboo",
+      "releaseId": "peekaboo-v1",
+      "hostApiVersion": "1",
+      "effectVersion": "4.2.0",
+      "sha256": "0f9044cc4e32afb9085bfafc725e90b6a60ea470e23ee4b71f0119a859e98101",
+      "platforms": [
+        "darwin-arm64",
+        "darwin-x64"
+      ],
+      "url": "peekaboo/peekaboo-v1/0f9044cc4e32/"
+    },
+    {
+      "slug": "tla-ts",
+      "kind": "companion",
+      "title": "TLA-ts",
+      "description": "Checks the TLA-ts models in your checkout and gives the agent any counterexample.",
+      "pluginId": "t3/tla-ts",
+      "releaseId": "tla-ts-v1",
+      "hostApiVersion": "1",
+      "effectVersion": "4.2.0",
+      "sha256": "5358fe10e69a2e9cff106848a24fa18a207bb20da5c2c3f194075ed9138ca399",
+      "platforms": [
+        "darwin-arm64",
+        "darwin-x64",
+        "linux-arm64",
+        "linux-x64",
+        "win32-arm64",
+        "win32-x64"
+      ],
+      "url": "tla-ts/tla-ts-v1/5358fe10e69a/"
+    },
+    {
+      "slug": "memory-plan",
+      "kind": "memory-planner",
+      "title": "Memory planner",
+      "description": "The default planner for automatic memory recall, as a separate build. T3 Code already includes it.",
+      "pluginId": "t3/memory-plan",
+      "releaseId": "memory-plan-v1",
+      "sha256": "4a284317b81d94ef1da841878a08fc0c0654cdb5039e8e7f2f77187ffb79481d",
+      "platforms": [
+        "darwin-arm64",
+        "darwin-x64",
+        "linux-arm64",
+        "linux-x64",
+        "win32-arm64",
+        "win32-x64"
+      ],
+      "url": "memory-plan/memory-plan-v1/4a284317b81d/remoteEntry.cjs"
+    }
+  ]
+}

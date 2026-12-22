@@ -1,0 +1,25 @@
+{
+  "slug": "pr-lens",
+  "kind": "feature",
+  "title": "PR Lens",
+  "description": "Adds a review map with diagrams to the Code tab of a pull request.",
+  "pluginId": "community/pr-lens",
+  "releaseId": "pr-lens-v2",
+  "hostApiVersion": "1",
+  "effectVersion": "4.2.0",
+  "sha256": "2efb6da9cd91511ab7522985df443251550faf3fd0802644ea318ef8e93670d1",
+  "platforms": [
+    "darwin-arm64",
+    "darwin-x64",
+    "linux-arm64",
+    "linux-x64",
+    "win32-arm64",
+    "win32-x64"
+  ],
+  "url": "pr-lens/pr-lens-v2/2efb6da9cd91/pr-lens.tar.gz",
+  "t3code": {
+    "ref": "v0.1.17-nightly.20261222.363",
+    "commit": "b9f73529021d25571e9deaac65aafd9b4e9843f8"
+  },
+  "publishedAt": "2026-12-22T23:11:12.780Z"
+}

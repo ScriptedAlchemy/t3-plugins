@@ -1,0 +1,22 @@
+{
+  "slug": "tracedecay-search",
+  "kind": "feature",
+  "title": "Find symbol",
+  "description": "Search the current checkout for a symbol from the composer. Needs a TraceDecay package on the server.",
+  "pluginId": "example/tracedecay-search",
+  "releaseId": "symbol-search-v1",
+  "hostApiVersion": "1",
+  "effectVersion": "4.2.0",
+  "sha256": "f096fb977176f6302e4cf89b717608ddefc7a9a64a6789ac73ae24a263901d93",
+  "platforms": [
+    "darwin-arm64",
+    "linux-x64",
+    "win32-x64"
+  ],
+  "url": "tracedecay-search/symbol-search-v1/f096fb977176/tracedecay-search.tar.gz",
+  "t3code": {
+    "ref": "v0.1.17-nightly.20261222.363",
+    "commit": "b9f73529021d25571e9deaac65aafd9b4e9843f8"
+  },
+  "publishedAt": "2026-12-22T23:11:12.792Z"
+}

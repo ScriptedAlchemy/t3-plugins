@@ -1,0 +1,176 @@
+{
+  "id": "t3_tracedecay_search_web",
+  "name": "t3_tracedecay_search_web",
+  "metaData": {
+    "name": "t3_tracedecay_search_web",
+    "type": "app",
+    "buildInfo": {
+      "buildVersion": "local",
+      "buildName": "@t3tools/plugin-tracedecay-search"
+    },
+    "remoteEntry": {
+      "name": "remoteEntry.js",
+      "path": "",
+      "type": "global"
+    },
+    "types": {
+      "path": "",
+      "name": "",
+      "zip": "",
+      "api": ""
+    },
+    "globalName": "t3_tracedecay_search_web",
+    "pluginVersion": "2.9.4",
+    "publicPath": "auto"
+  },
+  "shared": [
+    {
+      "id": "t3_tracedecay_search_web:react/jsx-runtime",
+      "name": "react/jsx-runtime",
+      "version": "19.3.0",
+      "singleton": true,
+      "requiredVersion": "19.3.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_tracedecay_search_web:@t3tools/contracts",
+      "name": "@t3tools/contracts",
+      "version": "*",
+      "singleton": true,
+      "requiredVersion": "^*",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_tracedecay_search_web:@t3tools/plugin-api/feature-client",
+      "name": "@t3tools/plugin-api/feature-client",
+      "version": "*",
+      "singleton": true,
+      "requiredVersion": "^*",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_tracedecay_search_web:@t3tools/plugin-api/ui",
+      "name": "@t3tools/plugin-api/ui",
+      "version": "*",
+      "singleton": true,
+      "requiredVersion": "^*",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_tracedecay_search_web:react",
+      "name": "react",
+      "version": "19.3.0",
+      "singleton": true,
+      "requiredVersion": "19.3.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_tracedecay_search_web:@t3tools/plugin-api/feature",
+      "name": "@t3tools/plugin-api/feature",
+      "version": "*",
+      "singleton": true,
+      "requiredVersion": "^*",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_tracedecay_search_web:effect/Schema",
+      "name": "effect/Schema",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    }
+  ],
+  "remotes": [],
+  "exposes": [
+    {
+      "id": "t3_tracedecay_search_web:ui",
+      "name": "ui",
+      "assets": {
+        "js": {
+          "sync": [
+            "__federation_expose_ui.ff3e227da7.js"
+          ],
+          "async": []
+        },
+        "css": {
+          "sync": [
+            "__federation_expose_ui.21995ae89c.css"
+          ],
+          "async": []
+        }
+      },
+      "path": "./ui"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "slug": "memory-plan",
+  "kind": "memory-planner",
+  "title": "Memory planner",
+  "description": "The default planner for automatic memory recall, as a separate build. T3 Code already includes it.",
+  "pluginId": "t3/memory-plan",
+  "releaseId": "memory-plan-v1",
+  "sha256": "4a284317b81d94ef1da841878a08fc0c0654cdb5039e8e7f2f77187ffb79481d",
+  "platforms": [
+    "darwin-arm64",
+    "darwin-x64",
+    "linux-arm64",
+    "linux-x64",
+    "win32-arm64",
+    "win32-x64"
+  ],
+  "url": "memory-plan/memory-plan-v1/4a284317b81d/remoteEntry.cjs",
+  "t3code": {
+    "ref": "v0.1.17-nightly.20261222.363",
+    "commit": "b9f73529021d25571e9deaac65aafd9b4e9843f8"
+  },
+  "publishedAt": "2026-12-22T23:11:14.807Z"
+}

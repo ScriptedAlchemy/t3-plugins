@@ -1,0 +1,25 @@
+{
+  "slug": "composer-layout",
+  "kind": "feature",
+  "title": "Composer layout",
+  "description": "Adds a compact composer and an optional plain-text editor.",
+  "pluginId": "t3/composer-layout",
+  "releaseId": "composer-layout-v2",
+  "hostApiVersion": "1",
+  "effectVersion": "4.2.0",
+  "sha256": "dae62a717c00bac1676b880b1a4692918ac15fe59fd61fc67093f5bb874e0708",
+  "platforms": [
+    "darwin-arm64",
+    "darwin-x64",
+    "linux-arm64",
+    "linux-x64",
+    "win32-arm64",
+    "win32-x64"
+  ],
+  "url": "composer-layout/composer-layout-v2/dae62a717c00/composer-layout.tar.gz",
+  "t3code": {
+    "ref": "v0.1.17-nightly.20261222.363",
+    "commit": "b9f73529021d25571e9deaac65aafd9b4e9843f8"
+  },
+  "publishedAt": "2026-12-22T23:11:12.786Z"
+}
