@@ -38,6 +38,7 @@
       "pluginId": "community/pr-lens",
       "releaseId": "pr-lens-v4",
       "hostApiVersion": "1",
+      "effectVersion": "4.2.0",
       "sha256": "1938dd8fff515f028918b5d6e5d35af88036c75e5ccce717c2a310904b66643b",
       "platforms": [
         "darwin-arm64",
@@ -59,6 +60,7 @@
       "pluginId": "t3/follow",
       "releaseId": "follow-v2",
       "hostApiVersion": "1",
+      "effectVersion": "4.2.0",
       "sha256": "66a239ec8b01833a22cdee5d399b02b2ede54d399903a450968533b89259392b",
       "platforms": [
         "darwin-arm64",
@@ -80,6 +82,7 @@
       "pluginId": "t3/composer-layout",
       "releaseId": "composer-layout-v3",
       "hostApiVersion": "1",
+      "effectVersion": "4.2.0",
       "sha256": "ed42f7ef82ed2c0239b7b98d7b50d74a115bf2f9f880c16d0bc8b277fb9df385",
       "platforms": [
         "darwin-arm64",
@@ -101,6 +104,7 @@
       "pluginId": "t3/draft-action",
       "releaseId": "draft-action-v2",
       "hostApiVersion": "1",
+      "effectVersion": "4.2.0",
       "sha256": "f08bb943169d41505cedd843dc1d34c6f9fecf8616675e2dbbe579ddfa3d40ca",
       "platforms": [
         "darwin-arm64",
