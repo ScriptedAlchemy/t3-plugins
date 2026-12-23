@@ -35,7 +35,7 @@
       "releaseId": "pr-lens-v2",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
-      "sha256": "2efb6da9cd91511ab7522985df443251550faf3fd0802644ea318ef8e93670d1",
+      "sha256": "27271c56b5ef719b02d13faa078ec46791136e58120686a657015305fac93f03",
       "platforms": [
         "darwin-arm64",
         "darwin-x64",
@@ -44,7 +44,7 @@
         "win32-arm64",
         "win32-x64"
       ],
-      "url": "pr-lens/pr-lens-v2/2efb6da9cd91/pr-lens.tar.gz"
+      "url": "pr-lens/pr-lens-v2/27271c56b5ef/pr-lens.tar.gz"
     },
     {
       "slug": "follow",

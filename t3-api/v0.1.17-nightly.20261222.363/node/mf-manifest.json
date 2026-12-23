@@ -1,0 +1,4264 @@
+{
+  "id": "t3_api",
+  "name": "t3_api",
+  "metaData": {
+    "name": "t3_api",
+    "type": "app",
+    "buildInfo": {
+      "buildVersion": "local",
+      "buildName": "t3-api"
+    },
+    "remoteEntry": {
+      "name": "remoteEntry.js",
+      "path": "",
+      "type": "commonjs-module"
+    },
+    "types": {
+      "path": "",
+      "name": "",
+      "zip": "",
+      "api": ""
+    },
+    "globalName": "t3_api",
+    "pluginVersion": "2.9.4",
+    "publicPath": ""
+  },
+  "shared": [
+    {
+      "id": "t3_api:@t3tools/contracts",
+      "name": "@t3tools/contracts",
+      "version": "0.0.0",
+      "singleton": true,
+      "requiredVersion": "^0.0.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "5qt3_api.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:@t3tools/plugin-api/feature-context",
+      "name": "@t3tools/plugin-api/feature-context",
+      "version": "0.0.0",
+      "singleton": true,
+      "requiredVersion": "^0.0.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "aot3_api.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:@t3tools/plugin-api/feature-domain",
+      "name": "@t3tools/plugin-api/feature-domain",
+      "version": "0.0.0",
+      "singleton": true,
+      "requiredVersion": "^0.0.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "3at3_api.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:@t3tools/plugin-api/feature-evidence",
+      "name": "@t3tools/plugin-api/feature-evidence",
+      "version": "0.0.0",
+      "singleton": true,
+      "requiredVersion": "^0.0.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "n7t3_api.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:@t3tools/plugin-api/feature-finalization",
+      "name": "@t3tools/plugin-api/feature-finalization",
+      "version": "0.0.0",
+      "singleton": true,
+      "requiredVersion": "^0.0.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "1rt3_api.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:@t3tools/plugin-api/feature-generation",
+      "name": "@t3tools/plugin-api/feature-generation",
+      "version": "0.0.0",
+      "singleton": true,
+      "requiredVersion": "^0.0.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "0wt3_api.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:@t3tools/plugin-api/feature-preview",
+      "name": "@t3tools/plugin-api/feature-preview",
+      "version": "0.0.0",
+      "singleton": true,
+      "requiredVersion": "^0.0.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "git3_api.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:@t3tools/plugin-api/feature-project-storage",
+      "name": "@t3tools/plugin-api/feature-project-storage",
+      "version": "0.0.0",
+      "singleton": true,
+      "requiredVersion": "^0.0.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "xjmt3_api.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:@t3tools/plugin-api/feature-project-workers",
+      "name": "@t3tools/plugin-api/feature-project-workers",
+      "version": "0.0.0",
+      "singleton": true,
+      "requiredVersion": "^0.0.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "egt3_api.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:@t3tools/plugin-api/feature-resources",
+      "name": "@t3tools/plugin-api/feature-resources",
+      "version": "0.0.0",
+      "singleton": true,
+      "requiredVersion": "^0.0.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "vht3_api.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:@t3tools/plugin-api/feature-server",
+      "name": "@t3tools/plugin-api/feature-server",
+      "version": "0.0.0",
+      "singleton": true,
+      "requiredVersion": "^0.0.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "rwt3_api.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:@t3tools/plugin-api/feature-services",
+      "name": "@t3tools/plugin-api/feature-services",
+      "version": "0.0.0",
+      "singleton": true,
+      "requiredVersion": "^0.0.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "s5t3_api.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:@t3tools/plugin-api/feature-state",
+      "name": "@t3tools/plugin-api/feature-state",
+      "version": "0.0.0",
+      "singleton": true,
+      "requiredVersion": "^0.0.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "2zt3_api.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:@t3tools/plugin-api/feature-thread-policy",
+      "name": "@t3tools/plugin-api/feature-thread-policy",
+      "version": "0.0.0",
+      "singleton": true,
+      "requiredVersion": "^0.0.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "vt3_api.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:@t3tools/plugin-api/feature",
+      "name": "@t3tools/plugin-api/feature",
+      "version": "0.0.0",
+      "singleton": true,
+      "requiredVersion": "^0.0.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "2st3_api.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Arbitrary",
+      "name": "effect/Arbitrary",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Array",
+      "name": "effect/Array",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/BigDecimal",
+      "name": "effect/BigDecimal",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/BigInt",
+      "name": "effect/BigInt",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Boolean",
+      "name": "effect/Boolean",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Brand",
+      "name": "effect/Brand",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/ByteSize",
+      "name": "effect/ByteSize",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Bytes",
+      "name": "effect/Bytes",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Cache",
+      "name": "effect/Cache",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Cause",
+      "name": "effect/Cause",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Channel",
+      "name": "effect/Channel",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/ChannelSchema",
+      "name": "effect/ChannelSchema",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Chunk",
+      "name": "effect/Chunk",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Clock",
+      "name": "effect/Clock",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Codegen",
+      "name": "effect/Codegen",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Combiner",
+      "name": "effect/Combiner",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Config",
+      "name": "effect/Config",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/ConfigProvider",
+      "name": "effect/ConfigProvider",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Console",
+      "name": "effect/Console",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Context",
+      "name": "effect/Context",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Cron",
+      "name": "effect/Cron",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Data",
+      "name": "effect/Data",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/DateTime",
+      "name": "effect/DateTime",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Deferred",
+      "name": "effect/Deferred",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Differ",
+      "name": "effect/Differ",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Duration",
+      "name": "effect/Duration",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Effect",
+      "name": "effect/Effect",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Effectable",
+      "name": "effect/Effectable",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Equal",
+      "name": "effect/Equal",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Equivalence",
+      "name": "effect/Equivalence",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/ErrorReporter",
+      "name": "effect/ErrorReporter",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/ExecutionPlan",
+      "name": "effect/ExecutionPlan",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Exit",
+      "name": "effect/Exit",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Fiber",
+      "name": "effect/Fiber",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/FiberHandle",
+      "name": "effect/FiberHandle",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/FiberMap",
+      "name": "effect/FiberMap",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/FiberSet",
+      "name": "effect/FiberSet",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/FileSystem",
+      "name": "effect/FileSystem",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Filter",
+      "name": "effect/Filter",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Formatter",
+      "name": "effect/Formatter",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Function",
+      "name": "effect/Function",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Glob",
+      "name": "effect/Glob",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Graph",
+      "name": "effect/Graph",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/HKT",
+      "name": "effect/HKT",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Hash",
+      "name": "effect/Hash",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/HashMap",
+      "name": "effect/HashMap",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/HashRing",
+      "name": "effect/HashRing",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/HashSet",
+      "name": "effect/HashSet",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/IgnoreFile",
+      "name": "effect/IgnoreFile",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Inspectable",
+      "name": "effect/Inspectable",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Iterable",
+      "name": "effect/Iterable",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/JsonPatch",
+      "name": "effect/JsonPatch",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/JsonPointer",
+      "name": "effect/JsonPointer",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/JsonSchema",
+      "name": "effect/JsonSchema",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Latch",
+      "name": "effect/Latch",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Layer",
+      "name": "effect/Layer",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/LayerMap",
+      "name": "effect/LayerMap",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/LayerRef",
+      "name": "effect/LayerRef",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/LogLevel",
+      "name": "effect/LogLevel",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Logger",
+      "name": "effect/Logger",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/ManagedRuntime",
+      "name": "effect/ManagedRuntime",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Match",
+      "name": "effect/Match",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Metric",
+      "name": "effect/Metric",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/MutableHashMap",
+      "name": "effect/MutableHashMap",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/MutableHashSet",
+      "name": "effect/MutableHashSet",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/MutableList",
+      "name": "effect/MutableList",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/MutableRef",
+      "name": "effect/MutableRef",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Newtype",
+      "name": "effect/Newtype",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/NonEmptyIterable",
+      "name": "effect/NonEmptyIterable",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Number",
+      "name": "effect/Number",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Optic",
+      "name": "effect/Optic",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Option",
+      "name": "effect/Option",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Order",
+      "name": "effect/Order",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Ordering",
+      "name": "effect/Ordering",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/PartitionedSemaphore",
+      "name": "effect/PartitionedSemaphore",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Path",
+      "name": "effect/Path",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/PathFilter",
+      "name": "effect/PathFilter",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Pipeable",
+      "name": "effect/Pipeable",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/PlatformError",
+      "name": "effect/PlatformError",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Pool",
+      "name": "effect/Pool",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Predicate",
+      "name": "effect/Predicate",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/PrimaryKey",
+      "name": "effect/PrimaryKey",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/PubSub",
+      "name": "effect/PubSub",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Pull",
+      "name": "effect/Pull",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Queue",
+      "name": "effect/Queue",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Random",
+      "name": "effect/Random",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Rational",
+      "name": "effect/Rational",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/RcMap",
+      "name": "effect/RcMap",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/RcRef",
+      "name": "effect/RcRef",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Record",
+      "name": "effect/Record",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Redactable",
+      "name": "effect/Redactable",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Redacted",
+      "name": "effect/Redacted",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Reducer",
+      "name": "effect/Reducer",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Ref",
+      "name": "effect/Ref",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/References",
+      "name": "effect/References",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/RegExp",
+      "name": "effect/RegExp",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Request",
+      "name": "effect/Request",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/RequestResolver",
+      "name": "effect/RequestResolver",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Resource",
+      "name": "effect/Resource",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Result",
+      "name": "effect/Result",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Runtime",
+      "name": "effect/Runtime",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Schedule",
+      "name": "effect/Schedule",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Scheduler",
+      "name": "effect/Scheduler",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Schema",
+      "name": "effect/Schema",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/SchemaAST",
+      "name": "effect/SchemaAST",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/SchemaGetter",
+      "name": "effect/SchemaGetter",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/SchemaIssue",
+      "name": "effect/SchemaIssue",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/SchemaParser",
+      "name": "effect/SchemaParser",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/SchemaRepresentation",
+      "name": "effect/SchemaRepresentation",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/SchemaTransformation",
+      "name": "effect/SchemaTransformation",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Scope",
+      "name": "effect/Scope",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/ScopedCache",
+      "name": "effect/ScopedCache",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/ScopedRef",
+      "name": "effect/ScopedRef",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/SemVer",
+      "name": "effect/SemVer",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/SemVerRange",
+      "name": "effect/SemVerRange",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Semaphore",
+      "name": "effect/Semaphore",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Sink",
+      "name": "effect/Sink",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/StandardSchema",
+      "name": "effect/StandardSchema",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Stdio",
+      "name": "effect/Stdio",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Stream",
+      "name": "effect/Stream",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/String",
+      "name": "effect/String",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Struct",
+      "name": "effect/Struct",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/SubscriptionRef",
+      "name": "effect/SubscriptionRef",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Supervisor",
+      "name": "effect/Supervisor",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Symbol",
+      "name": "effect/Symbol",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/SynchronizedRef",
+      "name": "effect/SynchronizedRef",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Take",
+      "name": "effect/Take",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Terminal",
+      "name": "effect/Terminal",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/TextDiff",
+      "name": "effect/TextDiff",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Tracer",
+      "name": "effect/Tracer",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Trie",
+      "name": "effect/Trie",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Tuple",
+      "name": "effect/Tuple",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/TxChunk",
+      "name": "effect/TxChunk",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/TxDeferred",
+      "name": "effect/TxDeferred",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/TxHashMap",
+      "name": "effect/TxHashMap",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/TxHashSet",
+      "name": "effect/TxHashSet",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/TxPriorityQueue",
+      "name": "effect/TxPriorityQueue",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/TxPubSub",
+      "name": "effect/TxPubSub",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/TxQueue",
+      "name": "effect/TxQueue",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/TxReentrantLock",
+      "name": "effect/TxReentrantLock",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/TxRef",
+      "name": "effect/TxRef",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/TxSemaphore",
+      "name": "effect/TxSemaphore",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/TxSubscriptionRef",
+      "name": "effect/TxSubscriptionRef",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Types",
+      "name": "effect/Types",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/UndefinedOr",
+      "name": "effect/UndefinedOr",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Unify",
+      "name": "effect/Unify",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Utils",
+      "name": "effect/Utils",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/Version",
+      "name": "effect/Version",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/cluster/Runners",
+      "name": "effect/cluster/Runners",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/cluster/ShardingConfig",
+      "name": "effect/cluster/ShardingConfig",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/crypto/Aead",
+      "name": "effect/crypto/Aead",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/crypto/Cipher",
+      "name": "effect/crypto/Cipher",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/crypto/CryptoError",
+      "name": "effect/crypto/CryptoError",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/crypto/Digest",
+      "name": "effect/crypto/Digest",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/crypto/Kdf",
+      "name": "effect/crypto/Kdf",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/crypto/KeyAgreement",
+      "name": "effect/crypto/KeyAgreement",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/crypto/KeyWrap",
+      "name": "effect/crypto/KeyWrap",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/crypto/Mac",
+      "name": "effect/crypto/Mac",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/crypto/SecureRandom",
+      "name": "effect/crypto/SecureRandom",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/crypto/Signature",
+      "name": "effect/crypto/Signature",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/http/HttpBody",
+      "name": "effect/http/HttpBody",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/http/HttpServerResponse",
+      "name": "effect/http/HttpServerResponse",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/net/AddressResolver",
+      "name": "effect/net/AddressResolver",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/net/Dns",
+      "name": "effect/net/Dns",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/net/Host",
+      "name": "effect/net/Host",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/net/NetAddress",
+      "name": "effect/net/NetAddress",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/net",
+      "name": "effect/net",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/package.json",
+      "name": "effect/package.json",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/process/ChildProcess",
+      "name": "effect/process/ChildProcess",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/process/ChildProcessSpawner",
+      "name": "effect/process/ChildProcessSpawner",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/process/CommandLine",
+      "name": "effect/process/CommandLine",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/rpc/RpcClient",
+      "name": "effect/rpc/RpcClient",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/rpc/RpcSerialization",
+      "name": "effect/rpc/RpcSerialization",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/socket/DatagramSocket",
+      "name": "effect/socket/DatagramSocket",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/socket/Socket",
+      "name": "effect/socket/Socket",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/socket/SocketServer",
+      "name": "effect/socket/SocketServer",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/socket",
+      "name": "effect/socket",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/testing/TestClock",
+      "name": "effect/testing/TestClock",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect/testing/TestConsole",
+      "name": "effect/testing/TestConsole",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_api:effect",
+      "name": "effect",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    }
+  ],
+  "remotes": [],
+  "exposes": [
+    {
+      "id": "t3_api:contracts",
+      "name": "contracts",
+      "assets": {
+        "js": {
+          "sync": [
+            "__federation_expose_contractst3_api.js"
+          ],
+          "async": [
+            "5tt3_api.js"
+          ]
+        },
+        "css": {
+          "sync": [],
+          "async": []
+        }
+      },
+      "path": "./contracts"
+    },
+    {
+      "id": "t3_api:feature",
+      "name": "feature",
+      "assets": {
+        "js": {
+          "sync": [
+            "__federation_expose_featuret3_api.js"
+          ],
+          "async": []
+        },
+        "css": {
+          "sync": [],
+          "async": []
+        }
+      },
+      "path": "./feature"
+    },
+    {
+      "id": "t3_api:feature-server",
+      "name": "feature-server",
+      "assets": {
+        "js": {
+          "sync": [
+            "__federation_expose_feature_servert3_api.js"
+          ],
+          "async": [
+            "__federation_expose_contractst3_api.js",
+            "lrt3_api.js",
+            "5tt3_api.js"
+          ]
+        },
+        "css": {
+          "sync": [],
+          "async": []
+        }
+      },
+      "path": "./feature-server"
+    },
+    {
+      "id": "t3_api:feature-domain",
+      "name": "feature-domain",
+      "assets": {
+        "js": {
+          "sync": [
+            "__federation_expose_feature_domaint3_api.js"
+          ],
+          "async": [
+            "__federation_expose_contractst3_api.js",
+            "lrt3_api.js",
+            "5tt3_api.js"
+          ]
+        },
+        "css": {
+          "sync": [],
+          "async": []
+        }
+      },
+      "path": "./feature-domain"
+    },
+    {
+      "id": "t3_api:feature-project-storage",
+      "name": "feature-project-storage",
+      "assets": {
+        "js": {
+          "sync": [
+            "__federation_expose_feature_project_storaget3_api.js"
+          ],
+          "async": [
+            "__federation_expose_contractst3_api.js",
+            "5tt3_api.js"
+          ]
+        },
+        "css": {
+          "sync": [],
+          "async": []
+        }
+      },
+      "path": "./feature-project-storage"
+    },
+    {
+      "id": "t3_api:feature-services",
+      "name": "feature-services",
+      "assets": {
+        "js": {
+          "sync": [
+            "__federation_expose_feature_servicest3_api.js"
+          ],
+          "async": [
+            "__federation_expose_contractst3_api.js",
+            "lrt3_api.js",
+            "5tt3_api.js"
+          ]
+        },
+        "css": {
+          "sync": [],
+          "async": []
+        }
+      },
+      "path": "./feature-services"
+    },
+    {
+      "id": "t3_api:feature-generation",
+      "name": "feature-generation",
+      "assets": {
+        "js": {
+          "sync": [
+            "__federation_expose_feature_generationt3_api.js"
+          ],
+          "async": [
+            "__federation_expose_contractst3_api.js",
+            "5tt3_api.js"
+          ]
+        },
+        "css": {
+          "sync": [],
+          "async": []
+        }
+      },
+      "path": "./feature-generation"
+    },
+    {
+      "id": "t3_api:feature-finalization",
+      "name": "feature-finalization",
+      "assets": {
+        "js": {
+          "sync": [
+            "__federation_expose_feature_finalizationt3_api.js"
+          ],
+          "async": [
+            "__federation_expose_contractst3_api.js",
+            "lrt3_api.js",
+            "5tt3_api.js"
+          ]
+        },
+        "css": {
+          "sync": [],
+          "async": []
+        }
+      },
+      "path": "./feature-finalization"
+    },
+    {
+      "id": "t3_api:feature-state",
+      "name": "feature-state",
+      "assets": {
+        "js": {
+          "sync": [
+            "__federation_expose_feature_statet3_api.js"
+          ],
+          "async": []
+        },
+        "css": {
+          "sync": [],
+          "async": []
+        }
+      },
+      "path": "./feature-state"
+    },
+    {
+      "id": "t3_api:feature-context",
+      "name": "feature-context",
+      "assets": {
+        "js": {
+          "sync": [
+            "__federation_expose_feature_contextt3_api.js"
+          ],
+          "async": [
+            "__federation_expose_contractst3_api.js",
+            "5tt3_api.js"
+          ]
+        },
+        "css": {
+          "sync": [],
+          "async": []
+        }
+      },
+      "path": "./feature-context"
+    },
+    {
+      "id": "t3_api:feature-thread-policy",
+      "name": "feature-thread-policy",
+      "assets": {
+        "js": {
+          "sync": [
+            "__federation_expose_feature_thread_policyt3_api.js"
+          ],
+          "async": [
+            "__federation_expose_contractst3_api.js",
+            "lrt3_api.js",
+            "5tt3_api.js"
+          ]
+        },
+        "css": {
+          "sync": [],
+          "async": []
+        }
+      },
+      "path": "./feature-thread-policy"
+    },
+    {
+      "id": "t3_api:feature-evidence",
+      "name": "feature-evidence",
+      "assets": {
+        "js": {
+          "sync": [
+            "__federation_expose_feature_evidencet3_api.js"
+          ],
+          "async": [
+            "__federation_expose_contractst3_api.js",
+            "5tt3_api.js"
+          ]
+        },
+        "css": {
+          "sync": [],
+          "async": []
+        }
+      },
+      "path": "./feature-evidence"
+    },
+    {
+      "id": "t3_api:feature-preview",
+      "name": "feature-preview",
+      "assets": {
+        "js": {
+          "sync": [
+            "__federation_expose_feature_previewt3_api.js"
+          ],
+          "async": [
+            "__federation_expose_contractst3_api.js",
+            "5tt3_api.js"
+          ]
+        },
+        "css": {
+          "sync": [],
+          "async": []
+        }
+      },
+      "path": "./feature-preview"
+    },
+    {
+      "id": "t3_api:feature-project-workers",
+      "name": "feature-project-workers",
+      "assets": {
+        "js": {
+          "sync": [
+            "__federation_expose_feature_project_workerst3_api.js"
+          ],
+          "async": [
+            "__federation_expose_contractst3_api.js",
+            "5tt3_api.js"
+          ]
+        },
+        "css": {
+          "sync": [],
+          "async": []
+        }
+      },
+      "path": "./feature-project-workers"
+    },
+    {
+      "id": "t3_api:feature-resources",
+      "name": "feature-resources",
+      "assets": {
+        "js": {
+          "sync": [
+            "__federation_expose_feature_resourcest3_api.js"
+          ],
+          "async": [
+            "__federation_expose_contractst3_api.js",
+            "5tt3_api.js"
+          ]
+        },
+        "css": {
+          "sync": [],
+          "async": []
+        }
+      },
+      "path": "./feature-resources"
+    },
+    {
+      "id": "t3_api:shares",
+      "name": "shares",
+      "assets": {
+        "js": {
+          "sync": [
+            "__federation_expose_sharest3_api.js"
+          ],
+          "async": [
+            "__federation_expose_contractst3_api.js",
+            "5tt3_api.js",
+            "__federation_expose_featuret3_api.js",
+            "__federation_expose_feature_servert3_api.js",
+            "lrt3_api.js",
+            "__federation_expose_feature_domaint3_api.js",
+            "__federation_expose_feature_project_storaget3_api.js",
+            "__federation_expose_feature_servicest3_api.js",
+            "__federation_expose_feature_generationt3_api.js",
+            "__federation_expose_feature_finalizationt3_api.js",
+            "__federation_expose_feature_statet3_api.js",
+            "__federation_expose_feature_contextt3_api.js",
+            "__federation_expose_feature_thread_policyt3_api.js",
+            "__federation_expose_feature_evidencet3_api.js",
+            "__federation_expose_feature_previewt3_api.js",
+            "__federation_expose_feature_project_workerst3_api.js",
+            "__federation_expose_feature_resourcest3_api.js"
+          ]
+        },
+        "css": {
+          "sync": [],
+          "async": []
+        }
+      },
+      "path": "./shares"
+    }
+  ]
+}

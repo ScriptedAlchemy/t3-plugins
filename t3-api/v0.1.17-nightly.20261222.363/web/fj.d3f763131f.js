@@ -1,0 +1,1 @@
+"use strict";(globalThis.chunk_t3_api||=[]).push([["fj"],{Nz0(e,t,i){i.N(t),i.d(t,{},{defineFeatureSubscription:function(e){return Object.freeze(e)}})}}]);

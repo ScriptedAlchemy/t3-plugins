@@ -1,0 +1,1 @@
+"use strict";(globalThis.chunk_t3_api||=[]).push([["2s"],{UV(e,t,i){i.N(t),i.d(t,{},{defineFeatureOperation:function(e){return Object.freeze(e)}})}}]);

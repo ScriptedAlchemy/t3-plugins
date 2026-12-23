@@ -1,0 +1,1 @@
+"use strict";exports.ids=["q"],exports.modules={QF(e,r,s){s.N(r);var t=s.r("h1"),d={};for(let e in t)"default"!==e&&(d[e]=()=>t[e]);s.d(r,d)}};
