@@ -30,7 +30,7 @@ async function serveCPA(resources: AsyncDisposableStack) {
     }
     try {
       const file = resolve("out", "." + req.url);
-      if (!file.startsWith(resolve("out/cpa") + "/")) throw Error();
+      if (!file.startsWith(resolve("out") + "/")) throw Error();
       res.setHeader("Access-Control-Allow-Origin", "*");
       res.setHeader(
         "Content-Type",
@@ -46,7 +46,7 @@ async function serveCPA(resources: AsyncDisposableStack) {
   return { proxy: "http://127.0.0.1:" + port, requests };
 }
 
-type Plugin = { kind: string; url: string; slug: string; sha256: string };
+type Plugin = { pluginId: string; kind: string; url: string; slug: string; sha256: string };
 
 export async function start() {
   const resources = new AsyncDisposableStack();
@@ -68,6 +68,12 @@ export async function start() {
         await run(bin, [...args, "--base-dir", home], { cwd: home, env, timeout: 150000 })
       ).stdout.trim();
     const { proxy, requests } = await serveCPA(resources);
+    env.T3CODE_PLUGIN_REGISTRY_URL = proxy + "/registry.json";
+    // T3 Code refuses a list with one entry it cannot read, and then shows no plugins.
+    const list = await cli("plugins", "list");
+    const hidden = registry.plugins.filter(({ pluginId }) => !list.includes(pluginId));
+    if (hidden.length)
+      throw Error(`T3 Code does not list every plugin.\n${await cli("plugins", "registry", "list")}`);
     await fs.mkdir(home + "/userdata/cpa", { recursive: true });
     await fs.writeFile(
       home + "/userdata/cpa/profiles.json",
