@@ -5,12 +5,12 @@ import {
   ProviderThreadId,
   RunAttemptId,
   RunId,
-} from "@t3tools/contracts";
-import type { FeatureContextDeliveryObservation } from "@t3tools/plugin-api/feature-context";
+} from "t3_api/contracts";
+import type { FeatureContextDeliveryObservation } from "t3_api/feature-context";
 import {
   FeatureProjectWorker,
   FeatureProjectWorkerError,
-} from "@t3tools/plugin-api/feature-project-workers";
+} from "t3_api/feature-project-workers";
 import { expect, it } from "#test/effect";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

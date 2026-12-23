@@ -12,7 +12,7 @@ The execution Mac's Bridge must report Screen Recording, Accessibility and Event
 
 On the Mac that runs T3, run the Peekaboo command from the [plugin list](https://scriptedalchemy.github.io/t3-plugins/). It covers Intel and Apple silicon. To install your own build, follow the [build steps](../../README.md#build).
 
-Restart T3. Installing grants nothing. To update, run the newest command. Updates keep the user's access choice. To remove the companion, run `t3 plugins feature disable t3/peekaboo` and restart. The feature installer retains artifacts. Its rollback restores the entire previous selection and may re-enable Peekaboo. See [companion management](https://github.com/ScriptedAlchemy/t3code/blob/main/docs/operations/federated-provider-pilot.md) for the shared lifecycle.
+Restart T3. Installing grants nothing. To update, run the newest command. Updates keep the user's access choice. To turn the companion off, run `t3 plugins feature disable t3/peekaboo` and restart. Disabling keeps the files, and a rollback restores the entire previous selection and may re-enable Peekaboo. To delete the files and rule that out, choose **Uninstall** in **Settings → Tools → Feature companions** or run `t3 plugins feature uninstall t3/peekaboo`. Disabling, uninstalling or rolling back to a selection without Peekaboo removes saved access first, so reinstalling grants nothing. A command cannot reach a running server, which keeps its current access until you restart it. To stop access at once, use Settings. See [companion management](https://github.com/ScriptedAlchemy/t3code/blob/main/docs/operations/federated-provider-pilot.md) for the shared lifecycle.
 
 ## Turn on access
 

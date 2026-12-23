@@ -12,7 +12,7 @@ import * as NodeStream from "node:stream";
 import * as NodeStreamPromises from "node:stream/promises";
 import * as NodeZlib from "node:zlib";
 
-import type { FeatureCheckout } from "@t3tools/plugin-api/feature-server";
+import type { FeatureCheckout } from "t3_api/feature-server";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

@@ -11,7 +11,7 @@ import type {
   PullRequestCodePosition,
   PullRequestCodeViewProps,
   PullRequestRevisionFile,
-} from "@t3tools/pr-review-plugin-api";
+} from "t3_api/ui";
 
 import {
   codeNeighborhood,

@@ -1,7 +1,7 @@
 import * as Effect from 'effect/Effect';
 import * as FileSystem from 'effect/FileSystem';
 import * as Path from 'effect/Path';
-import { ProviderHost } from '@t3tools/provider-core/server/ProviderHost';
+import { ProviderHost } from 't3_api/provider-host';
 
 type Profile = { addresses: string[]; apiKey: string };
 type Catalog = { models: [string, ...string[]]; displayNames: [string, string][] };

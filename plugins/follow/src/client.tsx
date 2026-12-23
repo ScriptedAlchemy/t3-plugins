@@ -5,7 +5,7 @@ import {
   type WorkspaceObservation,
   type WorkspacePanelProps,
   type WorkspaceResource,
-} from "@t3tools/plugin-api/ui";
+} from "t3_api/ui";
 import { useState, useSyncExternalStore } from "react";
 
 import {

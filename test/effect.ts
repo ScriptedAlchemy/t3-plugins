@@ -33,8 +33,10 @@ function tester<R>(runPromise: RunPromise<R>) {
 }
 
 export const it = Object.assign(base.bind(undefined), base, {
-  effect: tester((effect) => Effect.runPromise(Effect.provide(effect, testServices))),
-  live: tester((effect: Effect.Effect<any, any>) => Effect.runPromise(effect)),
+  effect: tester<Layer.Success<typeof testServices>>((effect) =>
+    Effect.runPromise(Effect.provide(effect, testServices)),
+  ),
+  live: tester<never>((effect) => Effect.runPromise(effect)),
   /** Runs a group of tests that share one instance of a layer. */
   layer:
     <R, E>(layer: Layer.Layer<R, E>) =>

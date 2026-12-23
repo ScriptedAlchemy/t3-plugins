@@ -19,39 +19,50 @@ Each build has its own address, `<plugin>/<release>/<digest>/`, and the files th
 - `package/lock.json` for a plugin that is the same on every platform. `web/`, `node/`, and `provider.json` beside `package/` are the unpacked remotes, for Module Federation hosts that load from a URL.
 - `federation-artifacts.json` for a plugin with a build for each platform.
 
-The memory planner is listed for reference. T3 Code already includes it.
-
 Builds stay online, except that only the three newest are kept for plugins with a build for each platform. T3 Code keeps its own copy after an install.
 
 ## Build
 
-[The workflow](.github/workflows/publish.yml) runs on every push to `main` and every six hours. It builds against the latest T3 Code release and publishes any plugin that changed. To build against another version, run it by hand with `t3code_ref`.
-
-To build locally, use a T3 Code checkout with its dependencies installed.
-
-```sh
-node scripts/build.mjs ../t3code out
-```
-
-## Test
-
-After a build, run the plugin tests with [Rstest](https://rstest.rs).
+You need Node 26, pnpm, and a T3 Code nightly that serves its plugin API. You don't need a T3 Code checkout.
 
 ```sh
 pnpm install
-T3_ROOT=../t3code pnpm test
+pnpm run build out
 ```
 
-The tests load `t3_api`, T3 Code's plugin API, as a Module Federation remote. It comes from `out/t3-api`. To test against another version, set `T3_API_URL` to its Node manifest, for example `https://scriptedalchemy.github.io/t3-plugins/t3-api/<tag>/node/mf-manifest.json`. [`latest.json`](https://scriptedalchemy.github.io/t3-plugins/t3-api/latest.json) names the newest tag.
+This builds each plugin and packages it with `t3 plugins pack`. To build only some, name them: `pnpm run build out follow cpa`. The output directory must be new.
 
-`pnpm test:app` installs every plugin from `out` into a temporary T3 Code and checks that each one works. It downloads the T3 Code release that `out` was built for, or uses the matching `t3` at `T3_BIN`. Run `pnpm exec playwright install chromium --only-shell` once first. It never touches your own T3 Code, and it uses no paid model. CI runs these tests before it publishes.
+`T3_API_URL` chooses the plugin API, `t3_api`. Every command here uses it.
 
-This repo builds `t3_api` until T3 Code [publishes it](https://github.com/ScriptedAlchemy/t3code/issues/575).
+| `T3_API_URL` | API |
+| --- | --- |
+| Not set | The T3 Code that is running on this machine |
+| `https://scriptedalchemy.github.io/t3code/t3_api/nightly.json` | The newest nightly. CI uses this. |
+| `https://scriptedalchemy.github.io/t3code/t3_api/v<version>` | One release |
 
-## Where things are
+Packaging uses the `t3` release with the same version as the API, and downloads it if needed. To use your own, set `T3_BIN`.
 
-[`plugins.json`](plugins.json) lists what gets built, and [`plugins`](plugins) has the source. Builds and tests copy each plugin into the T3 Code checkout as `packages/t3-plugins-<name>`, because the plugins still use its workspace packages. T3 Code's own files are left alone.
+[The workflow](.github/workflows/publish.yml) runs on every push to `main` and every six hours, and publishes any plugin that changed. To build against another version, run it by hand with `t3_api_url`.
+
+## Test
+
+```sh
+pnpm typecheck
+pnpm test
+```
+
+`pnpm typecheck` downloads the types of `t3_api` first. To refresh them for your editor, run `pnpm types`. `pnpm test` runs the plugin tests with [Rstest](https://rstest.rs), which loads `t3_api` as a Module Federation remote.
+
+`pnpm test:app` installs every plugin from `out` into a temporary T3 Code and checks that each one works. Run `pnpm exec playwright install chromium --only-shell` once first. It never touches your own T3 Code, and it uses no paid model. CI runs these tests before it publishes.
+
+## Write a plugin
+
+Import T3 Code's modules as `t3_api/<name>`, for example `t3_api/ui`. T3 Code supplies them when it loads the plugin, together with React and Effect.
+
+Each plugin has an `rslib.config.ts` that passes its release and its remotes to [`definePlugin`](rslib.shared.ts). That uses the standard Module Federation plugin with the options from `t3_api/build`. Keep `src/release.ts` plain data, with only type imports from `t3_api`, because the build reads it outside T3 Code.
+
+Then add the plugin to [`plugins.json`](plugins.json), which lists what gets built.
+
+## T3 Code's copies
 
 T3 Code still has a copy of each plugin until [t3code#576](https://github.com/ScriptedAlchemy/t3code/issues/576) removes it. Make changes here. `copiedFrom` in `plugins.json` records the version that was copied, and CI warns if the copy in T3 Code changes after that.
-
-The memory planner still builds from T3 Code, because its server uses it directly.

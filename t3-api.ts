@@ -1,0 +1,50 @@
+// Finds T3 Code's plugin API and loads the build options that it serves.
+import { readFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { createInstance } from "@module-federation/runtime";
+
+async function runningApp() {
+  const file = join(process.env.T3CODE_HOME || join(homedir(), ".t3"), "userdata/server-runtime.json");
+  try {
+    const { origin }: { origin: string } = JSON.parse(await readFile(file, "utf8"));
+    return `${origin}/federation/t3_api`;
+  } catch {
+    throw new Error(`T3 Code is not running (no ${file}). Start it, or set T3_API_URL.`);
+  }
+}
+
+async function get(url: string): Promise<{ url?: string }> {
+  const response = await fetch(url).catch((cause) => {
+    throw new Error(`Cannot reach the T3 API at ${url}. Start T3 Code, or set T3_API_URL.`, { cause });
+  });
+  if (!response.ok)
+    throw new Error(`${url} returned ${response.status}. Update T3 Code, or set T3_API_URL.`);
+  return response.json();
+}
+
+const setting = process.env.T3_API_URL || (await runningApp());
+// A .json address, such as nightly.json, names a release.
+const base = setting.endsWith(".json") ? (await get(setting)).url : setting;
+if (!base) throw new Error(`${setting} does not name a T3 API release.`);
+
+/** The address that holds web/ and node/. */
+export const apiUrl = base.replace(/\/$/, "");
+export const nodeManifest = `${apiUrl}/node/mf-manifest.json`;
+await get(nodeManifest);
+
+const host = createInstance({
+  name: "plugin_build",
+  remotes: [{ name: "t3_api", entry: nodeManifest }],
+});
+
+interface Api {
+  readonly build: typeof import("t3_api/build");
+  readonly "feature-resources": typeof import("t3_api/feature-resources");
+}
+/** Loads a module of t3_api into this process. */
+export async function loadApi<Name extends keyof Api>(name: Name): Promise<Api[Name]> {
+  const module = await host.loadRemote<Api[Name]>(`t3_api/${name}`);
+  if (!module) throw new Error(`${nodeManifest} has no ${name} module.`);
+  return module;
+}

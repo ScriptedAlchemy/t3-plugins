@@ -1,14 +1,10 @@
-import type { UiPluginRelease } from "@t3tools/plugin-api/ui-release";
-import reactPackageJson from "react/package.json" with { type: "json" };
+import type { UiPluginRelease } from "t3_api/ui-release";
 
 import { followIdentity } from "./identity.ts";
 
-export function followRelease(entry = "/federation/follow/mf-manifest.json"): UiPluginRelease {
-  return {
-    format: 1,
-    ...followIdentity,
-    reactVersion: reactPackageJson.version,
-    contributions: [{ localId: "pane", kind: "workspace.panel", order: 20, title: "Follow" }],
-    artifacts: { web: { entry, expose: "./ui" } },
-  };
-}
+export const release = {
+  format: 1,
+  ...followIdentity,
+  contributions: [{ localId: "pane", kind: "workspace.panel", order: 20, title: "Follow" }],
+  artifacts: { web: { entry: "web/mf-manifest.json", expose: "./ui" } },
+} as const satisfies Omit<UiPluginRelease, "reactVersion">;

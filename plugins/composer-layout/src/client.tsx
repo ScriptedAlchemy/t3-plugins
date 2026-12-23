@@ -3,7 +3,7 @@ import {
   useComposerController,
   type ComposerSurfaceProps,
   type UiPlugin,
-} from "@t3tools/plugin-api/ui";
+} from "t3_api/ui";
 import { useState } from "react";
 
 import { composerLayoutIdentity } from "./identity.ts";

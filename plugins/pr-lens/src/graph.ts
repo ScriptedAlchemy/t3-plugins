@@ -7,7 +7,7 @@ import {
   type Lens,
 } from "@coldtea/pr-lens-schema";
 
-import type { PullRequestCodePosition } from "@t3tools/pr-review-plugin-api";
+import type { PullRequestCodePosition } from "t3_api/ui";
 
 export type ReviewGraph = {
   readonly doc: GraphDoc;

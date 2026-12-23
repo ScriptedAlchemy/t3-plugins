@@ -1,0 +1,21 @@
+packages:
+  - plugins/*
+
+# These match T3 Code. effect and react must be the exact versions that t3_api names.
+catalog:
+  "@effect/platform-node": 4.2.0
+  "@module-federation/enhanced": 2.9.4
+  "@module-federation/rsbuild-plugin": 2.9.4
+  "@module-federation/runtime": 2.9.4
+  "@rslib/core": 1.1.0
+  "@types/node": 24.12.4
+  "@types/react": 19.3.0
+  effect: 4.2.0
+  react: 19.3.0
+  typescript: 6.0.3
+
+overrides:
+  effect: "catalog:"
+
+allowBuilds:
+  esbuild: true

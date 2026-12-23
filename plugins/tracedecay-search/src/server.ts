@@ -2,10 +2,11 @@ import {
   FeatureInvocation,
   implementFeatureOperation,
   type ServerFeaturePlugin,
-} from "@t3tools/plugin-api/feature-server";
+} from "t3_api/feature-server";
 import * as Effect from "effect/Effect";
 
-import { identity, search } from "./operation.ts";
+import { search } from "./operation.ts";
+import { identity } from "./release.ts";
 import { createSearchWorker, stageWorker } from "./worker.ts";
 
 export const featurePlugin = {

@@ -2,10 +2,10 @@ import {
   ProviderPreparationDeclaration,
   ProviderPreparationPatch,
   type ProviderPreparationRequest,
-} from '@t3tools/plugin-api/provider-preparation';
-import type { ServerProviderPlugin } from '@t3tools/plugin-api/server';
-import type { ProviderHost } from '@t3tools/provider-core/server/ProviderHost';
-import { tokenizeCliArgs } from '@t3tools/shared/cliArgs';
+} from 't3_api/provider-preparation';
+import type { ServerProviderPlugin } from 't3_api/server';
+import type { ProviderHost } from 't3_api/provider-host';
+import { tokenizeCliArgs } from 't3_api/cli-args';
 import * as Effect from 'effect/Effect';
 import * as Schema from 'effect/Schema';
 import type * as FileSystem from 'effect/FileSystem';

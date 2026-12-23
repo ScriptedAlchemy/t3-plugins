@@ -1,7 +1,7 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- The fake CLI must write bytes to the same temporary path as Peekaboo.
 import * as NodeFSP from "node:fs/promises";
 import { expect, it } from "#test/effect";
-import { EnvironmentId, ProjectId, ThreadId, PluginPreviewError } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId, PluginPreviewError } from "t3_api/contracts";
 import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
 import { PNG } from "pngjs";

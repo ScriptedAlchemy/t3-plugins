@@ -1,15 +1,16 @@
-import type { PluginOperationScope, PluginPreviewTarget } from "@t3tools/contracts";
-import { FeaturePreviews } from "@t3tools/plugin-api/feature-preview";
+import type { PluginOperationScope, PluginPreviewTarget } from "t3_api/contracts";
+import { FeaturePreviews } from "t3_api/feature-preview";
 import {
   FeatureInvocation,
   implementFeatureOperation,
   type ServerFeaturePlugin,
-} from "@t3tools/plugin-api/feature-server";
+} from "t3_api/feature-server";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 
 import { makePeekaboo, localHost } from "./peekaboo.ts";
-import { apps, identity, observe, preview, stop, windows } from "./release.ts";
+import { apps, observe, stop, windows } from "./operations.ts";
+import { identity, preview } from "./release.ts";
 
 const adapter = makePeekaboo(localHost);
 

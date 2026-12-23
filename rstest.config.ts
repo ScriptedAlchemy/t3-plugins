@@ -1,20 +1,19 @@
-import { join, resolve } from "node:path";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { federation } from "@module-federation/rstest";
 import { defineConfig } from "@rstest/core";
+import { apiUrl, nodeManifest } from "./t3-api.ts";
 
-const url = process.env.T3_API_URL;
-if (!url) throw new Error("Run `pnpm test`, or set T3_API_URL to the mf-manifest.json of a Node t3_api build.");
-const response = await fetch(url);
-if (!response.ok) throw new Error(`${url} returned ${response.status}.`);
-const api: { shared: { name: string; version: string; requiredVersion?: string }[] } = await response.json();
+const api: { shared: { name: string; version: string }[] } = await (await fetch(nodeManifest)).json();
 
-// scripts/test.mjs copies the plugins here, where their dependencies resolve.
-const packages = join(resolve(process.env.T3_ROOT ?? "t3code"), "packages");
+const limitRequests = pathToFileURL(join(import.meta.dirname, "test/limit-requests.ts")).href;
+// Test workers inherit this.
+process.env.T3_API_URL = apiUrl;
 
 export default defineConfig({
-  root: packages,
-  include: ["t3-plugins-*/src/**/*.test.ts"],
+  include: ["plugins/*/{src,test}/**/*.test.ts"],
   testTimeout: 30_000,
+  pool: { execArgv: ["--import", limitRequests] },
   resolve: {
     alias: { "#test/effect": join(import.meta.dirname, "test/effect.ts") },
   },
@@ -25,19 +24,15 @@ export default defineConfig({
   plugins: [
     federation({
       name: "plugin_tests",
-      remotes: { t3_api: "t3_api@t3:plugin-api" },
-      runtimePlugins: [[join(import.meta.dirname, "test/t3-route.ts"), { url }]],
-      // T3 supplies these. The @t3tools names go away once plugins import t3_api.
+      remotes: { t3_api: `t3_api@${nodeManifest}` },
+      // The remote supplies Effect. Tests use more of it than `federation` from t3_api/build shares.
       shared: Object.fromEntries(
-        api.shared.map(({ name, version, requiredVersion }) => [
-          name,
-          {
-            import: false,
-            singleton: true,
-            strictVersion: true,
-            requiredVersion: version === "0.0.0" ? false : (requiredVersion ?? version),
-          },
-        ]),
+        api.shared
+          .filter(({ name }) => !name.startsWith("@t3tools/"))
+          .map(({ name, version }) => [
+            name,
+            { import: false, singleton: true, strictVersion: true, requiredVersion: version },
+          ]),
       ),
     }),
   ],

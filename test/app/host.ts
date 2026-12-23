@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { resolve, join, dirname } from "node:path";
 import { promisify } from "node:util";
 import { chromium } from "playwright";
-import { resolveT3 } from "./release.ts";
+import { resolveT3 } from "../../scripts/t3.ts";
 
 const run = promisify(execFile);
 
@@ -62,7 +62,7 @@ export async function start() {
     const registry: { t3code: { ref: string }; plugins: Plugin[] } = JSON.parse(
       await fs.readFile("out/registry.json", "utf8"),
     );
-    const bin = await resolveT3(registry.t3code.ref, env, home);
+    const bin = await resolveT3(registry.t3code.ref.replace(/^v/, ""), env, home);
     const cli = async (...args: string[]) =>
       (
         await run(bin, [...args, "--base-dir", home], { cwd: home, env, timeout: 150000 })
@@ -122,9 +122,6 @@ export async function start() {
           break;
         case "provider":
           await cli("plugins", "add", proxy + "/" + url.replace("package/lock.json", "provider.json"));
-          break;
-        case "memory-planner":
-          env.T3CODE_PROJECT_MEMORY_PLAN = path;
           break;
         default:
           throw Error("Unknown plugin kind: " + kind);

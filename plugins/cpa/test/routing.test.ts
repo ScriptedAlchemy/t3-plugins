@@ -1,43 +1,46 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
+import { createServer, type RequestListener } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { onTestFinished, test } from '@rstest/core';
 import * as NodeServices from '@effect/platform-node/NodeServices';
-import { ProviderHost } from '@t3tools/provider-core/server/ProviderHost';
-import { ProviderPreparationPatch } from '@t3tools/plugin-api/provider-preparation';
-import { tokenizeCliArgs } from '@t3tools/shared/cliArgs';
+import { ProviderHost } from 't3_api/provider-host';
+import { ProviderPreparationPatch } from 't3_api/provider-preparation';
+import { tokenizeCliArgs } from 't3_api/cli-args';
 import * as Effect from 'effect/Effect';
 import * as Schema from 'effect/Schema';
 import { providerPlugin } from '../src/server.ts';
 
 const key = 'offline-sample';
-const reply = (data) => (_req, res) => res.end(JSON.stringify({ data }));
+const reply =
+  (data: unknown): RequestListener =>
+  (_req, res) => res.end(JSON.stringify({ data }));
 
-async function endpoint(t, handler) {
-  const hits = [];
+async function endpoint(handler: RequestListener) {
+  const hits: unknown[] = [];
   const server = createServer((req, res) => {
     hits.push([req.method, req.url, req.headers.authorization]);
     handler(req, res);
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  t.after(() => {
+  onTestFinished(() => {
     server.closeAllConnections();
     server.close();
   });
-  return { url: 'http://127.0.0.1:' + server.address().port, hits };
+  return { url: 'http://127.0.0.1:' + (server.address() as AddressInfo).port, hits };
 }
 
-async function profile(t, entries, mode = 0o600) {
+async function profile(entries: object, mode = 0o600) {
   const stateDir = await mkdtemp(join(tmpdir(), 'cpa-route-'));
-  t.after(() => rm(stateDir, { recursive: true, force: true }));
+  onTestFinished(() => rm(stateDir, { recursive: true, force: true }));
   await mkdir(join(stateDir, 'cpa'));
   await writeFile(join(stateDir, 'cpa/profiles.json'), JSON.stringify({ profiles: entries }), { mode });
   if (mode !== 0o600) await chmod(join(stateDir, 'cpa/profiles.json'), mode);
-  return (driverKind, config = {}, presetId = 'default') =>
+  return (driverKind: string, config: Record<string, unknown> = {}, presetId = 'default') =>
     Effect.runPromise(
       providerPlugin.preparations[0]
         .prepare({ instanceId: 'example', driverKind, presetId, environment: [], config })
@@ -49,14 +52,13 @@ async function profile(t, entries, mode = 0o600) {
     );
 }
 
-test('Codex probes in order, preserves quoted arguments and routes the catalog and exec to one origin', async (t) => {
-  const denied = await endpoint(t, (_, res) => res.writeHead(401).end());
+test('Codex probes in order, preserves quoted arguments and routes the catalog and exec to one origin', async () => {
+  const denied = await endpoint((_, res) => res.writeHead(401).end());
   const good = await endpoint(
-    t,
     reply([{ id: 'my/model' }, { id: 'my/model' }, null, { id: 'm'.repeat(256) }, { id: 'm'.repeat(257) }]),
   );
-  const unused = await endpoint(t, reply([{ id: 'wrong' }]));
-  const run = await profile(t, {
+  const unused = await endpoint(reply([{ id: 'wrong' }]));
+  const run = await profile({
     default: { addresses: [denied.url, good.url + '/v1/', unused.url], apiKey: key },
   });
   const result = await run('codex', { launchArgs: '--flag "two words" -- unused' });
@@ -79,11 +81,10 @@ test('Codex probes in order, preserves quoted arguments and routes the catalog a
   );
 });
 
-test('display names never change the exact endpoint IDs or the driver configuration', async (t) => {
+test('display names never change the exact endpoint IDs or the driver configuration', async () => {
   const id = 'traex/gpt-6.2-sol';
   const label = 'GPT 6.2 Sol · TraeX · 1M';
   const server = await endpoint(
-    t,
     reply([
       { id },
       { id, display_name: '  ' + label + '  ', context_length: 1000000 },
@@ -98,7 +99,7 @@ test('display names never change the exact endpoint IDs or the driver configurat
       { id: 'bad\u0085id', display_name: 'Invalid control character' },
     ]),
   );
-  const run = await profile(t, { default: { addresses: [server.url], apiKey: key } });
+  const run = await profile({ default: { addresses: [server.url], apiKey: key } });
   const models = [id, 'gpt-6.2-sol', 'claude-opus-5-5', 'blank', 'invalid', 'control', 'long'];
   for (const driver of ['codex', 'claudeAgent']) {
     const patch = await run(driver);
@@ -107,24 +108,24 @@ test('display names never change the exact endpoint IDs or the driver configurat
   }
 });
 
-test('optional labels cannot push a usable endpoint over the launch budget', async (t) => {
+test('optional labels cannot push a usable endpoint over the launch budget', async () => {
   const data = Array.from({ length: 300 }, (_, n) => ({ id: 'm' + n, display_name: 'x'.repeat(256) }));
-  const first = await endpoint(t, reply(data));
-  const backup = await endpoint(t, reply([{ id: 'other' }]));
-  const run = await profile(t, { default: { addresses: [first.url, backup.url], apiKey: key } });
+  const first = await endpoint(reply(data));
+  const backup = await endpoint(reply([{ id: 'other' }]));
+  const run = await profile({ default: { addresses: [first.url, backup.url], apiKey: key } });
   const patch = await run('codex');
   assert.deepEqual(patch.catalog, { endpoint: 1, models: data.map(({ id }) => id) });
   assert.deepEqual(backup.hits, []);
 });
 
-test('Claude uses the selected server profile and ignores a redirect and an empty catalog', async (t) => {
-  const unused = await endpoint(t, reply([{ id: 'wrong' }]));
-  const redirect = await endpoint(t, (_, res) =>
+test('Claude uses the selected server profile and ignores a redirect and an empty catalog', async () => {
+  const unused = await endpoint(reply([{ id: 'wrong' }]));
+  const redirect = await endpoint((_, res) =>
     res.writeHead(302, { location: unused.url + '/v1/models' }).end(),
   );
-  const empty = await endpoint(t, reply([]));
-  const good = await endpoint(t, reply([{ id: 'claude-test' }]));
-  const run = await profile(t, {
+  const empty = await endpoint(reply([]));
+  const good = await endpoint(reply([{ id: 'claude-test' }]));
+  const run = await profile({
     default: { addresses: [unused.url], apiKey: key },
     office: { addresses: [redirect.url, empty.url, good.url], apiKey: key },
   });
@@ -141,9 +142,9 @@ test('Claude uses the selected server profile and ignores a redirect and an empt
   assert.equal(empty.hits.length, 1);
 });
 
-test('invalid profiles and incompatible instances never probe an endpoint', async (t) => {
-  const good = await endpoint(t, reply([{ id: 'ignored' }]));
-  const run = await profile(t, {
+test('invalid profiles and incompatible instances never probe an endpoint', async () => {
+  const good = await endpoint(reply([{ id: 'ignored' }]));
+  const run = await profile({
     default: { addresses: [good.url], apiKey: key },
   });
   for (const value of ['bad', 'blank', 'excessive', 'http', '../default', 'missing', 'constructor']) {
@@ -162,20 +163,20 @@ test('invalid profiles and incompatible instances never probe an endpoint', asyn
   assert.deepEqual(good.hits, []);
 });
 
-test('unavailable catalogs fail without leaking response details or using a default route', async (t) => {
-  const invalid = await endpoint(t, (_, res) => res.end(key));
-  const unavailable = await endpoint(t, (_, res) => res.writeHead(503).end());
-  const run = await profile(t, { default: { addresses: [invalid.url, unavailable.url], apiKey: key } });
+test('unavailable catalogs fail without leaking response details or using a default route', async () => {
+  const invalid = await endpoint((_, res) => res.end(key));
+  const unavailable = await endpoint((_, res) => res.writeHead(503).end());
+  const run = await profile({ default: { addresses: [invalid.url, unavailable.url], apiKey: key } });
   await assert.rejects(run('codex'), (error) => typeof error === 'string' && !error.includes(key));
   assert.equal(invalid.hits.length, 1);
   assert.equal(unavailable.hits.length, 1);
 });
 
-test('a preset can change the order or subset without accepting client destinations', async (t) => {
-  const first = await endpoint(t, reply([{ id: 'first' }]));
-  const second = await endpoint(t, reply([{ id: 'second' }]));
-  const outside = await endpoint(t, reply([{ id: 'outside' }]));
-  const run = await profile(t, {
+test('a preset can change the order or subset without accepting client destinations', async () => {
+  const first = await endpoint(reply([{ id: 'first' }]));
+  const second = await endpoint(reply([{ id: 'second' }]));
+  const outside = await endpoint(reply([{ id: 'outside' }]));
+  const run = await profile({
     default: { addresses: [first.url, second.url], apiKey: key, orders: { backup: [2, 1], only: [2] } },
   });
   await assert.rejects(run('claudeAgent', {}, first.url + ', ' + outside.url));
@@ -188,8 +189,8 @@ test('a preset can change the order or subset without accepting client destinati
   assert.deepEqual(first.hits, []);
 });
 
-test('an invalid file never supplies an ambiguous or partial set of routes', async (t) => {
-  const good = await endpoint(t, reply([{ id: 'unused' }]));
+test('an invalid file never supplies an ambiguous or partial set of routes', async () => {
+  const good = await endpoint(reply([{ id: 'unused' }]));
   for (const invalid of [
     { addresses: [good.url, good.url + '/unexpected'] },
     { apiKey: '' },
@@ -200,18 +201,17 @@ test('an invalid file never supplies an ambiguous or partial set of routes', asy
     { orders: { backup: [1, 1] } },
     { orders: { backup: ['1'] } },
   ]) {
-    const run = await profile(t, { default: { addresses: [good.url], apiKey: key, ...invalid } });
+    const run = await profile({ default: { addresses: [good.url], apiKey: key, ...invalid } });
     await assert.rejects(run('codex'));
   }
   assert.deepEqual(good.hits, []);
 });
 
-test(
+test.skipIf(process.platform === 'win32')(
   'a shared profile file is rejected before checking the catalog',
-  { skip: process.platform === 'win32' },
-  async (t) => {
-    const good = await endpoint(t, reply([{ id: 'unused' }]));
-    const run = await profile(t, { default: { addresses: [good.url], apiKey: key } }, 0o644);
+  async () => {
+    const good = await endpoint(reply([{ id: 'unused' }]));
+    const run = await profile({ default: { addresses: [good.url], apiKey: key } }, 0o644);
     await assert.rejects(run('claudeAgent'), (error) => typeof error === 'string');
     assert.deepEqual(good.hits, []);
   },
@@ -219,17 +219,15 @@ test(
 
 test(
   'a stalled or oversized catalog cannot keep a usable backup out of service',
-  { timeout: 10000 },
-  async (t) => {
-    const stalled = await endpoint(t, () => {});
-    const large = await endpoint(t, reply([{ id: 'oversized' }, { id: 'x'.repeat(1024 * 1024) }]));
+  async () => {
+    const stalled = await endpoint(() => {});
+    const large = await endpoint(reply([{ id: 'oversized' }, { id: 'x'.repeat(1024 * 1024) }]));
     // A valid list can fit in the HTTP response but exceed T3's provider patch budget.
     const crowded = await endpoint(
-      t,
-      reply(Array.from({ length: 200 }, (_, n) => ({ id: 'x'.repeat(190) + n }))),
+    reply(Array.from({ length: 200 }, (_, n) => ({ id: 'x'.repeat(190) + n }))),
     );
-    const good = await endpoint(t, reply([{ id: 'usable' }]));
-    const run = await profile(t, {
+    const good = await endpoint(reply([{ id: 'usable' }]));
+    const run = await profile({
       default: { addresses: [stalled.url, large.url, crowded.url, good.url], apiKey: key },
     });
     const patch = await run('codex');
@@ -239,4 +237,5 @@ test(
       [1, 1, 1, 1],
     );
   },
+  10_000,
 );

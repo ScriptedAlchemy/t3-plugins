@@ -1,6 +1,5 @@
 import * as NodeWorkerThreads from "node:worker_threads";
 
-import { canonicalizeJson } from "@t3tools/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
@@ -188,7 +187,7 @@ export const makeChecker = Effect.gen(function* () {
     }
     const omitted = Math.max(0, names.length - MAX_MODELS);
     const listing = sources.map(({ name, revision }) => [name, revision]);
-    const revision = yield* sha256(encoder.encode(canonicalizeJson([omitted, listing])));
+    const revision = yield* sha256(encoder.encode(JSON.stringify([omitted, listing])));
     return { sources, omitted, revision };
   });
 

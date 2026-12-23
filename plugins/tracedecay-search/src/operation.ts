@@ -1,18 +1,7 @@
-import { defineFeatureOperation } from "@t3tools/plugin-api/feature";
+import { defineFeatureOperation } from "t3_api/feature";
 import * as Schema from "effect/Schema";
 
-export const identity = {
-  pluginId: "example/tracedecay-search",
-  releaseId: "symbol-search-v2",
-  hostApiVersion: "1",
-} as const;
-
-export const declaration = {
-  localId: "search",
-  version: "1",
-  scope: "thread",
-  access: "read",
-} as const;
+import { declaration } from "./release.ts";
 
 export const limit = 10;
 export const maxQueryLength = 128;

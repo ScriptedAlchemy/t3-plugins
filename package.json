@@ -3,14 +3,25 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node scripts/test.mjs",
+    "types": "node scripts/types.ts",
+    "typecheck": "pnpm types && tsc --noEmit && pnpm --recursive --workspace-concurrency=3 run typecheck",
+    "build": "node scripts/build.ts",
+    "test": "rstest run",
     "test:app": "rstest run --config rstest.app.config.ts"
   },
   "devDependencies": {
+    "@effect/platform-node": "catalog:",
+    "@module-federation/enhanced": "catalog:",
+    "@module-federation/rsbuild-plugin": "catalog:",
     "@module-federation/rstest": "2.9.7",
+    "@module-federation/runtime": "catalog:",
     "@rsbuild/core": "2.3.10",
+    "@rslib/core": "catalog:",
     "@rstest/core": "0.12.6",
-    "playwright": "1.64.1"
+    "@types/node": "catalog:",
+    "effect": "catalog:",
+    "playwright": "1.64.1",
+    "typescript": "catalog:"
   },
   "packageManager": "pnpm@12.26.0"
 }

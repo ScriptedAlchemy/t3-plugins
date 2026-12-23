@@ -4,7 +4,7 @@ import type {
   PullRequestRead,
   PullRequestCodeViewProps,
   PullRequestRevisionFile,
-} from "@t3tools/pr-review-plugin-api";
+} from "t3_api/ui";
 import * as Schema from "effect/Schema";
 
 const positive = Schema.Int.check(Schema.isGreaterThan(0));

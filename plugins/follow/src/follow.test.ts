@@ -1,4 +1,4 @@
-import type { ActivityEntry, ActivitySnapshot } from "@t3tools/plugin-api/ui";
+import type { ActivityEntry, ActivitySnapshot } from "t3_api/ui";
 import { describe, expect, it } from "@rstest/core";
 
 import {

@@ -42,17 +42,17 @@ async function download(version: string, home: string) {
   return join(home, name, "t3");
 }
 
-export async function resolveT3(ref: string, env: NodeJS.ProcessEnv, home: string) {
-  const version = ref.replace(/^v/, "");
+/** The t3 executable at T3_BIN, or the release of this version. `home` keeps it away from your own T3 Code. */
+export async function resolveT3(version: string, env: NodeJS.ProcessEnv, home: string) {
   if (!/^\d+\.\d+\.\d+[-.a-zA-Z0-9]*$/.test(version))
-    throw Error("Expected a T3 release version in out/registry.json, got " + ref);
+    throw Error("Expected a T3 Code version, got " + version);
   const bin = process.env.T3_BIN
     ? await realpath(process.env.T3_BIN)
     : await download(version, home);
   const { stdout } = await run(bin, ["--version"], { cwd: home, env });
   if (stdout.trim() !== "t3 v" + version)
     throw Error(
-      `Expected t3 v${version} from out/registry.json, got ${stdout.trim()} at ${bin}. Set T3_BIN to the matching executable.`,
+      `The T3 API is from t3 v${version}, but ${bin} is ${stdout.trim()}. Set T3_BIN to the matching executable.`,
     );
   return bin;
 }

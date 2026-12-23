@@ -3,20 +3,18 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "effect-tsgo tsrs --noEmit",
-    "build:federation": "node scripts/build.ts"
+    "build": "rslib build",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@t3tools/contracts": "workspace:*",
-    "@t3tools/plugin-api": "workspace:*",
-    "effect": "catalog:",
     "pngjs": "7.0.0"
   },
   "devDependencies": {
-    "@effect/platform-node": "catalog:",
-    "@module-federation/rsbuild-plugin": "2.9.4",
-    "@rslib/core": "1.1.0",
+    "@module-federation/rsbuild-plugin": "catalog:",
+    "@rslib/core": "catalog:",
     "@types/node": "catalog:",
-    "@types/pngjs": "6.0.5"
+    "@types/pngjs": "6.0.5",
+    "effect": "catalog:",
+    "typescript": "catalog:"
   }
 }

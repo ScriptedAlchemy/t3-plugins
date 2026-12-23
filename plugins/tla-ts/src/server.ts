@@ -1,23 +1,23 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- The Node remote has no host FileSystem service before the checker starts.
 import * as NodeFSP from "node:fs/promises";
 
-import type { PluginOperationJson } from "@t3tools/contracts";
+import type { PluginOperationJson } from "t3_api/contracts";
 import {
   FeatureContextInvocation,
   type FeatureContextDeliveryPage,
   type FeatureContextImplementation,
   type FeatureContextReadError,
-} from "@t3tools/plugin-api/feature-context";
-import { FeatureEvidence } from "@t3tools/plugin-api/feature-evidence";
+} from "t3_api/feature-context";
+import { FeatureEvidence } from "t3_api/feature-evidence";
 import {
   FeatureProjectWorker,
   type FeatureProjectWorkerDeclaration,
-} from "@t3tools/plugin-api/feature-project-workers";
+} from "t3_api/feature-project-workers";
 import {
   FeatureInvocation,
   implementFeatureOperation,
   type ServerFeaturePlugin,
-} from "@t3tools/plugin-api/feature-server";
+} from "t3_api/feature-server";
 import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -36,13 +36,8 @@ import {
   reportItems,
   type WorkerInput,
 } from "./model.ts";
-import {
-  WORKER_ID,
-  WORKER_RESOURCE_ID,
-  contextDeclaration,
-  identity,
-  resultsOperation,
-} from "./operation.ts";
+import { resultsOperation } from "./operation.ts";
+import { WORKER_ID, WORKER_RESOURCE_ID, contextDeclaration, identity } from "./release.ts";
 
 declare const __TLA_TS_PROJECT_WORKER__: FeatureProjectWorkerDeclaration;
 

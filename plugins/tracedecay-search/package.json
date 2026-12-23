@@ -3,21 +3,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "effect-tsgo tsrs --noEmit",
-    "build:federation": "rslib build --env-mode node && rslib build --env-mode web",
-    "selection": "node scripts/selection.ts"
-  },
-  "dependencies": {
-    "@t3tools/contracts": "workspace:*",
-    "@t3tools/plugin-api": "workspace:*",
-    "effect": "catalog:",
-    "react": "catalog:"
+    "build": "rslib build",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@effect/platform-node": "catalog:",
-    "@module-federation/rsbuild-plugin": "2.9.4",
-    "@rslib/core": "1.1.0",
+    "@module-federation/rsbuild-plugin": "catalog:",
+    "@rslib/core": "catalog:",
     "@types/node": "catalog:",
-    "@types/react": "catalog:"
+    "@types/react": "catalog:",
+    "effect": "catalog:",
+    "react": "catalog:",
+    "typescript": "catalog:"
   }
 }

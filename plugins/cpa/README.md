@@ -6,7 +6,7 @@ The provider instance retains its identity in T3. Give a dedicated instance a re
 
 ## Install
 
-CPA 2.1.0 uses T3's format 2 provider preparations. To install or update an account that already uses CPA, register the versioned descriptor on the T3 server and restart the desktop app or server. Reload any web clients. Keep the existing server profiles and provider selections.
+CPA 2.1 uses T3's format 2 provider preparations. To install or update an account that already uses CPA, register the versioned descriptor on the T3 server and restart the desktop app or server. Reload any web clients. Keep the existing server profiles and provider selections.
 
 ```sh
 t3 plugins add <provider.json URL>
@@ -15,25 +15,9 @@ t3 plugins status
 
 Copy the current URL from the [plugin list](https://scriptedalchemy.github.io/t3-plugins/). T3 loads the remote code from that location at startup. Use a trusted publisher and keep earlier versions available for rollback. Catalog labels require a T3 build with support for `catalog.displayNames`.
 
-For a source build, use the Node version in the T3 checkout with its workspace dependencies already installed. Start in this package and set T3_ROOT to the absolute path of that checkout. The build links the host dependencies locally to share its Effect runtime.
+To build it from source, follow the [build steps](../../README.md#build).
 
-```sh
-node build.mjs "$T3_ROOT"
-"$T3_ROOT/scripts/node_modules/.bin/tsc" -p .
-```
-
-Serve `dist/provider.json`, `dist/node/` and `dist/web/` together under a versioned URL. Serve JSON and JavaScript directly with their correct content types and allow cross-origin requests for the browser files. Keep private profiles outside this directory. T3 also accepts loopback HTTP for local tests.
-
-### Legacy distributions
-
-Only older T3 checkouts with the artifact store support the following packaging commands. They read `dist/release.json`, a copy of the descriptor.
-
-```sh
-node package.mjs "$T3_ROOT" ../cpa-only
-node package.mjs "$T3_ROOT" ../cpa-with-tracedecay "$TD_DISTRIBUTION"
-```
-
-The last command is optional. For a byte comparison, keep the same T3 checkout and dependencies and compare the installed inventory digest after extracting this source archive at a different depth. TD_DISTRIBUTION names an installed TraceDecay distribution containing plugin-artifacts. Each packaging command requires a new output directory. It copies any base store, verifies the selection, then stages public web assets and a sealed plugin-artifacts store for the build machine. Keep both directories together. For a custom T3 build use T3CODE_PLUGIN_ARTIFACT_STORE pointing at the staged store and load the selection's environment entries for both the server and web build. Use T3CODE_PACKAGED_PLUGIN_ARTIFACT_STORE for a packaged store that T3 should copy into its own state directory at launch. Rebuild the web host when changing the selection. Avoid modifying a running installation.
+Serve `provider.json`, `node/` and `web/` from the build together under a versioned URL. Serve JSON and JavaScript directly with their correct content types and allow cross-origin requests for the browser files. Keep private profiles outside this directory. T3 also accepts loopback HTTP for local tests.
 
 ## Configure the server
 
@@ -73,9 +57,11 @@ Disable summaries and stop pending reviews before repurposing an instance, turni
 
 ## Verify locally
 
+`pnpm test cpa` in the repository root checks routing. The other tests call T3 server code, so they need a T3 checkout with its dependencies installed. Build CPA first, then run them here:
+
 ```sh
-T3_ROOT="$T3_ROOT" node --test test/*.test.mjs
-T3_ROOT="$T3_ROOT" TRACEDECAY_ROOT="$TD_ROOT" node --test test/*.test.mjs
+T3_ROOT="$T3_ROOT" node --import ./test/checkout.mjs --test test/*.test.mjs
+T3_ROOT="$T3_ROOT" TRACEDECAY_ROOT="$TD_ROOT" node --import ./test/checkout.mjs --test test/*.test.mjs
 ```
 
-Run these commands after building CPA. The second uses a compatible TraceDecay checkout with its T3 plugin built. Without that checkout the composition test skips. For a legacy combined distribution, also set `CPA_TEST_DISTRIBUTION` to its extracted directory. The CLI and composition tests use Unix executable fixtures. The latter sends T3’s Claude generation requests to a local endpoint, checks a cited summary, and forces HTTP 503 to check that no second account is used. All checks use synthetic data and local catalogs. They do not prove a live proxy accepts a model, identify a subscription charge or verify external account quotas.
+The second uses a compatible TraceDecay checkout with its T3 plugin built. Without that checkout the composition test skips. The CLI and composition tests use Unix executable fixtures. The latter sends T3’s Claude generation requests to a local endpoint, checks a cited summary, and forces HTTP 503 to check that no second account is used. All checks use synthetic data and local catalogs. They do not prove a live proxy accepts a model, identify a subscription charge or verify external account quotas.

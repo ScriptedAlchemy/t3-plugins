@@ -10,10 +10,7 @@ import {
   type ChangeEvent,
 } from "react";
 import type { Lens } from "@coldtea/pr-lens-schema";
-import type {
-  PullRequestCodeViewProps,
-  PullRequestCodeViewPlugin,
-} from "@t3tools/pr-review-plugin-api";
+import type { PullRequestCodeViewProps, UiPlugin } from "t3_api/ui";
 
 import type { Anchor, AnchorTrust, ReviewGraph } from "./graph.ts";
 import { prLensIdentity } from "./identity.ts";
@@ -652,4 +649,4 @@ export const uiPlugin = {
   ...prLensIdentity,
   target: "web",
   contributions: [{ localId: "diagrams", kind: "pull-request.code-view", Component: ReviewLayout }],
-} satisfies PullRequestCodeViewPlugin;
+} satisfies UiPlugin;

@@ -8,8 +8,8 @@ on:
     - cron: "17 */6 * * *"
   workflow_dispatch:
     inputs:
-      t3code_ref:
-        description: T3 Code tag, branch, or commit to build against. Defaults to the latest release.
+      t3_api_url:
+        description: T3 API to build against, as the address above web/ and node/. Defaults to the newest nightly.
 
 permissions:
   contents: read
@@ -17,9 +17,6 @@ permissions:
 concurrency:
   group: publish-${{ github.event_name == 'pull_request' && github.ref || 'site' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
-env:
-  T3CODE_REPOSITORY: ScriptedAlchemy/t3code
 
 jobs:
   # Runs third-party build code, so it gets no write access.
@@ -31,71 +28,36 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Choose the T3 Code version
+      # Every step must use the same API, even if a nightly is published meanwhile.
+      - name: Choose the T3 API
         env:
-          GH_TOKEN: ${{ github.token }}
-          REQUESTED: ${{ inputs.t3code_ref }}
+          REQUESTED: ${{ inputs.t3_api_url }}
         run: |
-          ref="${REQUESTED:-$(gh release list -R "$T3CODE_REPOSITORY" --limit 30 --json tagName --jq 'map(.tagName | select(test("^v[0-9]")))[0] // ""')}"
-          # The repository also publishes releases that are not the app.
-          test -n "$ref"
-          echo "T3CODE_REF=$ref" >> "$GITHUB_ENV"
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ${{ env.T3CODE_REPOSITORY }}
-          ref: ${{ env.T3CODE_REF }}
-          path: t3code
-          persist-credentials: false
-          sparse-checkout: |
-            /*
-            !/.repos/
-          sparse-checkout-cone-mode: false
+          url="${REQUESTED:-$(curl -fsSL https://scriptedalchemy.github.io/t3code/t3_api/nightly.json | jq -er .url)}"
+          echo "T3_API_URL=$url" >> "$GITHUB_ENV"
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          package_json_file: t3code/package.json
-
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version-file: t3code/package.json
+          node-version: 26
           cache: pnpm
-          cache-dependency-path: t3code/pnpm-lock.yaml
-
-      - name: Install T3 Code dependencies
-        working-directory: t3code
-        run: >-
-          pnpm install --frozen-lockfile --ignore-scripts
-          --filter "./packages/plugin-*..." --filter "@t3tools/provider-fixture..."
-          --filter "@t3tools/scripts..." --filter "t3..."
-
-      - name: Build every plugin
-        run: node scripts/build.mjs t3code out
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm run build out
 
       # Remove with the T3 Code copies (ScriptedAlchemy/t3code#576).
       - name: Warn about plugin changes made in T3 Code
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          trees="$(gh api "repos/$T3CODE_REPOSITORY/contents/packages" --jq '.[] | "\(.name) \(.sha)"')"
+          trees="$(gh api repos/ScriptedAlchemy/t3code/contents/packages --jq '.[] | "\(.name) \(.sha)"')"
           jq -r '.[] | select(.copiedFrom) | "\(.slug) \(.copiedFrom)"' plugins.json | while read -r slug copied; do
             current="$(awk -v name="plugin-$slug" '$1 == name { print $2 }' <<< "$trees")"
             if [[ -n "$current" && "$current" != "$copied" ]]; then
               echo "::warning file=plugins.json::$slug changed in T3 Code. Port the change, then set copiedFrom to $current."
             fi
           done
-
-      - name: Install the test tools
-        run: pnpm install --frozen-lockfile --ignore-scripts
-
-      - name: Test the plugins against the t3_api build
-        run: pnpm test
-
-      - name: Test CPA through the T3 plugin loader
-        working-directory: plugins/cpa
-        env:
-          T3_ROOT: ${{ github.workspace }}/t3code
-        run: node --test test/*.test.mjs
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -118,7 +80,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - id: release

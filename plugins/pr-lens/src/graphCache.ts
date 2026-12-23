@@ -1,4 +1,4 @@
-import type { PullRequestCodeViewProps } from "@t3tools/pr-review-plugin-api";
+import type { PullRequestCodeViewProps } from "t3_api/ui";
 
 const graphs = new Map<string, string>();
 const maxEntries = 8;

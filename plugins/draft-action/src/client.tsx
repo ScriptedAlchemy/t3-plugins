@@ -1,4 +1,4 @@
-import { ComposerParts, useComposerController, type UiPlugin } from "@t3tools/plugin-api/ui";
+import { ComposerParts, useComposerController, type UiPlugin } from "t3_api/ui";
 import { useState } from "react";
 
 import { draftActionIdentity } from "./identity.ts";

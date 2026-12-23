@@ -1,9 +1,9 @@
-import { ProviderDriverKind } from '@t3tools/contracts';
-import type { ProviderPreparationDeclaration } from '@t3tools/plugin-api/provider-preparation';
+import type { ProviderDriverKind } from 't3_api/contracts';
+import type { ProviderPreparationDeclaration } from 't3_api/provider-preparation';
 
 export const identity = {
   pluginId: 'scriptedalchemy/cpa',
-  releaseId: 'cpa-v2.1.0',
+  releaseId: 'cpa-v2.1.1',
   hostApiVersion: '1',
 } as const;
 
@@ -31,7 +31,7 @@ export const declaration = {
   order: 100,
   optIn: true,
   presets: true,
-  driverKinds: [ProviderDriverKind.make('codex'), ProviderDriverKind.make('claudeAgent')],
+  driverKinds: ['codex' as ProviderDriverKind, 'claudeAgent' as ProviderDriverKind],
   configFields: ['setupMode', 'launchArgs', 'customModels'],
   environmentNames: [
     codexKey,

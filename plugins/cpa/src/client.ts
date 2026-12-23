@@ -1,4 +1,4 @@
-import type { ClientProviderPlugin } from '@t3tools/plugin-api/client';
+import type { ClientProviderPlugin } from 't3_api/client';
 import { identity } from './metadata.ts';
 
 export const providerPlugin = {

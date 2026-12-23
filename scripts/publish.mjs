@@ -67,14 +67,6 @@ for (const [index, built] of registry.plugins.entries()) {
 for (const { slug, url } of registry.plugins)
   if (!(await exists(join(site, url)))) throw new Error(`${slug} would be listed at a missing file: ${url}`);
 
-// Release tags never move, so their t3_api address is permanent. Other refs are only for trying a build.
-const { ref } = registry.t3code;
-if (/^v\d[\w.-]*$/.test(ref)) {
-  const api = join("t3-api", ref);
-  if (!(await exists(join(site, api)))) await cp(join(build, "t3-api"), join(site, api), { recursive: true });
-  await writeFile(join(site, "t3-api/latest.json"), JSON.stringify(registry.t3code, null, 2) + "\n");
-}
-
 const escape = (text) => text.replace(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`);
 // Commands for T3 Code versions without plugin registries.
 const install = (plugin) => {
@@ -86,8 +78,6 @@ const install = (plugin) => {
       return `t3 plugins add ${base + url.replace("package/lock.json", "provider.json")}`;
     case "feature":
       return `curl -fsSL ${base + url.replace("package/lock.json", `${slug}.tar.gz`)} | tar -xz\nt3 plugins feature add ./${slug} --lock-sha256 ${sha256}`;
-    case "memory-planner":
-      return `mkdir -p ~/.t3/${slug}\ncurl -fsSL ${base + url.replace(/[^/]+$/, `${slug}.tar.gz`)} | tar -xz -C ~/.t3/${slug}\nexport T3CODE_PROJECT_MEMORY_PLAN="$HOME/.t3/${slug}/remoteEntry.cjs"`;
   }
 };
 const sections = registry.plugins.map(

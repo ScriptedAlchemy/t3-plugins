@@ -1,14 +1,15 @@
-import { PLUGIN_OPERATION_MAX_DEADLINE_MS } from "@t3tools/contracts";
+import { PLUGIN_OPERATION_MAX_DEADLINE_MS } from "t3_api/contracts";
 import {
   useFeatureClient,
   type FeatureScope,
   type ProjectSymbolSearch,
   type ProjectSymbolSearchResult,
-} from "@t3tools/plugin-api/feature-client";
-import { ComposerParts, useComposerController, type UiPlugin } from "@t3tools/plugin-api/ui";
+} from "t3_api/feature-client";
+import { ComposerParts, useComposerController, type UiPlugin } from "t3_api/ui";
 import { useEffect, useRef, useState } from "react";
 
-import { identity, maxQueryLength, search, type SearchResult } from "./operation.ts";
+import { maxQueryLength, search, type SearchResult } from "./operation.ts";
+import { identity } from "./release.ts";
 import styles from "./search.module.css";
 
 type SearchStatus = SearchResult | ProjectSymbolSearchResult | "busy" | "unavailable";
