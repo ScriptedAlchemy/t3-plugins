@@ -1,0 +1,60 @@
+.frame-iW84TR {
+  --t3-composer-layout-loaded: 1;
+  border-inline-start: 2px solid;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .375rem;
+  padding-inline: .375rem;
+  display: inline-flex;
+}
+
+.compact-diiOZ9 {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .375rem;
+  display: inline-flex;
+}
+
+.summary-DfSCmW {
+  opacity: .7;
+  white-space: nowrap;
+  font-size: .6875rem;
+}
+
+.editor-EpJELN {
+  resize: vertical;
+  width: 100%;
+  min-height: 3lh;
+  max-height: 16lh;
+  color: inherit;
+  font: inherit;
+  background: none;
+  border-radius: .5rem;
+  padding: .375rem .625rem;
+  display: block;
+}
+
+@media (width <= 40rem) {
+  .frame-iW84TR {
+    max-inline-size: 55%;
+  }
+
+  .frame-iW84TR, .compact-diiOZ9 {
+    justify-content: center;
+  }
+
+  .summary-DfSCmW, .compact-diiOZ9 > button {
+    white-space: normal;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  .compact-diiOZ9, .compact-diiOZ9 > button {
+    max-inline-size: 100%;
+  }
+
+  .compact-diiOZ9 > button {
+    min-block-size: min-content;
+  }
+}
+

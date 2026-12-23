@@ -1,0 +1,137 @@
+{
+  "id": "t3_composer_layout_web",
+  "name": "t3_composer_layout_web",
+  "metaData": {
+    "name": "t3_composer_layout_web",
+    "type": "app",
+    "buildInfo": {
+      "buildVersion": "local",
+      "buildName": "@t3tools/plugin-composer-layout"
+    },
+    "remoteEntry": {
+      "name": "remoteEntry.js",
+      "path": "",
+      "type": "global"
+    },
+    "types": {
+      "path": "",
+      "name": "",
+      "zip": "",
+      "api": ""
+    },
+    "globalName": "t3_composer_layout_web",
+    "pluginVersion": "2.9.4",
+    "publicPath": "auto"
+  },
+  "shared": [
+    {
+      "singleton": true,
+      "requiredVersion": "19.3.0",
+      "shareScope": "default",
+      "strictVersion": true,
+      "shareKey": "react/jsx-runtime",
+      "import": false,
+      "name": "react/jsx-runtime",
+      "version": "19.3.0",
+      "eager": false,
+      "id": "t3_composer_layout_web:react/jsx-runtime",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "usedIn": [
+        "./ui"
+      ],
+      "usedExports": [],
+      "fallback": ""
+    },
+    {
+      "singleton": true,
+      "requiredVersion": "^*",
+      "shareScope": "default",
+      "strictVersion": true,
+      "shareKey": "@t3tools/plugin-api/ui",
+      "import": false,
+      "name": "@t3tools/plugin-api/ui",
+      "version": "*",
+      "eager": false,
+      "id": "t3_composer_layout_web:@t3tools/plugin-api/ui",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "usedIn": [
+        "./ui"
+      ],
+      "usedExports": [],
+      "fallback": ""
+    },
+    {
+      "singleton": true,
+      "requiredVersion": "19.3.0",
+      "shareScope": "default",
+      "strictVersion": true,
+      "shareKey": "react",
+      "import": false,
+      "name": "react",
+      "version": "19.3.0",
+      "eager": false,
+      "id": "t3_composer_layout_web:react",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "usedIn": [
+        "./ui"
+      ],
+      "usedExports": [],
+      "fallback": ""
+    }
+  ],
+  "remotes": [],
+  "exposes": [
+    {
+      "path": "./ui",
+      "id": "t3_composer_layout_web:ui",
+      "name": "ui",
+      "requires": [
+        "react/jsx-runtime",
+        "@t3tools/plugin-api/ui",
+        "react"
+      ],
+      "file": "src/client.tsx",
+      "assets": {
+        "js": {
+          "sync": [
+            "__federation_expose_ui.78e44d9bb2.js"
+          ],
+          "async": []
+        },
+        "css": {
+          "sync": [
+            "__federation_expose_ui.61bc10f0cd.css"
+          ],
+          "async": []
+        }
+      }
+    }
+  ]
+}
