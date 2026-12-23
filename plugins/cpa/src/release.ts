@@ -5,6 +5,7 @@ export const release = {
   format: 2,
   ...identity,
   providers: [],
+  usageLimitSources: ['cliproxy'],
   preparations: [declaration],
   artifacts: {
     node: { entry: 'node/mf-manifest.json', expose: './preparation' },

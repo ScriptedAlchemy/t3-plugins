@@ -6,7 +6,7 @@ The provider instance retains its identity in T3. Give a dedicated instance a re
 
 ## Install
 
-CPA 3.0 requires a T3 server with version 2 provider preparations and plugin settings. Keep CPA 2.1 on older servers. To install or update an account that already uses CPA, register the versioned descriptor on the T3 server and restart the desktop app or server. Reload any web clients. Keep the existing server profiles and provider selections.
+CPA 3.1 requires a T3 server with support for provider usage sources. Keep CPA 3.0 on servers that support profile settings only. To install or update an account that already uses CPA, register the versioned descriptor on the T3 server and restart the desktop app or server. Reload any web clients. Keep the existing server profiles and provider selections.
 
 ```sh
 t3 plugins add <provider.json URL>
@@ -18,6 +18,12 @@ Copy the current URL from the [plugin list](https://scriptedalchemy.github.io/t3
 To build it from source, follow the [build steps](../../README.md#build).
 
 Serve `provider.json`, `node/` and `web/` from the build together under a versioned URL. Serve JSON and JavaScript directly with their correct content types and allow cross-origin requests for the browser files. Keep private profiles outside this directory. T3 also accepts loopback HTTP for local tests.
+
+## Read usage from a hub
+
+After restart, the Node remote reads configured CLIProxyAPI hubs. Use **Settings → Providers → Usage providers** to add a hub and its management key. The key belongs to the usage hub and is separate from an account's API key. Only install a build you trust to read that key and redeem reset credits.
+
+Disabling the plugin leaves hub readings unavailable. Remove the plugin and restart to return to the bundled reader. This also removes the plugin's account preparation, so select Direct for affected accounts first.
 
 ## Configure the server
 

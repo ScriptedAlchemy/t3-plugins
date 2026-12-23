@@ -11,6 +11,7 @@ import * as Schema from 'effect/Schema';
 import type * as FileSystem from 'effect/FileSystem';
 import type * as Path from 'effect/Path';
 import { claudeOverrides, codexKey, codexOverrides, declaration, identity } from './metadata.ts';
+import { cliproxyUsageLimitSource } from './usage.ts';
 import { readProfile, probeCatalog, listPresets, configuredProfile, settingsHooks } from './profiles.ts';
 
 const validPatch = Schema.is(ProviderPreparationPatch);
@@ -89,5 +90,6 @@ export const providerPlugin = {
   ...identity,
   target: 'node',
   providers: [],
+  usageLimitSources: [cliproxyUsageLimitSource],
   preparations: [{ declaration, prepare, listPresets, settings: settingsHooks }],
 } satisfies ServerProviderPlugin<ProviderHost | FileSystem.FileSystem | Path.Path>;

@@ -6,6 +6,12 @@
     "description": "Run a Codex or Claude Code account through your own CLIProxyAPI server."
   },
   {
+    "slug": "pstack",
+    "kind": "feature",
+    "title": "pstack",
+    "description": "Supplies pstack skills and default roles to T3 Code. Your saved model choices stay on the server."
+  },
+  {
     "slug": "pr-lens",
     "kind": "feature",
     "title": "PR Lens",

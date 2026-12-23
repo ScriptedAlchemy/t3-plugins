@@ -111,6 +111,33 @@ test("Peekaboo reports the missing Mac dependency", () =>
     await thread.page.getByText(/Install the Peekaboo CLI|Open Peekaboo.app/).waitFor();
   }));
 
+test("pstack serves an installed pack index and file bytes for this project", () =>
+  withT3("pstack", async (thread) => {
+    const { featurePlugins } = await rpc(thread, "server.getConfig", {});
+    const { pluginId, generation, releaseId } = featurePlugins.find(
+      (plugin: { pluginId: string }) => plugin.pluginId === "t3/pstack",
+    );
+    const { environmentId, projectId } = thread.scope;
+    const read = async (offset: number | null) => {
+      const result = await rpc(thread, "plugins.invoke", {
+        pluginId, generation, releaseId,
+        operationId: "pstack-pack",
+        operationVersion: "1",
+        scope: { type: "project", environmentId, projectId },
+        requestId: randomUUID(),
+        input: { offset },
+      });
+      return result.value;
+    };
+    const { files, hash } = await read(null);
+    expect(hash).toMatch(/^[a-f0-9]{16}$/);
+    expect(files).toContainEqual(expect.objectContaining({ path: "skills/architect/SKILL.md" }));
+    expect(files.at(-1).path).toBe("pack.json");
+    const offset = files.slice(0, -1).reduce((n: number, file: { size: number }) => n + file.size, 0);
+    const manifest = JSON.parse(Buffer.from((await read(offset)).data, "base64").toString());
+    expect(releaseId).toBe("pstack-" + manifest.version);
+  }));
+
 test("TLA-ts reports the failed invariant and both actions", () =>
   withT3(
     "tla-ts",
