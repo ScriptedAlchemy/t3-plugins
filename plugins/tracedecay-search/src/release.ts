@@ -2,7 +2,7 @@ import type { FeaturePluginRelease } from "t3_api/feature-release";
 
 export const identity = {
   pluginId: "example/tracedecay-search",
-  releaseId: "symbol-search-v3",
+  releaseId: "symbol-search-v4",
   hostApiVersion: "1",
 } as const;
 

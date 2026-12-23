@@ -16,14 +16,24 @@ The plugin selects one compatible Node-API variant. It verifies the inventory, w
 
 ## Install the feature
 
-On the machine that runs T3, run the Find symbol commands from the [plugin list](https://scriptedalchemy.github.io/t3-plugins/). Then set these variables where the server starts.
+On the machine that runs T3, run the Find symbol commands from the [plugin list](https://scriptedalchemy.github.io/t3-plugins/). To save its native companion on a host with companion support, run
+
+```sh
+t3 plugins feature companion example/tracedecay-search /absolute/path/to/package --manifest-sha256 '<trusted SHA-256>'
+```
+
+T3 verifies the companion and keeps the approved copy across restarts. Search can also use an enabled TraceDecay workspace. A saved companion takes priority. Leave `T3CODE_FEATURE_PLUGINS` unset.
+
+Check `t3 plugins feature status` for a missing or damaged companion. Repeat the command above to repair or replace it. If search failed to start, choose **Try again** in **Settings → Plugins**. Restart after replacing a companion that is already running.
+
+Disable or update search from the same source to keep its companion. Removing search, restoring it through rollback, or switching its source clears the saved approval. Run `t3 plugins feature forget-companion example/tracedecay-search` to clear it yourself.
+
+On older hosts, or to override the saved companion for a launch, set both variables where the server starts. Setting only one makes search unavailable.
 
 ```sh
 export T3_TRACEDECAY_PACKAGE_DIR=/absolute/path/to/package
 export T3_TRACEDECAY_PACKAGE_SHA256='<trusted SHA-256>'
 ```
-
-Pass the paired **search feature** to `plugins feature add`. Point `T3_TRACEDECAY_PACKAGE_DIR` at the **native companion** and supply its own trusted manifest digest. The search feature reads only the worker resources from the companion. Installing the full TraceDecay workspace as the search feature can fail with `Invalid feature selection`. Leave `T3CODE_FEATURE_PLUGINS` unset.
 
 To turn off the feature, run `t3 plugins feature disable example/tracedecay-search`, restart the server and reload the client. See [install a paired release](https://github.com/ScriptedAlchemy/t3code/blob/main/docs/operations/federated-provider-pilot.md#install-a-paired-release) for upgrades and rollback.
 
@@ -31,6 +41,6 @@ To turn off the feature, run `t3 plugins feature disable example/tracedecay-sear
 
 Open a saved thread with `orchestration:read` and `filesystem:read` in a Git project. Choose **Find symbol**, enter a declaration name and press Enter. Escape closes the dialog and cancels the search. The plugin runs one worker at a time. A concurrent search, an unsupported checkout or a failed integrity check makes search unavailable.
 
-To test that state, unset either companion package variable and restart the server.
+To test that state, set only one companion variable and restart the server. The server log includes the reason and the repair command if search fails to start.
 
 If a search fails, check the server's debug log for `TraceDecay search unavailable`. The reason distinguishes a busy worker or staging failure from a child process exit, an invalid reply or a worker reporting that it could not answer. After staging, `elapsed` shows how long the search ran. A killed process alone does not prove a timeout. The log omits queries, paths and worker output.
