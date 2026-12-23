@@ -46,19 +46,6 @@ jobs:
       - run: pnpm test
       - run: pnpm run build out
 
-      # Remove with the T3 Code copies (ScriptedAlchemy/t3code#576).
-      - name: Warn about plugin changes made in T3 Code
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          trees="$(gh api repos/ScriptedAlchemy/t3code/contents/packages --jq '.[] | "\(.name) \(.sha)"')"
-          jq -r '.[] | select(.copiedFrom) | "\(.slug) \(.copiedFrom)"' plugins.json | while read -r slug copied; do
-            current="$(awk -v name="plugin-$slug" '$1 == name { print $2 }' <<< "$trees")"
-            if [[ -n "$current" && "$current" != "$copied" ]]; then
-              echo "::warning file=plugins.json::$slug changed in T3 Code. Port the change, then set copiedFrom to $current."
-            fi
-          done
-
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: plugins

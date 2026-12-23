@@ -62,7 +62,3 @@ Import T3 Code's modules as `t3_api/<name>`, for example `t3_api/ui`. T3 Code su
 Each plugin has an `rslib.config.ts` that passes its release and its remotes to [`definePlugin`](rslib.shared.ts). That uses the standard Module Federation plugin with the options from `t3_api/build`. Keep `src/release.ts` plain data, with only type imports from `t3_api`, because the build reads it outside T3 Code.
 
 Then add the plugin to [`plugins.json`](plugins.json), which lists what gets built.
-
-## T3 Code's copies
-
-T3 Code still has a copy of each plugin until [t3code#576](https://github.com/ScriptedAlchemy/t3code/issues/576) removes it. Make changes here. `copiedFrom` in `plugins.json` records the version that was copied, and CI warns if the copy in T3 Code changes after that.

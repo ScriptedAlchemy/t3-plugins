@@ -9,50 +9,43 @@
     "slug": "pr-lens",
     "kind": "feature",
     "title": "PR Lens",
-    "description": "Adds a review map with diagrams to the Code tab of a pull request.",
-    "copiedFrom": "5c719c4d2e50b3b24cc212f5e882c92dd7a11221"
+    "description": "Adds a review map with diagrams to the Code tab of a pull request."
   },
   {
     "slug": "follow",
     "kind": "feature",
     "title": "Follow",
-    "description": "Adds a panel that shows the file, browser tab, device, or pull request the agent is working on.",
-    "copiedFrom": "ce0c9de29560a07a0a93797726f2d23ad230bd46"
+    "description": "Adds a panel that shows the file, browser tab, device, or pull request the agent is working on."
   },
   {
     "slug": "composer-layout",
     "kind": "feature",
     "title": "Composer layout",
-    "description": "Adds a compact composer and an optional plain-text editor.",
-    "copiedFrom": "28e0a1a7e35cf823c313fc43c542d72ef4e06d2f"
+    "description": "Adds a compact composer and an optional plain-text editor."
   },
   {
     "slug": "draft-action",
     "kind": "feature",
     "title": "Draft action",
-    "description": "Sample plugin. Adds a toolbar button that inserts a draft and a check that runs before you send.",
-    "copiedFrom": "aff91382c3d35e96b909de1e4aaa693e65cbc734"
+    "description": "Sample plugin. Adds a toolbar button that inserts a draft and a check that runs before you send."
   },
   {
     "slug": "tracedecay-search",
     "kind": "feature",
     "title": "Find symbol",
     "description": "Search the current checkout for a symbol from the composer. Needs a TraceDecay package on the server.",
-    "platforms": ["darwin-arm64", "linux-x64", "win32-x64"],
-    "copiedFrom": "7e293ef61510f5b1ce773f18db579ab0bf2b29eb"
+    "platforms": ["darwin-arm64", "linux-x64", "win32-x64"]
   },
   {
     "slug": "peekaboo",
     "kind": "feature",
     "title": "Peekaboo",
-    "description": "Lets an agent see a Mac window you select and click in it. Needs the Peekaboo app.",
-    "copiedFrom": "9e7e03f8d042f19f9bc0e6c78f94d8472da5e58b"
+    "description": "Lets an agent see a Mac window you select and click in it. Needs the Peekaboo app."
   },
   {
     "slug": "tla-ts",
     "kind": "feature",
     "title": "TLA-ts",
-    "description": "Checks the TLA-ts models in your checkout and gives the agent any counterexample.",
-    "copiedFrom": "282edd6cc7dfd1d0832f0207b2dee31b857ea3d4"
+    "description": "Checks the TLA-ts models in your checkout and gives the agent any counterexample."
   }
 ]
