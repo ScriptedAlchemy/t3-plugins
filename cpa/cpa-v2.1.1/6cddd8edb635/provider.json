@@ -1,0 +1,53 @@
+{
+  "format": 2,
+  "pluginId": "scriptedalchemy/cpa",
+  "releaseId": "cpa-v2.1.1",
+  "hostApiVersion": "1",
+  "providers": [],
+  "preparations": [
+    {
+      "localId": "route",
+      "version": "1",
+      "order": 100,
+      "optIn": true,
+      "presets": true,
+      "driverKinds": [
+        "codex",
+        "claudeAgent"
+      ],
+      "configFields": [
+        "setupMode",
+        "launchArgs",
+        "customModels"
+      ],
+      "environmentNames": [
+        "T3_CLI_PROXY_API_KEY",
+        "ANTHROPIC_BASE_URL",
+        "ANTHROPIC_AUTH_TOKEN",
+        "OPENAI_API_KEY",
+        "CODEX_API_KEY",
+        "OPENAI_BASE_URL",
+        "ACCESS_TOKEN",
+        "T3CODE_CODEX_LAUNCH_ARGS",
+        "T3CODE_CLAUDE_PIN_ROUTE",
+        "ANTHROPIC_API_KEY",
+        "ANTHROPIC_CUSTOM_HEADERS",
+        "CLAUDE_CODE_OAUTH_TOKEN",
+        "CLAUDE_CODE_USE_BEDROCK",
+        "CLAUDE_CODE_USE_VERTEX",
+        "CLAUDE_CODE_USE_FOUNDRY"
+      ]
+    }
+  ],
+  "artifacts": {
+    "node": {
+      "entry": "node/mf-manifest.json",
+      "expose": "./preparation"
+    },
+    "web": {
+      "entry": "web/mf-manifest.json",
+      "expose": "./preparation"
+    }
+  },
+  "effectVersion": "4.2.0"
+}

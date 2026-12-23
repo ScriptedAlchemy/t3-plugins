@@ -1,0 +1,93 @@
+{
+  "id": "t3_follow_web",
+  "name": "t3_follow_web",
+  "metaData": {
+    "name": "t3_follow_web",
+    "type": "app",
+    "buildInfo": {
+      "buildVersion": "local",
+      "buildName": "@t3tools/plugin-follow"
+    },
+    "remoteEntry": {
+      "name": "remoteEntry.js",
+      "path": "",
+      "type": "global"
+    },
+    "types": {
+      "path": "",
+      "name": "",
+      "zip": "",
+      "api": ""
+    },
+    "globalName": "t3_follow_web",
+    "pluginVersion": "2.9.4",
+    "publicPath": "auto"
+  },
+  "shared": [
+    {
+      "id": "t3_follow_web:react/jsx-runtime",
+      "name": "react/jsx-runtime",
+      "version": "19.3.0",
+      "singleton": true,
+      "requiredVersion": "19.3.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_follow_web:react",
+      "name": "react",
+      "version": "19.3.0",
+      "singleton": true,
+      "requiredVersion": "19.3.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    }
+  ],
+  "remotes": [
+    {
+      "federationContainerName": "t3_api",
+      "moduleName": "ui",
+      "alias": "t3_api",
+      "entry": "t3:plugin-api"
+    }
+  ],
+  "exposes": [
+    {
+      "id": "t3_follow_web:ui",
+      "name": "ui",
+      "assets": {
+        "js": {
+          "sync": [
+            "__federation_expose_ui.82c6d8f725.js"
+          ],
+          "async": []
+        },
+        "css": {
+          "sync": [
+            "__federation_expose_ui.5bfdea5755.css"
+          ],
+          "async": []
+        }
+      },
+      "path": "./ui"
+    }
+  ]
+}

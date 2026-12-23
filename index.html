@@ -9,67 +9,59 @@ body { font: 16px/1.5 system-ui; max-width: 48rem; margin: 3rem auto; padding: 0
 pre { overflow-x: auto; padding: 0.75rem; border: 1px solid #8886; border-radius: 6px; font-size: 13px; }
 </style>
 <h1>T3 Code plugins</h1>
-<p>Built for <strong>v0.1.17-nightly.20261222.363</strong>. In T3 Code, open <strong>Settings → Plugins</strong>. If your version doesn't have that page, run the commands below on the machine that runs T3 Code, then restart it. Plugins run with full access to that machine.</p>
+<p>Built for <strong>v0.1.17-nightly.20261223.387</strong>. In T3 Code, open <strong>Settings → Plugins</strong>. If your version doesn't have that page, run the commands below on the machine that runs T3 Code, then restart it. Plugins run with full access to that machine.</p>
 <p>Machine-readable list: <a href="registry.json">registry.json</a></p>
 <section>
 <h2>CLIProxyAPI</h2>
 <p>Run a Codex or Claude Code account through your own CLIProxyAPI server.</p>
-<p><small>scriptedalchemy/cpa · cpa-v2.1.0 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
-<pre>t3 plugins add https://scriptedalchemy.github.io/t3-plugins/cpa/cpa-v2.1.0/af3068c16bb3/provider.json</pre>
+<p><small>scriptedalchemy/cpa · cpa-v2.1.1 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
+<pre>t3 plugins add https://scriptedalchemy.github.io/t3-plugins/cpa/cpa-v2.1.1/6cddd8edb635/provider.json</pre>
 </section>
 <section>
 <h2>PR Lens</h2>
 <p>Adds a review map with diagrams to the Code tab of a pull request.</p>
-<p><small>community/pr-lens · pr-lens-v3 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
-<pre>curl -fsSL https://scriptedalchemy.github.io/t3-plugins/pr-lens/pr-lens-v3/12b488f27ad5/pr-lens.tar.gz | tar -xz
-t3 plugins feature add ./pr-lens --lock-sha256 12b488f27ad58101f92a8dc35c9255109b6d238ca6f8469d82e85431e46c1da5</pre>
+<p><small>community/pr-lens · pr-lens-v4 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
+<pre>curl -fsSL https://scriptedalchemy.github.io/t3-plugins/pr-lens/pr-lens-v4/1938dd8fff51/pr-lens.tar.gz | tar -xz
+t3 plugins feature add ./pr-lens --lock-sha256 1938dd8fff515f028918b5d6e5d35af88036c75e5ccce717c2a310904b66643b</pre>
 </section>
 <section>
 <h2>Follow</h2>
 <p>Adds a panel that shows the file, browser tab, device, or pull request the agent is working on.</p>
-<p><small>t3/follow · follow-v1 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
-<pre>curl -fsSL https://scriptedalchemy.github.io/t3-plugins/follow/follow-v1/f5c93ad5d1ad/follow.tar.gz | tar -xz
-t3 plugins feature add ./follow --lock-sha256 f5c93ad5d1adb47a37dbbecf040ca489bed92553786889c3faa921ce9f079831</pre>
+<p><small>t3/follow · follow-v2 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
+<pre>curl -fsSL https://scriptedalchemy.github.io/t3-plugins/follow/follow-v2/66a239ec8b01/follow.tar.gz | tar -xz
+t3 plugins feature add ./follow --lock-sha256 66a239ec8b01833a22cdee5d399b02b2ede54d399903a450968533b89259392b</pre>
 </section>
 <section>
 <h2>Composer layout</h2>
 <p>Adds a compact composer and an optional plain-text editor.</p>
-<p><small>t3/composer-layout · composer-layout-v2 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
-<pre>curl -fsSL https://scriptedalchemy.github.io/t3-plugins/composer-layout/composer-layout-v2/dae62a717c00/composer-layout.tar.gz | tar -xz
-t3 plugins feature add ./composer-layout --lock-sha256 dae62a717c00bac1676b880b1a4692918ac15fe59fd61fc67093f5bb874e0708</pre>
+<p><small>t3/composer-layout · composer-layout-v3 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
+<pre>curl -fsSL https://scriptedalchemy.github.io/t3-plugins/composer-layout/composer-layout-v3/ed42f7ef82ed/composer-layout.tar.gz | tar -xz
+t3 plugins feature add ./composer-layout --lock-sha256 ed42f7ef82ed2c0239b7b98d7b50d74a115bf2f9f880c16d0bc8b277fb9df385</pre>
 </section>
 <section>
 <h2>Draft action</h2>
 <p>Sample plugin. Adds a toolbar button that inserts a draft and a check that runs before you send.</p>
-<p><small>t3/draft-action · draft-action-v1 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
-<pre>curl -fsSL https://scriptedalchemy.github.io/t3-plugins/draft-action/draft-action-v1/1cb4c8da7cc7/draft-action.tar.gz | tar -xz
-t3 plugins feature add ./draft-action --lock-sha256 1cb4c8da7cc769b3253d329f172b90386aca05c2a59fa900a0bf98e00b5b2575</pre>
+<p><small>t3/draft-action · draft-action-v2 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
+<pre>curl -fsSL https://scriptedalchemy.github.io/t3-plugins/draft-action/draft-action-v2/f08bb943169d/draft-action.tar.gz | tar -xz
+t3 plugins feature add ./draft-action --lock-sha256 f08bb943169d41505cedd843dc1d34c6f9fecf8616675e2dbbe579ddfa3d40ca</pre>
 </section>
 <section>
 <h2>Find symbol</h2>
 <p>Search the current checkout for a symbol from the composer. Needs a TraceDecay package on the server.</p>
-<p><small>example/tracedecay-search · symbol-search-v2 · darwin-arm64, linux-x64, win32-x64</small></p>
-<pre>curl -fsSL https://scriptedalchemy.github.io/t3-plugins/tracedecay-search/symbol-search-v2/afe0be7dfd9c/tracedecay-search.tar.gz | tar -xz
-t3 plugins feature add ./tracedecay-search --lock-sha256 afe0be7dfd9cc249fced852d895c8769dfa6d5f871727070697e7edd2cd878bb</pre>
+<p><small>example/tracedecay-search · symbol-search-v3 · darwin-arm64, linux-x64, win32-x64</small></p>
+<pre>curl -fsSL https://scriptedalchemy.github.io/t3-plugins/tracedecay-search/symbol-search-v3/0805eb45f2c3/tracedecay-search.tar.gz | tar -xz
+t3 plugins feature add ./tracedecay-search --lock-sha256 0805eb45f2c30178c83d90ee15532603428cd1af09943785fd8f47a9a7773f02</pre>
 </section>
 <section>
 <h2>Peekaboo</h2>
 <p>Lets an agent see a Mac window you select and click in it. Needs the Peekaboo app.</p>
-<p><small>t3/peekaboo · peekaboo-v1 · darwin-arm64, darwin-x64</small></p>
-<pre>t3 plugins feature enable https://scriptedalchemy.github.io/t3-plugins/peekaboo/peekaboo-v1/0f9044cc4e32/federation-artifacts.json --manifest-sha256 0f9044cc4e32afb9085bfafc725e90b6a60ea470e23ee4b71f0119a859e98101</pre>
+<p><small>t3/peekaboo · peekaboo-v2 · darwin-arm64, darwin-x64</small></p>
+<pre>t3 plugins feature enable https://scriptedalchemy.github.io/t3-plugins/peekaboo/peekaboo-v2/c6aa32b79eb7/federation-artifacts.json --manifest-sha256 c6aa32b79eb702e4b68012040986896a9297c5d7926b413b0dd8f8802c1e61b8</pre>
 </section>
 <section>
 <h2>TLA-ts</h2>
 <p>Checks the TLA-ts models in your checkout and gives the agent any counterexample.</p>
-<p><small>t3/tla-ts · tla-ts-v2 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
-<pre>t3 plugins feature enable https://scriptedalchemy.github.io/t3-plugins/tla-ts/tla-ts-v2/8abffbf0b59c/federation-artifacts.json --manifest-sha256 8abffbf0b59cd2ffbc1711425723932f8ead536445f9233c81523afea557f5e3</pre>
-</section>
-<section>
-<h2>Memory planner</h2>
-<p>The default planner for automatic memory recall, as a separate build. T3 Code already includes it.</p>
-<p><small>t3/memory-plan · memory-plan-v1 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
-<pre>mkdir -p ~/.t3/memory-plan
-curl -fsSL https://scriptedalchemy.github.io/t3-plugins/memory-plan/memory-plan-v1/4a284317b81d/memory-plan.tar.gz | tar -xz -C ~/.t3/memory-plan
-export T3CODE_PROJECT_MEMORY_PLAN=&#34;$HOME/.t3/memory-plan/remoteEntry.cjs&#34;</pre>
+<p><small>t3/tla-ts · tla-ts-v3 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
+<pre>t3 plugins feature enable https://scriptedalchemy.github.io/t3-plugins/tla-ts/tla-ts-v3/6b940ccf735e/federation-artifacts.json --manifest-sha256 6b940ccf735e392189a5f9c408e27079e92844547d2519419c56d4cca4c89d8c</pre>
 </section>
 </html>

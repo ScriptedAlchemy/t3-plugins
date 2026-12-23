@@ -1,0 +1,26 @@
+{
+  "slug": "composer-layout",
+  "kind": "feature",
+  "title": "Composer layout",
+  "description": "Adds a compact composer and an optional plain-text editor.",
+  "publisher": "ScriptedAlchemy",
+  "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/composer-layout",
+  "pluginId": "t3/composer-layout",
+  "releaseId": "composer-layout-v3",
+  "hostApiVersion": "1",
+  "sha256": "ed42f7ef82ed2c0239b7b98d7b50d74a115bf2f9f880c16d0bc8b277fb9df385",
+  "platforms": [
+    "darwin-arm64",
+    "darwin-x64",
+    "linux-arm64",
+    "linux-x64",
+    "win32-arm64",
+    "win32-x64"
+  ],
+  "url": "composer-layout/composer-layout-v3/ed42f7ef82ed/package/lock.json",
+  "t3code": {
+    "ref": "v0.1.17-nightly.20261223.387",
+    "apiDigest": "fa2e8c1426c113be8de508915b0042892ba6cd30ee2eaab0ac574e0f99328a81"
+  },
+  "publishedAt": "2026-12-23T03:01:51.846Z"
+}

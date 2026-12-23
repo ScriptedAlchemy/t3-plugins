@@ -1,0 +1,26 @@
+{
+  "slug": "follow",
+  "kind": "feature",
+  "title": "Follow",
+  "description": "Adds a panel that shows the file, browser tab, device, or pull request the agent is working on.",
+  "publisher": "ScriptedAlchemy",
+  "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/follow",
+  "pluginId": "t3/follow",
+  "releaseId": "follow-v2",
+  "hostApiVersion": "1",
+  "sha256": "66a239ec8b01833a22cdee5d399b02b2ede54d399903a450968533b89259392b",
+  "platforms": [
+    "darwin-arm64",
+    "darwin-x64",
+    "linux-arm64",
+    "linux-x64",
+    "win32-arm64",
+    "win32-x64"
+  ],
+  "url": "follow/follow-v2/66a239ec8b01/package/lock.json",
+  "t3code": {
+    "ref": "v0.1.17-nightly.20261223.387",
+    "apiDigest": "fa2e8c1426c113be8de508915b0042892ba6cd30ee2eaab0ac574e0f99328a81"
+  },
+  "publishedAt": "2026-12-23T03:01:51.841Z"
+}
