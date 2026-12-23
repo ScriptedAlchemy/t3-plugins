@@ -1,7 +1,7 @@
 import type {
   ProviderPreparationSettings,
   ProviderPreparationSettingsHooks,
-} from '@t3tools/plugin-api/provider-preparation';
+} from 't3_api/provider-preparation';
 import * as Effect from 'effect/Effect';
 import * as FileSystem from 'effect/FileSystem';
 import * as Path from 'effect/Path';
