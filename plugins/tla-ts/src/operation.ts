@@ -6,7 +6,7 @@ import { TlaReport } from "./model.ts";
 
 export const identity = {
   pluginId: "t3/tla-ts",
-  releaseId: "tla-ts-v1",
+  releaseId: "tla-ts-v2",
   hostApiVersion: "1",
 } as const;
 

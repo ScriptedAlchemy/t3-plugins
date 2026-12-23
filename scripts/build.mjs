@@ -53,6 +53,9 @@ const summary = ({ pluginId, releaseId, hostApiVersion, effectVersion }) => ({
   effectVersion,
 });
 
+// These build one variant for each platform and write their own manifest.
+const multiPlatform = new Set(["peekaboo", "tla-ts"]);
+
 const builders = {
   async provider({ source }, stage) {
     const cwd = join(root, source);
@@ -60,10 +63,11 @@ const builders = {
     for (const file of ["provider.json", "node", "web"])
       await cp(join(cwd, "dist", file), join(stage, file), withoutStats);
     const release = await readJson(join(stage, "provider.json"));
+    const lock = await node(t3, "scripts/pack-provider-plugin.ts", stage, join(stage, "package"));
     return {
       ...summary(release),
-      entry: "provider.json",
-      sha256: await hashDirectory(stage),
+      entry: "package/lock.json",
+      sha256: lock.trim(),
       platforms: allPlatforms,
     };
   },
@@ -87,11 +91,12 @@ const builders = {
     const { release } = JSON.parse(pointer.environment.T3CODE_FEATURE_PLUGINS).plugins[0];
     await run("tar", ["-czf", join(stage, `${slug}.tar.gz`), "-C", work, slug]);
     // The unpacked remotes are for Module Federation hosts that load from a URL.
+    await cp(packed, join(stage, "package"), { recursive: true });
     await cp(join(cwd, "dist/federation"), stage, withoutStats);
     await rm(work, { recursive: true, force: true });
     return {
       ...summary(release),
-      entry: `${slug}.tar.gz`,
+      entry: "package/lock.json",
       sha256: lock.trim(),
       platforms: supported,
     };
@@ -127,7 +132,7 @@ const builders = {
     await writeFile(join(stage, "federation-artifacts.json"), bytes);
     return {
       ...summary(manifest.variants[0].release),
-      entry: "",
+      entry: "federation-artifacts.json",
       sha256: sha256(bytes),
       platforms: manifest.variants.map((item) => `${item.platform}-${item.architecture}`),
     };
@@ -165,15 +170,16 @@ async function featureSelection(slug, cwd) {
 const plugins = await readJson(join(root, "plugins.json"));
 const settled = await Promise.allSettled(
   plugins.map(async (plugin) => {
-    const { slug, kind, title, description } = plugin;
+    const { slug, kind, title, description, publisher = "ScriptedAlchemy" } = plugin;
     const stage = join(out, slug, "stage");
     await mkdir(stage, { recursive: true });
-    const { entry, ...release } = await builders[kind](plugin, stage);
+    const { entry, ...release } = await builders[multiPlatform.has(slug) ? "companion" : kind](plugin, stage);
     // A new build gets a new address. T3 loads provider code from its URL at every start.
     const directory = `${slug}/${release.releaseId}/${release.sha256.slice(0, 12)}/`;
     await cp(stage, join(out, directory), { recursive: true });
     await rm(stage, { recursive: true });
-    return { slug, kind, title, description, ...release, url: directory + entry };
+    const homepage = `https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/${slug}`;
+    return { slug, kind, title, description, publisher, homepage, ...release, url: directory + entry };
   }),
 );
 const failed = settled.flatMap((result, index) =>

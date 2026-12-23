@@ -44,14 +44,14 @@
   },
   {
     "slug": "peekaboo",
-    "kind": "companion",
+    "kind": "feature",
     "title": "Peekaboo",
     "description": "Lets an agent see a Mac window you select and click in it. Needs the Peekaboo app.",
     "copiedFrom": "678b78b2bd41d1566a9573906a6da4e9c53e2eb6"
   },
   {
     "slug": "tla-ts",
-    "kind": "companion",
+    "kind": "feature",
     "title": "TLA-ts",
     "description": "Checks the TLA-ts models in your checkout and gives the agent any counterexample.",
     "copiedFrom": "6a361d01a602e85e5a97e9658bd1ed631d70b524"

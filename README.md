@@ -12,18 +12,16 @@ A plugin loads only in a T3 Code release with the same plugin API and Effect ver
 
 ## What the site serves
 
-[`registry.json`](https://scriptedalchemy.github.io/t3-plugins/registry.json) lists the current build of each plugin. Its format may change until [t3code#570](https://github.com/ScriptedAlchemy/t3code/issues/570) settles it. URLs in it are relative to the file.
+[`registry.json`](https://scriptedalchemy.github.io/t3-plugins/registry.json) lists the current build of each plugin. T3 Code reads it in **Settings → Plugins**. URLs in it are relative to the file.
 
-Each build has its own address, `<plugin>/<release>/<digest>/`, and the files there never change. How `url` and `sha256` work depends on the `kind`:
+Each build has its own address, `<plugin>/<release>/<digest>/`, and the files there never change. **When you change a plugin, change its `releaseId` too.** A changed plugin that keeps its ID is not published, unless it was rebuilt for a new plugin API or Effect version. `url` points at the file that pins every other file in the build, and `sha256` is its hash:
 
-| Kind | `url` | `sha256` |
-| --- | --- | --- |
-| `provider` | `provider.json`, which T3 Code loads at every start | All files in the build |
-| `feature` | An archive to unpack and install. The remotes are also served unpacked, under `web/` and `node/`. | `lock.json` in the archive |
-| `companion` | A directory that T3 Code downloads and verifies | `federation-artifacts.json` in that directory |
-| `memory-planner` | A Node container to run from a local path | All files in the build |
+- `package/lock.json` for a plugin that is the same on every platform. `web/`, `node/`, and `provider.json` beside `package/` are the unpacked remotes, for Module Federation hosts that load from a URL.
+- `federation-artifacts.json` for a plugin with a build for each platform.
 
-Provider and feature builds stay online. Only the three newest builds of each companion do, because T3 Code keeps its own copy after an install.
+The memory planner is listed for reference. T3 Code already includes it.
+
+Builds stay online, except that only the three newest are kept for plugins with a build for each platform. T3 Code keeps its own copy after an install.
 
 ## Build
 

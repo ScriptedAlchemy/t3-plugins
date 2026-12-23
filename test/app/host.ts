@@ -107,21 +107,21 @@ export async function start() {
     let peekabooError = "";
     for (const { kind, url, slug, sha256 } of registry.plugins) {
       const path = resolve("out", url);
+      if (url.endsWith("/federation-artifacts.json")) {
+        try {
+          await cli("plugins", "feature", "enable", dirname(path), "--manifest-sha256", sha256);
+        } catch (error) {
+          if (slug !== "peekaboo" || process.platform !== "linux") throw error;
+          peekabooError = String(error);
+        }
+        continue;
+      }
       switch (kind) {
         case "feature":
-          await run("tar", ["-xzf", path, "-C", home]);
-          await cli("plugins", "feature", "add", join(home, slug), "--lock-sha256", sha256);
+          await cli("plugins", "feature", "add", dirname(path), "--lock-sha256", sha256);
           break;
         case "provider":
-          await cli("plugins", "add", proxy + "/" + url);
-          break;
-        case "companion":
-          try {
-            await cli("plugins", "feature", "enable", path, "--manifest-sha256", sha256);
-          } catch (error) {
-            if (slug !== "peekaboo" || process.platform !== "linux") throw error;
-            peekabooError = String(error);
-          }
+          await cli("plugins", "add", proxy + "/" + url.replace("package/lock.json", "provider.json"));
           break;
         case "memory-planner":
           env.T3CODE_PROJECT_MEMORY_PLAN = path;

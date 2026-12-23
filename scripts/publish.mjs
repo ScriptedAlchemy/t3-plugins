@@ -11,19 +11,46 @@ if (!build || !site || !base?.endsWith("/")) throw new Error("Set SITE_URL and p
 // It loads providers from their URL at every start, so those must stay.
 const KEEP_COMPANION_BUILDS = 3;
 
+const isCompanion = ({ url }) => url.endsWith("/federation-artifacts.json");
 const exists = (path) => stat(path).then(() => true, () => false);
 const registry = JSON.parse(await readFile(join(build, "registry.json"), "utf8"));
 
-for (const plugin of registry.plugins) {
-  const releases = join(plugin.slug, plugin.releaseId);
-  const directory = join(releases, plugin.sha256.slice(0, 12));
+// T3 Code warns when a published release ID gets different files. A rebuild for a new plugin API or
+// Effect version is a normal update, so only those may reuse an ID.
+async function published(plugin) {
+  const releases = join(site, plugin.slug, plugin.releaseId);
+  if (!(await exists(releases))) return undefined;
+  const records = await Promise.all(
+    (await readdir(releases)).map((name) => readFile(join(releases, name, "release.json"), "utf8").then(JSON.parse)),
+  );
+  return records
+    .filter(
+      (record) =>
+        record.hostApiVersion === plugin.hostApiVersion &&
+        record.effectVersion === plugin.effectVersion &&
+        record.url.split("/").at(-1) === plugin.url.split("/").at(-1),
+    )
+    .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))[0];
+}
+
+for (const [index, built] of registry.plugins.entries()) {
+  const existing = await published(built);
+  if (existing && existing.sha256 !== built.sha256) {
+    console.log(
+      `::warning::${built.slug} changed but is still ${built.releaseId}, so the published build stays. Change its releaseId to publish.`,
+    );
+    const { sha256, url, platforms } = existing;
+    registry.plugins[index] = { ...built, sha256, url, platforms };
+  }
+  const plugin = registry.plugins[index];
+  const directory = join(plugin.slug, plugin.releaseId, plugin.sha256.slice(0, 12));
   const record = join(site, directory, "release.json");
   if (!(await exists(record))) {
     await cp(join(build, directory), join(site, directory), { recursive: true });
     const publishedAt = new Date().toISOString();
     await writeFile(record, JSON.stringify({ ...plugin, t3code: registry.t3code, publishedAt }, null, 2) + "\n");
   }
-  if (plugin.kind !== "companion") continue;
+  if (!isCompanion(plugin)) continue;
   const current = resolve(site, directory);
   const builds = [];
   for (const releaseId of await readdir(join(site, plugin.slug)))
@@ -45,17 +72,18 @@ if (/^v\d[\w.-]*$/.test(ref)) {
 }
 
 const escape = (text) => text.replace(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`);
-const install = ({ kind, slug, url, sha256 }) => {
-  const address = base + url;
+// Commands for T3 Code versions without plugin registries.
+const install = (plugin) => {
+  const { kind, slug, url, sha256 } = plugin;
+  if (isCompanion(plugin))
+    return `t3 plugins feature enable ${base + url} --manifest-sha256 ${sha256}`;
   switch (kind) {
     case "provider":
-      return `t3 plugins add ${address}`;
-    case "companion":
-      return `t3 plugins feature enable ${address} --manifest-sha256 ${sha256}`;
+      return `t3 plugins add ${base + url.replace("package/lock.json", "provider.json")}`;
     case "feature":
-      return `curl -fsSL ${address} | tar -xz\nt3 plugins feature add ./${slug} --lock-sha256 ${sha256}`;
+      return `curl -fsSL ${base + url.replace("package/lock.json", `${slug}.tar.gz`)} | tar -xz\nt3 plugins feature add ./${slug} --lock-sha256 ${sha256}`;
     case "memory-planner":
-      return `mkdir -p ~/.t3/${slug}\ncurl -fsSL ${address.replace(/[^/]+$/, `${slug}.tar.gz`)} | tar -xz -C ~/.t3/${slug}\nexport T3CODE_PROJECT_MEMORY_PLAN="$HOME/.t3/${slug}/remoteEntry.cjs"`;
+      return `mkdir -p ~/.t3/${slug}\ncurl -fsSL ${base + url.replace(/[^/]+$/, `${slug}.tar.gz`)} | tar -xz -C ~/.t3/${slug}\nexport T3CODE_PROJECT_MEMORY_PLAN="$HOME/.t3/${slug}/remoteEntry.cjs"`;
   }
 };
 const sections = registry.plugins.map(
@@ -79,11 +107,11 @@ body { font: 16px/1.5 system-ui; max-width: 48rem; margin: 3rem auto; padding: 0
 pre { overflow-x: auto; padding: 0.75rem; border: 1px solid #8886; border-radius: 6px; font-size: 13px; }
 </style>
 <h1>T3 Code plugins</h1>
-<p>Built for <strong>${escape(registry.t3code.ref)}</strong>. Run the commands on the machine that runs T3 Code, then restart it. Plugins run with full access to that machine.</p>
+<p>Built for <strong>${escape(registry.t3code.ref)}</strong>. In T3 Code, open <strong>Settings → Plugins</strong>. If your version doesn't have that page, run the commands below on the machine that runs T3 Code, then restart it. Plugins run with full access to that machine.</p>
 <p>Machine-readable list: <a href="registry.json">registry.json</a></p>
 ${sections.join("\n")}
 </html>
 `,
 );
 await cp(join(build, "T3CODE-LICENSE.txt"), join(site, "T3CODE-LICENSE.txt"));
-await cp(join(build, "registry.json"), join(site, "registry.json"));
+await writeFile(join(site, "registry.json"), JSON.stringify(registry, null, 2) + "\n");

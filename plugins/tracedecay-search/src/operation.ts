@@ -3,7 +3,7 @@ import * as Schema from "effect/Schema";
 
 export const identity = {
   pluginId: "example/tracedecay-search",
-  releaseId: "symbol-search-v1",
+  releaseId: "symbol-search-v2",
   hostApiVersion: "1",
 } as const;
 
