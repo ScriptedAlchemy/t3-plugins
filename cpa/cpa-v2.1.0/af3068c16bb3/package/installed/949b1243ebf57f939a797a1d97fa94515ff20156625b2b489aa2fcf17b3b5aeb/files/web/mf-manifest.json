@@ -1,0 +1,66 @@
+{
+  "id": "scriptedalchemy_cpa_web",
+  "name": "scriptedalchemy_cpa_web",
+  "metaData": {
+    "name": "scriptedalchemy_cpa_web",
+    "type": "app",
+    "buildInfo": {
+      "buildVersion": "2.1.0",
+      "buildName": "@scriptedalchemy/t3-cpa"
+    },
+    "remoteEntry": {
+      "name": "remoteEntry.js",
+      "path": "",
+      "type": "global"
+    },
+    "types": {
+      "path": "",
+      "name": "",
+      "zip": "",
+      "api": ""
+    },
+    "globalName": "scriptedalchemy_cpa_web",
+    "pluginVersion": "2.9.4",
+    "publicPath": "auto"
+  },
+  "shared": [
+    {
+      "id": "scriptedalchemy_cpa_web:@t3tools/contracts",
+      "name": "@t3tools/contracts",
+      "version": "*",
+      "singleton": true,
+      "requiredVersion": "^*",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    }
+  ],
+  "remotes": [],
+  "exposes": [
+    {
+      "id": "scriptedalchemy_cpa_web:preparation",
+      "name": "preparation",
+      "assets": {
+        "js": {
+          "sync": [
+            "__federation_expose_preparation.4a0d0ec52c.js"
+          ],
+          "async": []
+        },
+        "css": {
+          "sync": [],
+          "async": []
+        }
+      },
+      "path": "./preparation"
+    }
+  ]
+}

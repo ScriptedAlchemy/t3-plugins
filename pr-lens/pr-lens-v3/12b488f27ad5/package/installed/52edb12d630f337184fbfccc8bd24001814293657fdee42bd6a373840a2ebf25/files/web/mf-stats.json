@@ -1,0 +1,142 @@
+{
+  "id": "community_pr_lens_web",
+  "name": "community_pr_lens_web",
+  "metaData": {
+    "name": "community_pr_lens_web",
+    "type": "app",
+    "buildInfo": {
+      "buildVersion": "local",
+      "buildName": "@t3tools/plugin-pr-lens"
+    },
+    "remoteEntry": {
+      "name": "remoteEntry.js",
+      "path": "",
+      "type": "global"
+    },
+    "types": {
+      "path": "",
+      "name": "",
+      "zip": "",
+      "api": ""
+    },
+    "globalName": "community_pr_lens_web",
+    "pluginVersion": "2.9.4",
+    "publicPath": "auto"
+  },
+  "shared": [
+    {
+      "singleton": true,
+      "requiredVersion": "19.3.0",
+      "shareScope": "default",
+      "shareKey": "react/jsx-runtime",
+      "import": false,
+      "strictVersion": true,
+      "name": "react/jsx-runtime",
+      "version": "19.3.0",
+      "eager": false,
+      "id": "community_pr_lens_web:react/jsx-runtime",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "usedIn": [
+        "./ui"
+      ],
+      "usedExports": [],
+      "fallback": ""
+    },
+    {
+      "singleton": true,
+      "requiredVersion": "19.3.0",
+      "shareScope": "default",
+      "shareKey": "react",
+      "import": false,
+      "strictVersion": true,
+      "name": "react",
+      "version": "19.3.0",
+      "eager": false,
+      "id": "community_pr_lens_web:react",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "usedIn": [
+        "./ui"
+      ],
+      "usedExports": [],
+      "fallback": ""
+    },
+    {
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "shareScope": "default",
+      "shareKey": "effect/Schema",
+      "import": false,
+      "strictVersion": true,
+      "name": "effect/Schema",
+      "version": "4.2.0",
+      "eager": false,
+      "id": "community_pr_lens_web:effect/Schema",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "usedIn": [],
+      "usedExports": [],
+      "fallback": ""
+    }
+  ],
+  "remotes": [],
+  "exposes": [
+    {
+      "path": "./ui",
+      "id": "community_pr_lens_web:ui",
+      "name": "ui",
+      "requires": [
+        "react/jsx-runtime",
+        "react"
+      ],
+      "file": "src/client.tsx",
+      "assets": {
+        "js": {
+          "sync": [
+            "__federation_expose_ui.8617854aca.js"
+          ],
+          "async": [
+            "e.b878817c7f.js",
+            "5.d820792508.js",
+            "4.47bfe65f96.js",
+            "3.2f538b9acc.js",
+            "w.676cccd2a1.js"
+          ]
+        },
+        "css": {
+          "sync": [
+            "__federation_expose_ui.72697af4bf.css"
+          ],
+          "async": [
+            "e.42b1bc4128.css"
+          ]
+        }
+      }
+    }
+  ]
+}

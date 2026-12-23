@@ -11,11 +11,13 @@
       "kind": "provider",
       "title": "CLIProxyAPI",
       "description": "Run a Codex or Claude Code account through your own CLIProxyAPI server.",
+      "publisher": "ScriptedAlchemy",
+      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/cpa",
       "pluginId": "scriptedalchemy/cpa",
       "releaseId": "cpa-v2.1.0",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
-      "sha256": "48e0dda9579f264fc5fc4c03e9952cdcb8c39fcf524295504db067f70491c35d",
+      "sha256": "af3068c16bb3c2254713e0633ce81dc1570d4050d18b82cb6b32ea8ac490ebf9",
       "platforms": [
         "darwin-arm64",
         "darwin-x64",
@@ -24,18 +26,20 @@
         "win32-arm64",
         "win32-x64"
       ],
-      "url": "cpa/cpa-v2.1.0/48e0dda9579f/provider.json"
+      "url": "cpa/cpa-v2.1.0/af3068c16bb3/package/lock.json"
     },
     {
       "slug": "pr-lens",
       "kind": "feature",
       "title": "PR Lens",
       "description": "Adds a review map with diagrams to the Code tab of a pull request.",
+      "publisher": "ScriptedAlchemy",
+      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/pr-lens",
       "pluginId": "community/pr-lens",
-      "releaseId": "pr-lens-v2",
+      "releaseId": "pr-lens-v3",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
-      "sha256": "27271c56b5ef719b02d13faa078ec46791136e58120686a657015305fac93f03",
+      "sha256": "12b488f27ad58101f92a8dc35c9255109b6d238ca6f8469d82e85431e46c1da5",
       "platforms": [
         "darwin-arm64",
         "darwin-x64",
@@ -44,13 +48,15 @@
         "win32-arm64",
         "win32-x64"
       ],
-      "url": "pr-lens/pr-lens-v2/27271c56b5ef/pr-lens.tar.gz"
+      "url": "pr-lens/pr-lens-v3/12b488f27ad5/package/lock.json"
     },
     {
       "slug": "follow",
       "kind": "feature",
       "title": "Follow",
       "description": "Adds a panel that shows the file, browser tab, device, or pull request the agent is working on.",
+      "publisher": "ScriptedAlchemy",
+      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/follow",
       "pluginId": "t3/follow",
       "releaseId": "follow-v1",
       "hostApiVersion": "1",
@@ -64,13 +70,15 @@
         "win32-arm64",
         "win32-x64"
       ],
-      "url": "follow/follow-v1/f5c93ad5d1ad/follow.tar.gz"
+      "url": "follow/follow-v1/f5c93ad5d1ad/package/lock.json"
     },
     {
       "slug": "composer-layout",
       "kind": "feature",
       "title": "Composer layout",
       "description": "Adds a compact composer and an optional plain-text editor.",
+      "publisher": "ScriptedAlchemy",
+      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/composer-layout",
       "pluginId": "t3/composer-layout",
       "releaseId": "composer-layout-v2",
       "hostApiVersion": "1",
@@ -84,13 +92,15 @@
         "win32-arm64",
         "win32-x64"
       ],
-      "url": "composer-layout/composer-layout-v2/dae62a717c00/composer-layout.tar.gz"
+      "url": "composer-layout/composer-layout-v2/dae62a717c00/package/lock.json"
     },
     {
       "slug": "draft-action",
       "kind": "feature",
       "title": "Draft action",
       "description": "Sample plugin. Adds a toolbar button that inserts a draft and a check that runs before you send.",
+      "publisher": "ScriptedAlchemy",
+      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/draft-action",
       "pluginId": "t3/draft-action",
       "releaseId": "draft-action-v1",
       "hostApiVersion": "1",
@@ -104,30 +114,34 @@
         "win32-arm64",
         "win32-x64"
       ],
-      "url": "draft-action/draft-action-v1/1cb4c8da7cc7/draft-action.tar.gz"
+      "url": "draft-action/draft-action-v1/1cb4c8da7cc7/package/lock.json"
     },
     {
       "slug": "tracedecay-search",
       "kind": "feature",
       "title": "Find symbol",
       "description": "Search the current checkout for a symbol from the composer. Needs a TraceDecay package on the server.",
+      "publisher": "ScriptedAlchemy",
+      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/tracedecay-search",
       "pluginId": "example/tracedecay-search",
-      "releaseId": "symbol-search-v1",
+      "releaseId": "symbol-search-v2",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
-      "sha256": "f096fb977176f6302e4cf89b717608ddefc7a9a64a6789ac73ae24a263901d93",
+      "sha256": "afe0be7dfd9cc249fced852d895c8769dfa6d5f871727070697e7edd2cd878bb",
       "platforms": [
         "darwin-arm64",
         "linux-x64",
         "win32-x64"
       ],
-      "url": "tracedecay-search/symbol-search-v1/f096fb977176/tracedecay-search.tar.gz"
+      "url": "tracedecay-search/symbol-search-v2/afe0be7dfd9c/package/lock.json"
     },
     {
       "slug": "peekaboo",
-      "kind": "companion",
+      "kind": "feature",
       "title": "Peekaboo",
       "description": "Lets an agent see a Mac window you select and click in it. Needs the Peekaboo app.",
+      "publisher": "ScriptedAlchemy",
+      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/peekaboo",
       "pluginId": "t3/peekaboo",
       "releaseId": "peekaboo-v1",
       "hostApiVersion": "1",
@@ -137,18 +151,20 @@
         "darwin-arm64",
         "darwin-x64"
       ],
-      "url": "peekaboo/peekaboo-v1/0f9044cc4e32/"
+      "url": "peekaboo/peekaboo-v1/0f9044cc4e32/federation-artifacts.json"
     },
     {
       "slug": "tla-ts",
-      "kind": "companion",
+      "kind": "feature",
       "title": "TLA-ts",
       "description": "Checks the TLA-ts models in your checkout and gives the agent any counterexample.",
+      "publisher": "ScriptedAlchemy",
+      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/tla-ts",
       "pluginId": "t3/tla-ts",
-      "releaseId": "tla-ts-v1",
+      "releaseId": "tla-ts-v2",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
-      "sha256": "5358fe10e69a2e9cff106848a24fa18a207bb20da5c2c3f194075ed9138ca399",
+      "sha256": "8abffbf0b59cd2ffbc1711425723932f8ead536445f9233c81523afea557f5e3",
       "platforms": [
         "darwin-arm64",
         "darwin-x64",
@@ -157,13 +173,15 @@
         "win32-arm64",
         "win32-x64"
       ],
-      "url": "tla-ts/tla-ts-v1/5358fe10e69a/"
+      "url": "tla-ts/tla-ts-v2/8abffbf0b59c/federation-artifacts.json"
     },
     {
       "slug": "memory-plan",
       "kind": "memory-planner",
       "title": "Memory planner",
       "description": "The default planner for automatic memory recall, as a separate build. T3 Code already includes it.",
+      "publisher": "ScriptedAlchemy",
+      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/memory-plan",
       "pluginId": "t3/memory-plan",
       "releaseId": "memory-plan-v1",
       "sha256": "4a284317b81d94ef1da841878a08fc0c0654cdb5039e8e7f2f77187ffb79481d",

@@ -1,0 +1,56 @@
+.dialog-ygh5kc {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--popover);
+  width: min(30rem, 92vw);
+  max-height: 75dvh;
+  color: var(--foreground);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  margin: auto;
+  padding: 1rem;
+  font-size: .875rem;
+}
+
+.dialog-ygh5kc::backdrop {
+  background: #0000004d;
+}
+
+.row-fYKhgt {
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+  margin-block-end: .75rem;
+  display: flex;
+}
+
+.row-fYKhgt input {
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  background: var(--background);
+  flex: 1;
+  min-width: 0;
+  padding: .375rem .625rem;
+}
+
+.status-D_tq8a, .dialog-ygh5kc span, .dialog-ygh5kc code {
+  color: var(--muted-foreground);
+  font-size: .75rem;
+}
+
+.dialog-ygh5kc code {
+  -webkit-user-select: text;
+  user-select: text;
+  display: block;
+}
+
+.dialog-ygh5kc li {
+  border-top: 1px solid var(--border);
+  padding-block: .5rem;
+}
+
+.dialog-ygh5kc ol {
+  margin-top: .75rem;
+}
+

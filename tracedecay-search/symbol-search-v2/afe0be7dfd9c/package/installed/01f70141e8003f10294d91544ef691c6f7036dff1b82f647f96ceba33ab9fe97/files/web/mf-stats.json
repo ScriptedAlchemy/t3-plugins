@@ -1,0 +1,249 @@
+{
+  "id": "t3_tracedecay_search_web",
+  "name": "t3_tracedecay_search_web",
+  "metaData": {
+    "name": "t3_tracedecay_search_web",
+    "type": "app",
+    "buildInfo": {
+      "buildVersion": "local",
+      "buildName": "@t3tools/plugin-tracedecay-search"
+    },
+    "remoteEntry": {
+      "name": "remoteEntry.js",
+      "path": "",
+      "type": "global"
+    },
+    "types": {
+      "path": "",
+      "name": "",
+      "zip": "",
+      "api": ""
+    },
+    "globalName": "t3_tracedecay_search_web",
+    "pluginVersion": "2.9.4",
+    "publicPath": "auto"
+  },
+  "shared": [
+    {
+      "singleton": true,
+      "requiredVersion": "19.3.0",
+      "shareScope": "default",
+      "strictVersion": true,
+      "shareKey": "react/jsx-runtime",
+      "import": false,
+      "name": "react/jsx-runtime",
+      "version": "19.3.0",
+      "eager": false,
+      "id": "t3_tracedecay_search_web:react/jsx-runtime",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "usedIn": [
+        "./ui"
+      ],
+      "usedExports": [],
+      "fallback": ""
+    },
+    {
+      "singleton": true,
+      "requiredVersion": "^*",
+      "shareScope": "default",
+      "strictVersion": true,
+      "shareKey": "@t3tools/contracts",
+      "import": false,
+      "name": "@t3tools/contracts",
+      "version": "*",
+      "eager": false,
+      "id": "t3_tracedecay_search_web:@t3tools/contracts",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "usedIn": [
+        "./ui"
+      ],
+      "usedExports": [],
+      "fallback": ""
+    },
+    {
+      "singleton": true,
+      "requiredVersion": "^*",
+      "shareScope": "default",
+      "strictVersion": true,
+      "shareKey": "@t3tools/plugin-api/feature-client",
+      "import": false,
+      "name": "@t3tools/plugin-api/feature-client",
+      "version": "*",
+      "eager": false,
+      "id": "t3_tracedecay_search_web:@t3tools/plugin-api/feature-client",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "usedIn": [
+        "./ui"
+      ],
+      "usedExports": [],
+      "fallback": ""
+    },
+    {
+      "singleton": true,
+      "requiredVersion": "^*",
+      "shareScope": "default",
+      "strictVersion": true,
+      "shareKey": "@t3tools/plugin-api/ui",
+      "import": false,
+      "name": "@t3tools/plugin-api/ui",
+      "version": "*",
+      "eager": false,
+      "id": "t3_tracedecay_search_web:@t3tools/plugin-api/ui",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "usedIn": [
+        "./ui"
+      ],
+      "usedExports": [],
+      "fallback": ""
+    },
+    {
+      "singleton": true,
+      "requiredVersion": "19.3.0",
+      "shareScope": "default",
+      "strictVersion": true,
+      "shareKey": "react",
+      "import": false,
+      "name": "react",
+      "version": "19.3.0",
+      "eager": false,
+      "id": "t3_tracedecay_search_web:react",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "usedIn": [
+        "./ui"
+      ],
+      "usedExports": [],
+      "fallback": ""
+    },
+    {
+      "singleton": true,
+      "requiredVersion": "^*",
+      "shareScope": "default",
+      "strictVersion": true,
+      "shareKey": "@t3tools/plugin-api/feature",
+      "import": false,
+      "name": "@t3tools/plugin-api/feature",
+      "version": "*",
+      "eager": false,
+      "id": "t3_tracedecay_search_web:@t3tools/plugin-api/feature",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "usedIn": [
+        "./ui"
+      ],
+      "usedExports": [],
+      "fallback": ""
+    },
+    {
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "shareScope": "default",
+      "strictVersion": true,
+      "shareKey": "effect/Schema",
+      "import": false,
+      "name": "effect/Schema",
+      "version": "4.2.0",
+      "eager": false,
+      "id": "t3_tracedecay_search_web:effect/Schema",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "usedIn": [
+        "./ui"
+      ],
+      "usedExports": [],
+      "fallback": ""
+    }
+  ],
+  "remotes": [],
+  "exposes": [
+    {
+      "path": "./ui",
+      "id": "t3_tracedecay_search_web:ui",
+      "name": "ui",
+      "requires": [
+        "react/jsx-runtime",
+        "@t3tools/contracts",
+        "@t3tools/plugin-api/feature-client",
+        "@t3tools/plugin-api/ui",
+        "react",
+        "@t3tools/plugin-api/feature",
+        "effect/Schema"
+      ],
+      "file": "src/client.tsx",
+      "assets": {
+        "js": {
+          "sync": [
+            "__federation_expose_ui.54e5cc471c.js"
+          ],
+          "async": []
+        },
+        "css": {
+          "sync": [
+            "__federation_expose_ui.21995ae89c.css"
+          ],
+          "async": []
+        }
+      }
+    }
+  ]
+}
