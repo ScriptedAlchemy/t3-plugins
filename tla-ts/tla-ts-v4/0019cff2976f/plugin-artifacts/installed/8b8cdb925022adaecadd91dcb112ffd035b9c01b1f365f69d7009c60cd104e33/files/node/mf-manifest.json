@@ -1,0 +1,223 @@
+{
+  "id": "t3_tla_ts_node",
+  "name": "t3_tla_ts_node",
+  "metaData": {
+    "name": "t3_tla_ts_node",
+    "type": "app",
+    "buildInfo": {
+      "buildVersion": "local",
+      "buildName": "@t3tools/plugin-tla-ts"
+    },
+    "remoteEntry": {
+      "name": "remoteEntry.js",
+      "path": "",
+      "type": "commonjs-module"
+    },
+    "types": {
+      "path": "",
+      "name": "",
+      "zip": "",
+      "api": ""
+    },
+    "globalName": "t3_tla_ts_node",
+    "pluginVersion": "2.9.4",
+    "publicPath": ""
+  },
+  "shared": [
+    {
+      "id": "t3_tla_ts_node:effect/Clock",
+      "name": "effect/Clock",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_tla_ts_node:effect/Deferred",
+      "name": "effect/Deferred",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_tla_ts_node:effect/Effect",
+      "name": "effect/Effect",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_tla_ts_node:effect/Exit",
+      "name": "effect/Exit",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_tla_ts_node:effect/Fiber",
+      "name": "effect/Fiber",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_tla_ts_node:effect/Option",
+      "name": "effect/Option",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_tla_ts_node:effect/Schema",
+      "name": "effect/Schema",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    },
+    {
+      "id": "t3_tla_ts_node:effect/Semaphore",
+      "name": "effect/Semaphore",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": ""
+    }
+  ],
+  "remotes": [
+    {
+      "federationContainerName": "t3_api",
+      "moduleName": "feature-context",
+      "alias": "t3_api",
+      "entry": "t3:plugin-api"
+    },
+    {
+      "federationContainerName": "t3_api",
+      "moduleName": "feature-evidence",
+      "alias": "t3_api",
+      "entry": "t3:plugin-api"
+    },
+    {
+      "federationContainerName": "t3_api",
+      "moduleName": "feature-project-workers",
+      "alias": "t3_api",
+      "entry": "t3:plugin-api"
+    },
+    {
+      "federationContainerName": "t3_api",
+      "moduleName": "feature-server",
+      "alias": "t3_api",
+      "entry": "t3:plugin-api"
+    },
+    {
+      "federationContainerName": "t3_api",
+      "moduleName": "feature",
+      "alias": "t3_api",
+      "entry": "t3:plugin-api"
+    }
+  ],
+  "exposes": [
+    {
+      "id": "t3_tla_ts_node:feature",
+      "name": "feature",
+      "assets": {
+        "js": {
+          "sync": [
+            "__federation_expose_featuret3_tla_ts_node.js"
+          ],
+          "async": []
+        },
+        "css": {
+          "sync": [],
+          "async": []
+        }
+      },
+      "path": "./feature"
+    }
+  ]
+}

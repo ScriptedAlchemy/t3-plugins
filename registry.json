@@ -124,16 +124,16 @@
       "publisher": "ScriptedAlchemy",
       "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/tracedecay-search",
       "pluginId": "example/tracedecay-search",
-      "releaseId": "symbol-search-v3",
+      "releaseId": "symbol-search-v4",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
-      "sha256": "0805eb45f2c30178c83d90ee15532603428cd1af09943785fd8f47a9a7773f02",
+      "sha256": "fb04df095225a596e44c552e443bc8d83025364143172dbd6199daa26973b10a",
       "platforms": [
         "darwin-arm64",
         "linux-x64",
         "win32-x64"
       ],
-      "url": "tracedecay-search/symbol-search-v3/0805eb45f2c3/package/lock.json"
+      "url": "tracedecay-search/symbol-search-v4/fb04df095225/package/lock.json"
     },
     {
       "slug": "peekaboo",
@@ -142,16 +142,16 @@
       "description": "Lets an agent see a Mac window you select and click in it. Needs the Peekaboo app.",
       "publisher": "ScriptedAlchemy",
       "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/peekaboo",
-      "sha256": "c6aa32b79eb702e4b68012040986896a9297c5d7926b413b0dd8f8802c1e61b8",
+      "sha256": "c6467f2b4ddd873739f402d65275c016d41f498dc74530a62b81b5e4c102e37a",
       "pluginId": "t3/peekaboo",
-      "releaseId": "peekaboo-v2",
+      "releaseId": "peekaboo-v3",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
       "platforms": [
         "darwin-arm64",
         "darwin-x64"
       ],
-      "url": "peekaboo/peekaboo-v2/c6aa32b79eb7/federation-artifacts.json"
+      "url": "peekaboo/peekaboo-v3/c6467f2b4ddd/federation-artifacts.json"
     },
     {
       "slug": "tla-ts",
@@ -160,9 +160,9 @@
       "description": "Checks the TLA-ts models in your checkout and gives the agent any counterexample.",
       "publisher": "ScriptedAlchemy",
       "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/tla-ts",
-      "sha256": "6b940ccf735e392189a5f9c408e27079e92844547d2519419c56d4cca4c89d8c",
+      "sha256": "0019cff2976f1661857bd9046a4041a2ebab879ad5f8862da2988cda270b636d",
       "pluginId": "t3/tla-ts",
-      "releaseId": "tla-ts-v3",
+      "releaseId": "tla-ts-v4",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
       "platforms": [
@@ -173,7 +173,7 @@
         "win32-arm64",
         "win32-x64"
       ],
-      "url": "tla-ts/tla-ts-v3/6b940ccf735e/federation-artifacts.json"
+      "url": "tla-ts/tla-ts-v4/0019cff2976f/federation-artifacts.json"
     }
   ]
 }
