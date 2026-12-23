@@ -106,7 +106,7 @@ test("Peekaboo reports the missing Mac dependency", () =>
     expect(config.featurePlugins).toContainEqual(
       expect.objectContaining({ pluginId: "t3/peekaboo", available: true }),
     );
-    await thread.page.goto("/settings/tools");
+    await thread.page.goto("/settings/plugins/t3/peekaboo");
     await thread.page.getByRole("button", { name: "Manage access" }).click();
     await thread.page.getByText(/Install the Peekaboo CLI|Open Peekaboo.app/).waitFor();
   }));
