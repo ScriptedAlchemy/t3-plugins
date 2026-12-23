@@ -110,6 +110,12 @@ it.layer(layer)("TLA-ts worker", (it) => {
         yield* write("counter.tla.ts", failing);
         const again = yield* check;
         expect(again).toEqual(failed);
+
+        yield* write("counter.tla.ts", failing.replace("inc() {", "inc(on: boolean) { if (!on) return;"));
+        expect((yield* check).models[0]).toMatchObject({
+          status: "violation",
+          steps: ["inc(TRUE)", "inc(TRUE)"],
+        });
       }).pipe(Effect.scoped),
     options,
   );
@@ -158,7 +164,7 @@ it.layer(layer)("TLA-ts worker", (it) => {
   );
 
   it.effect(
-    "reads only bounded standalone files",
+    "reads only bounded standalone files and never passes over an unreadable one",
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -174,19 +180,20 @@ it.layer(layer)("TLA-ts worker", (it) => {
         const report = yield* check;
         expect(report.models.map((model) => model.name)).toEqual([
           "huge.tla.ts",
+          "linked.tla.ts",
           "m0.tla.ts",
           "m1.tla.ts",
           "m2.tla.ts",
           "m3.tla.ts",
           "m4.tla.ts",
           "m5.tla.ts",
-          "m6.tla.ts",
         ]);
         expect(report.models[0]).toMatchObject({ status: "invalid", reason: "too-large" });
-        expect(report.omitted).toBe(2);
+        expect(report.models[1]).toMatchObject({ status: "invalid", reason: "unreadable" });
+        expect(report.omitted).toBe(3);
         expect(reportItems(report).at(-1)).toMatchObject({
           sourceId: "tla-ts/omitted",
-          sourceRevision: "2",
+          sourceRevision: "3",
         });
       }).pipe(Effect.scoped),
     options,
