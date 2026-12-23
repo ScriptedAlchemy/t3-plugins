@@ -45,7 +45,8 @@ for (const [index, built] of registry.plugins.entries()) {
   const plugin = registry.plugins[index];
   const directory = join(plugin.slug, plugin.releaseId, plugin.sha256.slice(0, 12));
   const record = join(site, directory, "release.json");
-  if (!(await exists(record))) {
+  // The same build may be on the site from before it had this entry file.
+  if (!(await exists(record)) || !(await exists(join(site, plugin.url)))) {
     await cp(join(build, directory), join(site, directory), { recursive: true });
     const publishedAt = new Date().toISOString();
     await writeFile(record, JSON.stringify({ ...plugin, t3code: registry.t3code, publishedAt }, null, 2) + "\n");
@@ -62,6 +63,9 @@ for (const [index, built] of registry.plugins.entries()) {
   builds.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
   for (const { path } of builds.slice(KEEP_COMPANION_BUILDS - 1)) await rm(path, { recursive: true });
 }
+
+for (const { slug, url } of registry.plugins)
+  if (!(await exists(join(site, url)))) throw new Error(`${slug} would be listed at a missing file: ${url}`);
 
 // Release tags never move, so their t3_api address is permanent. Other refs are only for trying a build.
 const { ref } = registry.t3code;
