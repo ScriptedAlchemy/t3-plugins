@@ -27,7 +27,7 @@ async function published(plugin) {
     .filter(
       (record) =>
         record.hostApiVersion === plugin.hostApiVersion &&
-        record.effectVersion === plugin.effectVersion &&
+        (record.effectVersion ?? plugin.effectVersion) === plugin.effectVersion &&
         record.url.split("/").at(-1) === plugin.url.split("/").at(-1),
     )
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))[0];

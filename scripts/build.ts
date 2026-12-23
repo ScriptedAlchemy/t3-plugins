@@ -20,7 +20,8 @@ interface Release {
   readonly pluginId: string;
   readonly releaseId: string;
   readonly hostApiVersion: string;
-  readonly effectVersion: string;
+  /** A release without its own Node code can leave this out. The registry cannot. */
+  readonly effectVersion?: string;
 }
 
 const run = promisify(execFile);
@@ -45,7 +46,7 @@ const summary = ({ pluginId, releaseId, hostApiVersion, effectVersion }: Release
   pluginId,
   releaseId,
   hostApiVersion,
-  effectVersion,
+  effectVersion: effectVersion ?? t3code.effectVersion,
 });
 
 /** Packages dist and returns the hash that `t3 plugins pack` reports. */
