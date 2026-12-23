@@ -200,7 +200,9 @@ const importRows = Effect.fn('CPA.importRows')(
       },
     }));
   },
-  Effect.mapError(() => 'Cannot import CPA profiles.'),
+  Effect.mapError(
+    () => 'T3 could not read cpa/profiles.json, so add your server here. The file must be valid and private to its owner.',
+  ),
 );
 
 function parseServer({ row }: ProviderPreparationSettings): Profile | string {
