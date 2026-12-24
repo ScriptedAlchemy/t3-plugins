@@ -1,41 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import * as Schema from "effect/Schema";
 import { readPack } from "../scripts/pack.ts";
-
-// T3 Code rejects a pack whose roles.json does not match this.
-const DefaultSeat = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("inherit") }),
-  Schema.Struct({
-    kind: Schema.Literal("model"),
-    model: Schema.String.check(Schema.isNonEmpty(), Schema.isPattern(/^[^\s,#]+$/)),
-    effort: Schema.optionalKey(Schema.Literals(["low", "medium", "high", "xhigh", "max"])),
-  }),
-]);
-
-const RoleDefinition = Schema.Struct({
-  label: Schema.String.check(
-    Schema.isNonEmpty(),
-    Schema.isTrimmed(),
-    Schema.isPattern(/^[^\r\n:#]+$/),
-  ),
-  kind: Schema.Literals(["panel", "pool"]),
-  defaults: Schema.Array(DefaultSeat).check(Schema.isMinLength(1)),
-});
-
-const RoleManifest = Schema.Struct({
-  schemaVersion: Schema.Literal(1),
-  roles: Schema.Array(RoleDefinition).check(
-    Schema.isMinLength(1),
-    Schema.makeFilter((roles) => new Set(roles.map((role) => role.label)).size === roles.length, {
-      message: "Role labels must be unique",
-    }),
-  ),
-});
-
-const decodeRoles = Schema.decodeUnknownSync(Schema.fromJsonString(RoleManifest), {
-  onExcessProperty: "error",
-});
+import { release } from "../src/release.ts";
 
 // Adapted from cursor/plugins at 99b609a72323b70204eab407c622f436e858e112; native personas and aliases remain valid.
 // They would send an agent to a Cursor feature that T3 Code does not have.
@@ -74,6 +40,8 @@ const T3_TERMS = [
   { key: "cursor-team-kit", re: /\bcursor-team-kit\b/ },
   { key: "harness adapter", re: /docs\/harness\// },
   { key: "fast model suffix", re: /-fast\b/ },
+  // Agents name a role; T3 Code picks the model.
+  { key: "copied model choice", re: /<models>|models\.md|roles\.json|resolved (role|target|seat)/i },
 ];
 
 export function checkPack(packageDir: string): ReadonlyArray<string> {
@@ -90,9 +58,13 @@ export function checkPack(packageDir: string): ReadonlyArray<string> {
   const paths = (attempt("pack", () => readPack(packageDir))?.index.files ?? [])
     .map(({ path }) => path)
     .filter((path) => path !== "pack.json");
-  const roles = attempt("roles.json", () => decodeRoles(readFileSync(join(content, "roles.json"), "utf8")).roles);
-  if (roles && roles.length !== 17)
-    problems.push(`Expected 17 role definitions, found ${roles.length}`);
+  const roleIds = new Set<string>(release.modelRoles.map(({ localId }) => `${release.pluginId}/${localId}`));
+  const usedRoles = new Set<string>();
+  // T3 Code finds the user's earlier choice for a role by this rule.
+  for (const { localId, title } of release.modelRoles) {
+    const expected = title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    if (localId !== expected) problems.push(`Role ${localId} should be ${expected}, from its title`);
+  }
 
   const skillTexts = paths
     .filter((path) => path.startsWith("skills/") && path.endsWith(".md"))
@@ -117,10 +89,14 @@ export function checkPack(packageDir: string): ReadonlyArray<string> {
     problems.push("Missing setup-pstack skill");
 
   for (const path of paths) {
-    if (path === "roles.json" || /\.(?:png|jpe?g|gif|ico|woff2?|pdf)$/.test(path)) continue;
+    if (/\.(?:png|jpe?g|gif|ico|woff2?|pdf)$/.test(path)) continue;
     const text = attempt(path, () => readFileSync(join(content, path), "utf8"));
     if (text === undefined) continue;
     for (const [index, line] of text.split("\n").entries()) {
+      for (const [id] of line.matchAll(/\bt3\/pstack\/[a-zA-Z0-9-]+/g)) {
+        usedRoles.add(id);
+        if (!roleIds.has(id)) problems.push(`Unknown role ${id}: ${path}:${index + 1}`);
+      }
       for (const { key, re } of [...TERMS, ...T3_TERMS]) {
         if (!re.test(line)) continue;
         // The bundled GitHub reader retains bot protocol names and a status-only verdict helper.
@@ -139,5 +115,6 @@ export function checkPack(packageDir: string): ReadonlyArray<string> {
       }
     }
   }
+  for (const id of roleIds) if (!usedRoles.has(id)) problems.push(`No skill uses the role ${id}`);
   return problems;
 }

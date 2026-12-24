@@ -1,13 +1,13 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "pstack",
-  "version": "0.15.51-t3code.1",
+  "version": "0.16.0-t3code.1",
   "description": "if you want to go fast, go deep first. pstack helps you write less, but higher quality code. rigorous agent workflows you can parallelize with confidence. T3 Code-native port with automate-maintainer and automate-team.",
   "author": {
     "name": "Lauren Tan"
   },
-  "homepage": "https://github.com/ScriptedAlchemy/t3code/tree/main/packages/pstack",
-  "repository": "https://github.com/ScriptedAlchemy/t3code",
+  "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/pstack",
+  "repository": "https://github.com/ScriptedAlchemy/t3-plugins",
   "license": "MIT",
   "keywords": [
     "pstack",

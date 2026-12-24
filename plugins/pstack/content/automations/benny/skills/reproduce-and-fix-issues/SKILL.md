@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Reproduce and fix issues
 
-For a permitted child use `delegate_task`, the `swarm workers` role's exact resolved target from `<t3_pstack>`, and the absolute pack/models paths. T3 has no enforced no-write switch and a worktree does not remove MCP tools or credentials. Where the isolation requirements below cannot be enforced, do the work in the coordinator. Never send Slack secrets to a child. Start its brief with `Read <pstack>/skills/poteto-mode/worker.md before anything else.`, using the absolute pack path.
+For a permitted child use `delegate_task` with `target: {"role": "t3/pstack/swarm-workers"}`. T3 has no enforced no-write switch and a worktree does not remove MCP tools or credentials. Where the isolation requirements below cannot be enforced, do the work in the coordinator. Never send Slack secrets to a child. Start its brief with `Read <pstack>/skills/poteto-mode/worker.md before anything else.`, using the absolute pack path.
 
 Wait for a trusted triage marker in the source thread. Reproduce the exact symptom through the target app's real UI. Verify an existing fix when one exists. Attempt a bounded fix only after a confirmed repro.
 

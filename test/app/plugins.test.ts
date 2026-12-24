@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "@rstest/core";
 import { randomUUID } from "node:crypto";
+import { modelRoles } from "../../plugins/pstack/src/roles.ts";
 import { start, type Thread } from "./host.ts";
 import { review } from "./review.ts";
 import { rpc } from "./rpc.ts";
@@ -111,12 +112,15 @@ test("Peekaboo reports the missing Mac dependency", () =>
     await thread.page.getByText(/Install the Peekaboo CLI|Open Peekaboo.app/).waitFor();
   }));
 
-test("pstack serves an installed pack index and file bytes for this project", () =>
+test("pstack offers its model roles and serves its skill pack for this project", () =>
   withT3("pstack", async (thread) => {
     const { featurePlugins } = await rpc(thread, "server.getConfig", {});
-    const { pluginId, generation, releaseId } = featurePlugins.find(
+    const pstack = featurePlugins.find(
       (plugin: { pluginId: string }) => plugin.pluginId === "t3/pstack",
     );
+    const { pluginId, generation, releaseId } = pstack;
+    expect(pstack.modelRoles).toEqual(modelRoles);
+    expect(pstack.skillPack).toEqual({ prefix: "pstack", operationId: "pstack-pack" });
     const { environmentId, projectId } = thread.scope;
     const read = async (offset: number | null) => {
       const result = await rpc(thread, "plugins.invoke", {
