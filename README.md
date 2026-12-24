@@ -37,12 +37,12 @@ This builds each plugin and packages it with `t3 plugins pack`. To build only so
 | `T3_API_URL` | API |
 | --- | --- |
 | Not set | The T3 Code that is running on this machine |
-| `https://scriptedalchemy.github.io/t3code/t3_api/nightly.json` | The newest nightly. CI uses this. |
+| `https://scriptedalchemy.github.io/t3code/t3_api/nightly.json` | The latest nightly on GitHub Pages |
 | `https://scriptedalchemy.github.io/t3code/t3_api/v<version>` | One release |
 
 Packaging uses the `t3` release with the same version as the API, and downloads it if needed. To use your own, set `T3_BIN`.
 
-[The workflow](.github/workflows/publish.yml) runs on every push to `main` and every six hours, and publishes any plugin that changed. To build against another version, run it by hand with `t3_api_url`.
+[The workflow](.github/workflows/publish.yml) runs on every push to `main` and every six hours, and publishes any plugin that changed. CI reads the nightly API from a single commit on T3 Code's `gh-pages` branch because the public site can lag behind the release. To build against another version, run it by hand with `t3_api_url`.
 
 ## Test
 
