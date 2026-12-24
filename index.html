@@ -9,13 +9,19 @@ body { font: 16px/1.5 system-ui; max-width: 48rem; margin: 3rem auto; padding: 0
 pre { overflow-x: auto; padding: 0.75rem; border: 1px solid #8886; border-radius: 6px; font-size: 13px; }
 </style>
 <h1>T3 Code plugins</h1>
-<p>Built for <strong>v0.1.17-nightly.20261223.400</strong>. In T3 Code, open <strong>Settings → Plugins</strong>. If your version doesn't have that page, run the commands below on the machine that runs T3 Code, then restart it. Plugins run with full access to that machine.</p>
+<p>Built for <strong>v0.1.17-nightly.20261224.431</strong>. In T3 Code, open <strong>Settings → Plugins</strong>. If your version doesn't have that page, run the commands below on the machine that runs T3 Code, then restart it. Plugins run with full access to that machine.</p>
 <p>Machine-readable list: <a href="registry.json">registry.json</a></p>
 <section>
 <h2>CLIProxyAPI</h2>
 <p>Run a Codex or Claude Code account through your own CLIProxyAPI server.</p>
-<p><small>scriptedalchemy/cpa · cpa-v3.0.0 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
-<pre>t3 plugins add https://scriptedalchemy.github.io/t3-plugins/cpa/cpa-v3.0.0/21402bb5d167/provider.json</pre>
+<p><small>scriptedalchemy/cpa · cpa-v3.1.0 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
+<pre>t3 plugins add https://scriptedalchemy.github.io/t3-plugins/cpa/cpa-v3.1.0/99bf1f61e6c3/provider.json</pre>
+</section>
+<section>
+<h2>pstack</h2>
+<p>Supplies pstack skills and default roles to T3 Code. Your saved model choices stay on the server.</p>
+<p><small>t3/pstack · pstack-0.15.49-t3code.1 · darwin-arm64, linux-arm64, win32-arm64, darwin-x64, linux-x64, win32-x64</small></p>
+<pre>t3 plugins feature enable https://scriptedalchemy.github.io/t3-plugins/pstack/pstack-0.15.49-t3code.1/37d04490a363/federation-artifacts.json --manifest-sha256 37d04490a3633d8e7cc053d09190724678e64897125cf8e107f0e2de137cb36b</pre>
 </section>
 <section>
 <h2>PR Lens</h2>
