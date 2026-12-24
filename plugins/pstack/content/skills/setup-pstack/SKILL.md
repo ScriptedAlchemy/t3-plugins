@@ -11,7 +11,7 @@ By default T3 picks every role's model from the providers the user has now, so s
 
 Call `orchestrator_capabilities` with `allModels: true` and `refresh: true` on every run. Providers and models come and go, so never use a list from memory, an earlier turn, or a file. If the T3 tools are missing, say `pstack needs the t3-code tools, which this session does not expose.` and stop. Read:
 
-- `modelRoles`: each `t3/pstack/` role with its kind, its seats, and `chosenByUser`. An `unavailable` seat gives the reason.
+- `modelRoles`: each `t3/pstack/` role with its kind, its seats, and `chosenByUser`. An `unavailable` seat gives the reason. `auto` marks a seat whose model T3 picks again for each task.
 - `modelRolePreferences["t3/pstack"]`: the user's own preferences. Every proposal follows them.
 - `providers`: the models and options you may propose. Use only the IDs and option values listed there. A model hidden in Settings is not listed, so say "hidden or not offered" when the user names one that is missing.
 - `modelGuidance`: how models did on this project's own tasks. Use an entry only when its task category and options match the role, and give its sample count. Being the evaluator says nothing about doing the work.
@@ -48,12 +48,13 @@ Ask the user to accept, edit, or reject the changes. Save only what they accept,
       { "providerInstanceId": "<id>", "model": "<model>", "options": [{ "id": "<option>", "value": "<value>" }] },
       { "inherit": true }
     ],
+    "t3/pstack/arena-cross-judge-pool": [{ "auto": true, "effort": "high" }, { "inherit": true }],
     "t3/pstack/bug-fix": null
   }
 }
 ```
 
-The list replaces all seats of that role, in order. `null` returns the role to its default. Roles you leave out stay as they are.
+The list replaces all seats of that role, in order. Write a seat marked `auto` back as `{ "auto": true }`, not as the model it shows, or it stops following the user's providers. `null` returns the role to its default. Roles you leave out stay as they are.
 
 T3 enforces the "never use" list on the settings page. When the user wants to rule out a provider or model, send them there instead of working around it in the seats. For any other lasting preference, such as "cheap models for exploration", offer to save it. `preferences: {"t3/pstack": "<text>"}` replaces the whole text, so include the preferences that are already there.
 
