@@ -1,11 +1,12 @@
 {
   "name": "@scriptedalchemy/t3-pstack",
-  "version": "0.15.49-t3code.1",
+  "version": "0.15.51-t3code.1",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "rslib build",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --disable-warning=ExperimentalWarning --test \"statechart-tests/*.test.ts\""
   },
   "devDependencies": {
     "@module-federation/rsbuild-plugin": "catalog:",

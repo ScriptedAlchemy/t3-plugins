@@ -35,8 +35,11 @@ async function cloneRelease(directory: string) {
 
 /** Paths and git blob hashes of the files T3 Code ships. It leaves out .gitignore and the statechart tests. */
 async function hostFiles(host: string) {
+  const tree = await git(host, "ls-tree", "-rz", "HEAD", hostPack);
+  // Newer hosts install pstack exclusively from this repository.
+  if (!tree) return undefined;
   const files = new Map<string, string>();
-  for (const entry of (await git(host, "ls-tree", "-rz", "HEAD", hostPack)).split("\0")) {
+  for (const entry of tree.split("\0")) {
     const [, hash, path] = /^\d+ blob ([a-f0-9]+)\t(.+)$/s.exec(entry) ?? [];
     const name = path?.slice(hostPack.length);
     if (!hash || !name || (name !== "pack.json" && !name.startsWith("content/"))) continue;
@@ -89,6 +92,7 @@ const fail = (message: string) => {
 
 async function checkPack(host: string, ref: string) {
   const theirs = await hostFiles(host);
+  if (!theirs) return console.log(`${ref} does not bundle pstack. Skipping the pack comparison.`);
   const { version, files: ours } = pluginFiles();
   const changes = [
     ...[...theirs].flatMap(([path, hash]) =>

@@ -7,7 +7,7 @@
     "typecheck": "pnpm types && tsc --noEmit && pnpm --recursive --workspace-concurrency=3 run typecheck",
     "build": "node scripts/build.ts",
     "parity": "node scripts/host-parity.ts",
-    "test": "rstest run",
+    "test": "rstest run && pnpm --filter @scriptedalchemy/t3-pstack test",
     "test:app": "rstest run --config rstest.app.config.ts"
   },
   "devDependencies": {

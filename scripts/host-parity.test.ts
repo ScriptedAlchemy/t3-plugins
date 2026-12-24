@@ -73,3 +73,16 @@ test("allows a different pstack version", async () => {
   expect(output).toContain("different release from 9.0.0");
   expect(ok).toBe(true);
 });
+
+test("still checks CPA when the host no longer bundles pstack", async () => {
+  await rm(join(host, "packages/pstack"), { recursive: true });
+  const result = await parity();
+  expect(result.ok).toBe(true);
+  expect(result.output).toContain("does not bundle pstack");
+  expect(result.output).toContain("matches HEAD");
+
+  await edit(reader, (text) => text.replace("disabled: Schema.optional(Schema.Boolean)", "disabled: Schema.Boolean"));
+  const changed = await parity();
+  expect(changed.ok).toBe(false);
+  expect(changed.output).toContain("The usage reader");
+});
