@@ -1,6 +1,6 @@
 # pstack for T3 Code
 
-A native T3 Code port of [Lauren Tan's pstack](https://github.com/cursor/plugins/tree/4d5593ed7f5d978ab643800443aad3d8c131d289/pstack), pinned to version 0.15.49. Skills, playbooks, principles, and agent personas help you write less, higher quality code with rigorous verification and independent perspectives.
+A native T3 Code port of [Lauren Tan's pstack](https://github.com/cursor/plugins/tree/3f7f415a493a0d5d42c8a178469f0146e8e7f6a1/pstack), pinned to version 0.15.51. Skills, playbooks, principles, and agent personas help you write less, higher quality code with rigorous verification and independent perspectives.
 
 T3 Code supplies `$pstack:` composer chips, absolute pack/models paths, and exact role targets in `<t3_pstack>`. Read a bundled skill directly and follow it. Delegation uses `delegate_task`; model choices come from resolved roles. Configure them with `$pstack:setup-pstack`. No separate harness plugin installation or translation file is required.
 
@@ -38,6 +38,7 @@ Custom skills extend the upstream pack:
 - [`$pstack:maintain-verification-skill`](./skills/maintain-verification-skill/SKILL.md)
 - [`$pstack:make-bot-ui`](./skills/make-bot-ui/SKILL.md)
 - [`$pstack:no-comments`](./skills/no-comments/SKILL.md)
+- [`$pstack:no-prose`](./skills/no-prose/SKILL.md)
 - [`$pstack:poteto-help`](./skills/poteto-help/SKILL.md)
 - [`$pstack:poteto-mode`](./skills/poteto-mode/SKILL.md)
 - [`$pstack:principle-attack-the-premise`](./skills/principle-attack-the-premise/SKILL.md)

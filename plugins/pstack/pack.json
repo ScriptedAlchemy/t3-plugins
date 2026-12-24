@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "0.15.49-t3code.1",
+  "version": "0.15.51-t3code.1",
   "executables": [
     "skills/poteto-mode/scripts/check-plan.mjs",
     "skills/poteto-mode/scripts/watch-pr/watch-pr",
