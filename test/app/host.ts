@@ -111,7 +111,7 @@ export async function start() {
       }),
     );
     let peekabooError = "";
-    for (const { kind, url, slug, sha256 } of registry.plugins) {
+    for (const { pluginId, kind, url, slug, sha256 } of registry.plugins) {
       const path = resolve("out", url);
       if (url.endsWith("/federation-artifacts.json")) {
         try {
@@ -127,7 +127,12 @@ export async function start() {
           await cli("plugins", "feature", "add", dirname(path), "--lock-sha256", sha256);
           break;
         case "provider":
-          await cli("plugins", "add", proxy + "/" + url.replace("package/lock.json", "provider.json"));
+          await cli(
+            "plugins",
+            "add",
+            proxy + "/" + url.replace("package/lock.json", "provider.json"),
+            ...(pluginId === "scriptedalchemy/cpa" ? ["--allow-accounts"] : []),
+          );
           break;
         default:
           throw Error("Unknown plugin kind: " + kind);

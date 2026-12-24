@@ -22,7 +22,7 @@ On the machine that runs T3, run the Find symbol commands from the [plugin list]
 t3 plugins feature companion example/tracedecay-search /absolute/path/to/package --manifest-sha256 '<trusted SHA-256>'
 ```
 
-T3 verifies the companion and keeps the approved copy across restarts. Search can also use an enabled TraceDecay workspace. A saved companion takes priority. Leave `T3CODE_FEATURE_PLUGINS` unset.
+T3 verifies the companion and keeps the approved copy across restarts. Leave `T3CODE_FEATURE_PLUGINS` unset.
 
 Check `t3 plugins feature status` for a missing or damaged companion. Repeat the command above to repair or replace it. If search failed to start, choose **Try again** in **Settings → Plugins**. Restart after replacing a companion that is already running.
 
@@ -36,6 +36,18 @@ export T3_TRACEDECAY_PACKAGE_SHA256='<trusted SHA-256>'
 ```
 
 To turn off the feature, run `t3 plugins feature disable example/tracedecay-search`, restart the server and reload the client. See [install a paired release](https://github.com/ScriptedAlchemy/t3code/blob/main/docs/operations/federated-provider-pilot.md#install-a-paired-release) for upgrades and rollback.
+
+### Use the full TraceDecay release
+
+A companion saved for search runs only Find symbol. To also get TraceDecay's panels and agent tools, run the following command with the same package, then restart the server.
+
+```sh
+t3 plugins feature enable /absolute/path/to/package --manifest-sha256 '<trusted SHA-256>'
+```
+
+The source can also be the package's HTTPS URL. Search then uses the enabled release's files, and T3 calls TraceDecay's services directly, so you don't need the standalone TraceDecay MCP server. The plugin list doesn't offer this release, so get the package and its digest from a trusted TraceDecay build.
+
+A saved companion takes priority over the enabled release. If you saved one with another digest, run `t3 plugins feature forget-companion example/tracedecay-search` to use the enabled release. Disabling `tracedecay/workspace` also stops search unless you saved a companion for it.
 
 ## Check the result
 

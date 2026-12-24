@@ -28,12 +28,21 @@ jobs:
         with:
           persist-credentials: false
 
-      # Every step must use the same API, even if a nightly is published meanwhile.
+      # Pages can still serve the previous nightly after the new API has landed.
+      # Read the pointer and all its files from the same published commit.
       - name: Choose the T3 API
+        shell: bash
         env:
           REQUESTED: ${{ inputs.t3_api_url }}
         run: |
-          url="${REQUESTED:-$(curl -fsSL https://scriptedalchemy.github.io/t3code/t3_api/nightly.json | jq -er .url)}"
+          url="$REQUESTED"
+          if [[ -z "$url" ]]; then
+            sha=$(git ls-remote --exit-code https://github.com/ScriptedAlchemy/t3code.git refs/heads/gh-pages | cut -f1)
+            base="https://raw.githubusercontent.com/ScriptedAlchemy/t3code/$sha/t3_api"
+            version=$(curl -fsSL --retry 3 "$base/nightly.json" | jq -er .version)
+            url="$base/v$version"
+            echo "Using T3 API $version from $sha"
+          fi
           echo "T3_API_URL=$url" >> "$GITHUB_ENV"
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
