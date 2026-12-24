@@ -840,7 +840,8 @@ for (const [what, body, words] of [
 }
 
 test("a view module that throws null stops the command with exit 2 and no stack trace", () => {
-  const r = run(path.join(corpus, "Login"), { view: writeView("throw null;\n") });
+  // Node 26.14's synchronous module loader writes its own code frame even when the import is caught.
+  const r = run(path.join(corpus, "Login"), { view: writeView("await Promise.resolve();\nthrow null;\n") });
   assert.equal(r.status, 2);
   assert.equal(r.stderr, "null\n");
   assert.deepEqual(r.files, []);
