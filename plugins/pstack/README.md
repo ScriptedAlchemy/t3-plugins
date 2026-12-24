@@ -6,7 +6,7 @@ This plugin supplies the pstack skill files and role defaults. T3 Code resolves 
 2. Choose a skill such as `pstack:architect` in the composer.
 3. Run `$pstack:setup-pstack` once to choose models.
 
-If the plugin is missing or disabled, T3 Code offers no pstack skills. It has no copy of its own. Releases up to `0.1.17-nightly.20261224.441` do have one, and use it instead of this plugin.
+If the plugin is missing or disabled, T3 Code offers no pstack skills. It has no copy of its own. Older releases do, and use that instead of this plugin.
 
 ## Change the pack
 
