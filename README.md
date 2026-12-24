@@ -55,6 +55,8 @@ pnpm test
 
 `pnpm test:app` installs every plugin from `out` into a temporary T3 Code and checks that each one works. Run `pnpm exec playwright install chromium --only-shell` once first. It never touches your own T3 Code, and it uses no paid model. CI runs these tests before it publishes.
 
+`pnpm run parity` compares the pstack pack and the CPA usage reader with the copies bundled in the T3 Code release that `T3_API_URL` names. For an unreleased T3 Code, set `T3_SOURCE` to its checkout, which is compared at its last commit. CI runs this after each build, but a failure doesn't stop publishing. To release a different pack, change the version in its `pack.json`. To release a different usage reader, change the CPA `releaseId` and add it to `independentReaders` in [the script](scripts/host-parity.ts).
+
 ## Write a plugin
 
 Import T3 Code's modules as `t3_api/<name>`, for example `t3_api/ui`. T3 Code supplies them when it loads the plugin, together with React and Effect.
