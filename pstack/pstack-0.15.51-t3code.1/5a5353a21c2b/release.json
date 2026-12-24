@@ -1,0 +1,27 @@
+{
+  "slug": "pstack",
+  "kind": "feature",
+  "title": "pstack",
+  "description": "Supplies pstack skills and default roles to T3 Code. Your saved model choices stay on the server.",
+  "publisher": "ScriptedAlchemy",
+  "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/pstack",
+  "sha256": "5a5353a21c2b8df05465286f598cf5a56ff7cac12a5d366def0ebc929cef07ad",
+  "pluginId": "t3/pstack",
+  "releaseId": "pstack-0.15.51-t3code.1",
+  "hostApiVersion": "1",
+  "effectVersion": "4.2.0",
+  "platforms": [
+    "darwin-arm64",
+    "linux-arm64",
+    "win32-arm64",
+    "darwin-x64",
+    "linux-x64",
+    "win32-x64"
+  ],
+  "url": "pstack/pstack-0.15.51-t3code.1/5a5353a21c2b/federation-artifacts.json",
+  "t3code": {
+    "ref": "v0.1.17-nightly.20261224.441",
+    "apiDigest": "68b6db61c2e5784c4357e0f449f106d5c2cc9959360b85402a2357ff4a2cc964"
+  },
+  "publishedAt": "2026-12-24T23:16:13.355Z"
+}
