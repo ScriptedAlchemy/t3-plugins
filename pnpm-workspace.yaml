@@ -3,7 +3,7 @@ packages:
 
 # These match T3 Code. effect and react must be the exact versions that t3_api names.
 catalog:
-  "@effect/platform-node": 4.2.0
+  "@effect/platform-node": 4.2.2
   "@module-federation/enhanced": 2.9.4
   "@module-federation/rsbuild-plugin": 2.9.4
   "@module-federation/runtime": 2.9.4
