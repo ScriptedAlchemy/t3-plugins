@@ -184,8 +184,8 @@ settings:
 catalogs:
   default:
     '@effect/platform-node':
-      specifier: 4.2.0
-      version: 4.2.0
+      specifier: 4.2.2
+      version: 4.2.2
     '@module-federation/enhanced':
       specifier: 2.9.4
       version: 2.9.4
@@ -220,7 +220,7 @@ importers:
     devDependencies:
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.2.0(effect@4.2.0)(redis@6.4.0)
+        version: 4.2.2(effect@4.2.0)(redis@6.4.0)
       '@module-federation/enhanced':
         specifier: 'catalog:'
         version: 2.9.4(@rspack/core@2.3.7(@module-federation/runtime-tools@2.9.7)(@swc/helpers@0.5.24))(typescript@6.0.3)
@@ -423,7 +423,7 @@ importers:
     devDependencies:
       '@effect/platform-node':
         specifier: 'catalog:'
-        version: 4.2.0(effect@4.2.0)(redis@6.4.0)
+        version: 4.2.2(effect@4.2.0)(redis@6.4.0)
       '@module-federation/rsbuild-plugin':
         specifier: 'catalog:'
         version: 2.9.4(@rsbuild/core@2.3.10(@module-federation/runtime-tools@2.9.7))(@rspack/core@2.3.7(@module-federation/runtime-tools@2.9.7)(@swc/helpers@0.5.24))(typescript@6.0.3)
@@ -480,14 +480,14 @@ packages:
     resolution: {integrity: sha512-ot6U3bzPyOeBhhvUd9D9vyR8LQE+7DPb/TtFQG9qpV7+Ij9CG5x4iHPsmG6V3VCCIDzk2D7pI66NtV7uRJE0UQ==}
     engines: {node: '>=20.11'}
 
-  '@effect/platform-node-shared@4.2.0':
-    resolution: {integrity: sha512-jDUwIMXXv+K0cGVg/3P/rFeDNbmPZw1gMwLBXIl8YWo4tExNtE2BI6fSpiFG2ivF8vQ80ee9IZZ0D2YMoTXIEg==}
+  '@effect/platform-node-shared@4.2.2':
+    resolution: {integrity: sha512-Q61yhwkWlxfDVQnkl32talb9ZXkeE+Y9TL3l/3iOrpeaSyAz+s2m3HBKlcj9dREdtcaXc4C2IXmWpWkXw3HC5A==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
       effect: 4.2.0
 
-  '@effect/platform-node@4.2.0':
-    resolution: {integrity: sha512-WkG7WrPHMqwt4qEZJ7areQD3jrCqErPsfcwpi/qqgC2aw5ylkIf5iabNxKxzVyyqkkrM6Dmp5BKwZZ+9SXQKHw==}
+  '@effect/platform-node@4.2.2':
+    resolution: {integrity: sha512-oZq3tVjlIdZrpBq7ZJs1t/HJwCXRqEWb9p3RI1rfNMiWCmiaohq2hSmXmTo3YxmvfFPfBWteCaJccdRuFJ86mQ==}
     engines: {node: '>=22.19.0'}
     peerDependencies:
       effect: 4.2.0
@@ -1331,7 +1331,7 @@ snapshots:
     dependencies:
       zod: 4.6.7
 
-  '@effect/platform-node-shared@4.2.0(effect@4.2.0)':
+  '@effect/platform-node-shared@4.2.2(effect@4.2.0)':
     dependencies:
       '@types/ws': 8.18.2
       effect: 4.2.0
@@ -1340,9 +1340,9 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0)':
+  '@effect/platform-node@4.2.2(effect@4.2.0)(redis@6.4.0)':
     dependencies:
-      '@effect/platform-node-shared': 4.2.0(effect@4.2.0)
+      '@effect/platform-node-shared': 4.2.2(effect@4.2.0)
       effect: 4.2.0
       redis: 6.4.0
       undici: 8.14.1
