@@ -448,7 +448,8 @@ for (const signal of ["SIGINT", "SIGTERM"] satisfies NodeJS.Signals[]) {
         return {
           dir: path.join(corpus, "DieHard"),
           ...fake,
-          reached: () => fs.existsSync(fake.pidFile),
+          // The shell creates the file before it writes the ID.
+          reached: () => fs.existsSync(fake.pidFile) && read(fake.pidFile) !== "",
         };
       });
       await assertGone(Number(read(pidFile)));
