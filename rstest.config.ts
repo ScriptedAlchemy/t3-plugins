@@ -11,7 +11,7 @@ const limitRequests = pathToFileURL(join(import.meta.dirname, "test/limit-reques
 process.env.T3_API_URL = apiUrl;
 
 export default defineConfig({
-  include: ["plugins/*/{src,test}/**/*.test.ts"],
+  include: ["plugins/*/{src,test}/**/*.test.ts", "scripts/**/*.test.ts"],
   testTimeout: 30_000,
   pool: { execArgv: ["--import", limitRequests] },
   resolve: {
