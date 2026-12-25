@@ -10,7 +10,7 @@ catalog:
   "@rslib/core": 1.1.4
   "@types/node": 24.12.4
   "@types/react": 19.3.0
-  effect: 4.2.0
+  effect: 4.2.2
   react: 19.3.0
   typescript: 6.0.3
 
