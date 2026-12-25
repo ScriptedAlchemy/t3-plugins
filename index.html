@@ -9,7 +9,7 @@ body { font: 16px/1.5 system-ui; max-width: 48rem; margin: 3rem auto; padding: 0
 pre { overflow-x: auto; padding: 0.75rem; border: 1px solid #8886; border-radius: 6px; font-size: 13px; }
 </style>
 <h1>T3 Code plugins</h1>
-<p>Built for <strong>v0.1.17-nightly.20261225.457</strong>. In T3 Code, open <strong>Settings → Plugins</strong>. If your version doesn't have that page, run the commands below on the machine that runs T3 Code, then restart it. Plugins run with full access to that machine.</p>
+<p>Built for <strong>v0.1.17-nightly.20261225.458</strong>. In T3 Code, open <strong>Settings → Plugins</strong>. If your version doesn't have that page, run the commands below on the machine that runs T3 Code, then restart it. Plugins run with full access to that machine.</p>
 <p>Machine-readable list: <a href="registry.json">registry.json</a></p>
 <section>
 <h2>CLIProxyAPI</h2>
@@ -50,6 +50,12 @@ t3 plugins feature add ./composer-layout --lock-sha256 ed42f7ef82ed2c0239b7b98d7
 <p><small>t3/draft-action · draft-action-v2 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
 <pre>curl -fsSL https://scriptedalchemy.github.io/t3-plugins/draft-action/draft-action-v2/f08bb943169d/draft-action.tar.gz | tar -xz
 t3 plugins feature add ./draft-action --lock-sha256 f08bb943169d41505cedd843dc1d34c6f9fecf8616675e2dbbe579ddfa3d40ca</pre>
+</section>
+<section>
+<h2>TraceDecay</h2>
+<p>Answers agents' questions about your code (callers, references, impact and tests) and remembers decisions that you tie to files.</p>
+<p><small>tracedecay/workspace · tracedecay-v42 · darwin-arm64, linux-x64, win32-x64</small></p>
+<pre>t3 plugins feature enable https://scriptedalchemy.github.io/t3-plugins/tracedecay/tracedecay-v42/e695f1e19744/federation-artifacts.json --manifest-sha256 e695f1e197443d760bc5920c94c66889d2534703378784189f1c0b705cd22e41</pre>
 </section>
 <section>
 <h2>Find symbol</h2>
