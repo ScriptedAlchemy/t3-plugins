@@ -2,7 +2,7 @@
 
 A native T3 Code port of [Lauren Tan's pstack](https://github.com/cursor/plugins/tree/3f7f415a493a0d5d42c8a178469f0146e8e7f6a1/pstack), pinned to version 0.15.51. Skills, playbooks, principles, and agent personas help you write less, higher quality code with rigorous verification and independent perspectives.
 
-T3 Code supplies `$pstack:` composer chips, absolute pack/models paths, and exact role targets in `<t3_pstack>`. Read a bundled skill directly and follow it. Delegation uses `delegate_task`; model choices come from resolved roles. Configure them with `$pstack:setup-pstack`. No separate harness plugin installation or translation file is required.
+T3 Code supplies `$pstack:` composer chips, and in `<t3_pstack>` the absolute pack path and the model roles. Read a bundled skill directly and follow it. Agents name a role when they call `delegate_task`, and T3 Code picks its model. Change the models in **Settings → Plugins → pstack**, or ask for suggestions with `$pstack:setup-pstack`. No separate harness plugin installation or translation file is required.
 
 Start with `$pstack:poteto-mode <task>` or `$pstack:poteto-help`. Attach the skill to each new task. Read the [guide](./docs/guide/README.md) for setup, understanding, design, building, verification, shipping, and overnight work. PR events use T3 watches; delegated work returns through completion wakes. Timed work uses scheduled tasks with explicit cleanup.
 

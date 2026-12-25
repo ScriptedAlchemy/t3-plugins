@@ -9,7 +9,7 @@
     "slug": "pstack",
     "kind": "feature",
     "title": "pstack",
-    "description": "Supplies pstack skills and default roles to T3 Code. Your saved model choices stay on the server."
+    "description": "Adds the pstack skills for planning, building and reviewing code. You choose the models they use in Settings."
   },
   {
     "slug": "pr-lens",

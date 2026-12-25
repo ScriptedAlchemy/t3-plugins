@@ -56,6 +56,6 @@ start from [`configuration.example.yaml`](./templates/configuration.example.yaml
 
 the human enters setup by pointing the agent at this file and naming the target repository. Merge the pack into `.agents/automations/benny/`, preserving local edits and destination-only files. Keep configuration outside it. Then read [setup-benny](./skills/setup-benny/SKILL.md) directly.
 
-Verify T3 tools and the absolute pack/models paths are available. Shared skills come from that pack, with role targets supplied in `<t3_pstack>`. Commit the copied pack and secret-free configuration before scheduled work relies on them, within the user's existing authorization.
+Verify T3 tools and the absolute pack path are available. Shared skills come from that pack, and `<t3_pstack>` lists its model roles. Commit the copied pack and secret-free configuration before scheduled work relies on them, within the user's existing authorization.
 
 Create or update schedules only when explicitly asked. Use T3 webhook tasks with a configured Slack event relay, or an explicitly chosen interval that reads Slack through MCP. Do not claim a built-in Slack event trigger. Retain task IDs, returned webhook URLs or next run times, and the external relay configuration. Validate thread safety in a test channel before normal traffic. Pause and delete tasks through their IDs when requested. The setup skill owns the exact procedure.

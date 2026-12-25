@@ -173,7 +173,7 @@ To watch the catch-up instead, run [`$pstack:ketchup-video`](../../skills/ketchu
 - **Correcting the same mistake by hand.** A correction in chat helps one run. `$pstack:correct` fixes the repo so no later run repeats it.
 - **Using `$pstack:arena` for coverage.** `$pstack:arena` repeats one design or code brief, then picks a base and grafts the best parts. `$pstack:swarm` partitions slices or declared race arms and aggregates one report.
 - **Accepting every review comment.** Bots and humans both file real catches and noise in one list. `$pstack:interrogate` keeps only the findings a rerun proves and lists what it dropped and why, and you can override either way.
-- **Treating `auto` as a model slug.** `auto` and `inherit-parent` mean "omit the model field so the subagent inherits the parent chat model." [Setup](./01-setup.md) covers the roles.
+- **Naming a model in every prompt.** A model you name replaces the role for that task. To change it for good, edit the role in [Settings](./01-setup.md).
 - **Reporting success off a green build.** A build proves it compiles. Ask for the real command, flow, stored value, or profile, and expect the evidence in the reply.
 - **Writing a `SKILL.md` freehand.** Route it through the [Authoring or modifying a skill playbook](../../skills/poteto-mode/playbooks/authoring-a-skill.md) so validation and review happen.
 

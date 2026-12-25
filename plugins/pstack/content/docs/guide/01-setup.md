@@ -4,13 +4,17 @@
 
 ## Enable the pack
 
-T3 Code owns the pstack runtime pack and exposes `$pstack:` composer chips when pstack is enabled. Select `$pstack:poteto-mode` for a task. This native port is intended to replace the upstream pack at the server's vendoring boundary; it is not a marketplace plugin to install separately in each harness. See the repository README for integration status.
+Install pstack in **Settings → Plugins** and restart T3 Code. Its skills then appear in the composer as `$pstack:` chips for every provider. Select `$pstack:poteto-mode` for a task.
 
 ## Choose your models
 
-Run `$pstack:setup-pstack`. It reads the available providers and asks for a reasoning budget: unlimited, large, medium, or small. Confirm the 17 role choices, including each panel's seats. A new configuration starts with the pack’s default role seeds, and setup checks the advertised options and project evidence when assigning seats. On a repeat run, setup keeps working seats and shows its proposed additions and replacements. The models file belongs to this environment and applies on the next invocation. Another environment needs its own choices.
+You can skip this step. pstack has 17 roles, such as the agent that fixes bugs or the panel that reviews a change, and T3 Code picks a model for each one from the providers you have now. When you add or remove a provider, the choice follows.
 
-During a run, T3 supplies the absolute pack and models paths and exact resolved role targets in `<t3_pstack>`. Skills use those targets. An inherited seat runs on the parent model. Missing required roles stop the affected spawn.
+To decide yourself, open **Settings → Plugins → pstack** and choose a model and effort for each role. The same page has a list of providers and models that pstack must never use. A panel runs every seat, so more seats mean more subagents. A pool uses one seat per task. When a model is unavailable, a pool moves on to its next seat and a panel seat uses the chat's model.
+
+For suggestions, run `$pstack:setup-pstack`. It looks at your current providers and the preferences you saved, proposes changes with a reason for each, and saves the ones you accept.
+
+A change applies to the next subagent. Each environment keeps its own choices. To use a model for one task only, name it in the prompt.
 
 ## Run your first task
 

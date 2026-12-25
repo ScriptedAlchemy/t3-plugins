@@ -93,7 +93,7 @@ $pstack:poteto-mode orchestrate the store migration. own it until every package 
 
 ## Run many projects in parallel
 
-A T3 thread gives a coordinator durable history on its environment. It directs isolated workers through `delegate_task`. Work continues while that environment remains running; a worktree does not provide another machine. Start each task with `$pstack:poteto-mode`. The coordinator gives each worker the [worker brief](../../skills/poteto-mode/worker.md), the resolved role, and the acceptance criteria.
+A T3 thread gives a coordinator durable history on its environment. It directs isolated workers through `delegate_task`. Work continues while that environment remains running; a worktree does not provide another machine. Start each task with `$pstack:poteto-mode`. The coordinator gives each worker the [worker brief](../../skills/poteto-mode/worker.md), the model role, and the acceptance criteria.
 
 A few habits help:
 

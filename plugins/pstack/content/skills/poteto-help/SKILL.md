@@ -24,34 +24,34 @@ Infer the need from the message and the conversation. A named situation, such as
 
 Check the state that changes the answer, and mention it only when it does:
 
-- A missing models file uses server-resolved defaults. A missing required role in `<t3_pstack>` stops that spawn; configure choices with `$pstack:setup-pstack`.
+- `modelRoles` in `orchestrator_capabilities` shows what each role runs on now. `chosenByUser: false` means T3 picks the model from the user's current providers.
 - No `verify-*` skill or other app harness in the project means agents have no scripted way to drive the app. Mention `$pstack:create-verification-skill` when the question is about proving a change works.
 - No formal verification skill in the project means no property is checked past what tests reach. Mention `$pstack:create-formal-verification-skill` when the question is about a race, an invariant, or another case tests rarely hit. When one exists and the code it covers changed after the commit it records as last in sync, mention `$pstack:maintain-formal-verification-skill` if the question touches that code.
 
-When the models file is missing and it matters, ask whether the user wants to pick a model for each role and a reasoning budget now. It matters when the user is new, the question is about setup or cost, or the answer depends on which models run. Ask at most once per chat. If the need is also unclear, ask both questions together. Offer two choices:
+When every role still uses its default and it matters, ask whether the user wants to choose models now. It matters when the user is new, the question is about setup or cost, or the answer depends on which models run. Ask at most once per chat. If the need is also unclear, ask both questions together. Offer two choices:
 
 - Now: give them `$pstack:setup-pstack` to type, and answer their question too.
-- Later: answer their question, and add one line saying every role keeps its default model until they run `$pstack:setup-pstack`.
+- Later: answer their question, and add one line saying the defaults work as they are and **Settings → Plugins → pstack** changes them.
 
 ## Get set up
 
-1. Use the T3-provided pack and `$pstack:` composer chips. The native pack must first be adopted at the server vendoring boundary; see the repository README.
-2. Run [`$pstack:setup-pstack`](../setup-pstack/SKILL.md). It asks for a reasoning budget, maps a model to each role, and writes the environment models file. It applies on the next pstack invocation. Then it offers once each to generate a verification skill and a formal verification skill for the project, unless the project already has one.
+1. Install pstack in **Settings → Plugins**, restart T3 Code, and pick a `$pstack:` skill in the composer.
+2. Run [`$pstack:setup-pstack`](../setup-pstack/SKILL.md). This step is optional, because every role has a default. It suggests models for the roles and saves what the user accepts. The user can also edit roles by hand in **Settings → Plugins → pstack**. Then it offers once each to generate a verification skill and a formal verification skill for the project, unless the project already has one.
 3. Start a real task with `$pstack:poteto-mode`, a goal, and a check that can pass or fail.
 
 Installing changes nothing until the user invokes a skill. Only `$pstack:setup-pstack` loads from the user's words. The [README](../../README.md) and [guide page 1](../../docs/guide/01-setup.md) have the details. Offer to word their first prompt with them, per [`references/prompting.md`](references/prompting.md).
 
-If cost is the worry, say where the tokens go and how to spend fewer. pstack spends extra tokens on subagents and review panels. Rerun `$pstack:setup-pstack` and pick a smaller budget or cheaper models. A role set to `auto` or `inherit-parent` runs on the chat's model, which saves tokens when the chat runs on Auto or a cheaper model. A shorter panel list runs fewer subagents, one for each entry. Save `$pstack:poteto-mode` for work that needs rigor.
+If cost is the worry, say where the tokens go and how to spend fewer. pstack spends extra tokens on subagents and review panels. In **Settings → Plugins → pstack**, choose cheaper models or a lower effort, or remove seats from a panel, which runs one subagent per seat. A role can also use the chat's own model. Save `$pstack:poteto-mode` for work that needs rigor.
 
-pstack runs through T3 Code's `$pstack:` composer chips and orchestration tools across its supported harnesses. Read bundled skills directly through the absolute pack path in `<t3_pstack>`. The native port needs no separate harness plugin installation. Configure roles with `$pstack:setup-pstack`.
+pstack runs through T3 Code's `$pstack:` composer chips and orchestration tools across its supported harnesses. Read bundled skills directly through the absolute pack path in `<t3_pstack>`. One install covers every provider.
 
-Other tools can read the Agent Skills files. Executing these workflows requires T3 orchestration tools and a runtime `<t3_pstack>` block. Missing required targets stop the affected spawn; never reconstruct defaults or fall back to another harness's agents.
+Other tools can read the Agent Skills files. Executing these workflows requires T3 orchestration tools and a runtime `<t3_pstack>` block. Without them, do not switch to another harness's agents.
 
 ## Start a task with `$pstack:poteto-mode`
 
 `$pstack:poteto-mode` matches the task to a playbook, copies the playbook's steps into the plan, and runs the other skills as the steps need them. A step it skips stays in the list as `skip: <reason>`. A good prompt states the goal and how to tell it's done. It doesn't list skills, because a hand-written sequence tends to drop or reorder steps the playbook would keep. Read [`references/prompting.md`](references/prompting.md) before you help word one. [Guide page 2](../../docs/guide/02-poteto-mode.md) has examples.
 
-Attach `$pstack:poteto-mode` to each task. Mid-thread, "new task" selects a fresh playbook. For a poteto-style delegate use `delegate_task` and instruct it to read `<pstack>/agents/poteto-agent.md` and `<pstack>/skills/poteto-mode/SKILL.md`; pass both absolute pack/models paths and resolved role lines.
+Attach `$pstack:poteto-mode` to each task. Mid-thread, "new task" selects a fresh playbook. For a poteto-style delegate use `delegate_task` and instruct it to read `<pstack>/agents/poteto-agent.md` and `<pstack>/skills/poteto-mode/SKILL.md`; pass the absolute pack path.
 
 ## Pick a skill
 
@@ -88,7 +88,7 @@ The default answer is `$pstack:poteto-mode`, which runs most of the others when 
 | Vet a performance number before reporting or acting on it | [`$pstack:benchmark-checklist`](../benchmark-checklist/SKILL.md) |
 | Run a large or cross-cutting change, or one to review after stepping away | [`$pstack:figure-it-out`](../figure-it-out/SKILL.md) |
 | Keep a decision log during a run, and review it afterward | [`$pstack:show-me-your-work`](../show-me-your-work/SKILL.md) |
-| Pick a model for each role and a reasoning budget | [`$pstack:setup-pstack`](../setup-pstack/SKILL.md) |
+| Get suggestions for the model of each role | [`$pstack:setup-pstack`](../setup-pstack/SKILL.md) |
 | Turn their own working habits into a personal mode skill | [`$pstack:automate-me`](../automate-me/SKILL.md) |
 | Turn what a finished task taught into skill edits | [`$pstack:reflect`](../reflect/SKILL.md) |
 | Stop agents from repeating the same mistakes in this repo | [`$pstack:correct`](../correct/SKILL.md) |
@@ -135,7 +135,7 @@ Principles are one-rule skills that `$pstack:poteto-mode` reads and cites in its
 |---|---|
 | The mode stopped applying after a few turns | It was started with Enter. Start it as a task instruction, or start each task with `$pstack:poteto-mode`. |
 | A question got treated as the next step of the last task | Say "new task", or say the turn doesn't need the mode. |
-| A new model choice had no effect | The models file applies on the next pstack invocation. Invoke the skill again. |
+| A new model choice had no effect | It applies to the next subagent. Check the role in **Settings → Plugins → pstack**, and whether the task's `modelRole` note says the model was unavailable. |
 | Runs cost more than expected | See the cost paragraph under Get set up. |
 | A skill didn't load on its own | Only `$pstack:setup-pstack` loads from the user's words. The others load when the user types them or when `$pstack:poteto-mode` runs them, and it doesn't run every skill. |
 | Parallel agents overwrote each other | Give each agent its own worktree, or run them as isolated workers, which each get their own machine. |

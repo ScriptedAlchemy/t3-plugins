@@ -1,5 +1,6 @@
 import type { FeaturePluginRelease } from "t3_api/feature-release";
 import manifest from "../pack.json" with { type: "json" };
+import { modelRoles } from "./roles.ts";
 
 export const identity = {
   pluginId: "t3/pstack",
@@ -18,5 +19,7 @@ export const release = {
   ...identity,
   operations: [operation],
   contributions: [],
+  modelRoles,
+  skillPack: { prefix: "pstack", operationId: operation.localId },
   artifacts: { node: { entry: "node/mf-manifest.json", expose: "./feature" } },
 } as const satisfies Omit<FeaturePluginRelease, "effectVersion" | "reactVersion">;
