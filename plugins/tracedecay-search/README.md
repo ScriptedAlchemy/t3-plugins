@@ -45,7 +45,7 @@ A companion saved for search runs only Find symbol. To also get TraceDecay's pan
 t3 plugins feature enable /absolute/path/to/package --manifest-sha256 '<trusted SHA-256>'
 ```
 
-The source can also be the package's HTTPS URL. Search then uses the enabled release's files, and T3 calls TraceDecay's services directly, so you don't need the standalone TraceDecay MCP server. The plugin list doesn't offer this release, so get the package and its digest from a trusted TraceDecay build.
+The source can also be the package's HTTPS URL. Search then uses the enabled release's files, and T3 calls TraceDecay's services directly, so you don't need the standalone TraceDecay MCP server. The plugin list also offers the full release as **TraceDecay**. Find symbol cannot use `tracedecay-v42` from that list, because it accepts only releases with one project worker.
 
 A saved companion takes priority over the enabled release. If you saved one with another digest, run `t3 plugins feature forget-companion example/tracedecay-search` to use the enabled release. Disabling `tracedecay/workspace` also stops search unless you saved a companion for it.
 

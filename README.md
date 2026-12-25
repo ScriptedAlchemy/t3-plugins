@@ -66,3 +66,16 @@ Import T3 Code's modules as `t3_api/<name>`, for example `t3_api/ui`. T3 Code su
 Each plugin has an `rslib.config.ts` that passes its release and its remotes to [`definePlugin`](rslib.shared.ts). That uses the standard Module Federation plugin with the options from `t3_api/build`. Keep `src/release.ts` plain data, with only type imports from `t3_api`, because the build reads it outside T3 Code.
 
 Then add the plugin to [`plugins.json`](plugins.json), which lists what gets built.
+
+## List a plugin from npm
+
+A publisher can build a plugin elsewhere and ship it as one npm package per platform. Its entry in `plugins.json` has `npm` instead of source here:
+
+- `packages` names the package for each platform, and `version` is their shared version.
+- `sha256` is the hash of `federation-artifacts.json`, which is the same in every package and pins every other file. Copy it from the publisher's reviewed record. Never take it from npm.
+
+The build downloads the packages, refuses any file that differs, and publishes a copy for T3 Code versions that cannot install from npm. TraceDecay's hashes are in [`companion-pins.json`](https://github.com/ScriptedAlchemy/tracedecay/blob/master/plugin/t3/companion-pins.json). To check an entry, run
+
+```sh
+T3_API_URL=https://scriptedalchemy.github.io/t3code/t3_api/nightly.json pnpm run build "$(mktemp -d)/out" tracedecay
+```
