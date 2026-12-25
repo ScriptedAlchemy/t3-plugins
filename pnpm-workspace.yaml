@@ -7,7 +7,7 @@ catalog:
   "@module-federation/enhanced": 2.9.4
   "@module-federation/rsbuild-plugin": 2.9.4
   "@module-federation/runtime": 2.9.4
-  "@rslib/core": 1.1.0
+  "@rslib/core": 1.1.4
   "@types/node": 24.12.4
   "@types/react": 19.3.0
   effect: 4.2.0
