@@ -48,7 +48,7 @@
         "win32-x64": "@tracedecay/t3-companion-win32-x64"
       },
       "version": "42.0.0",
-      "sha256": "FILL IN: companionSha256 of tracedecay-v42 in plugin/t3/companion-pins.json on ScriptedAlchemy/tracedecay master"
+      "sha256": "e695f1e197443d760bc5920c94c66889d2534703378784189f1c0b705cd22e41"
     }
   },
   {
