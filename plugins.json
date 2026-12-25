@@ -36,6 +36,22 @@
     "description": "Sample plugin. Adds a toolbar button that inserts a draft and a check that runs before you send."
   },
   {
+    "slug": "tracedecay",
+    "kind": "feature",
+    "title": "TraceDecay",
+    "description": "Answers agents' questions about your code (callers, references, impact and tests) and remembers decisions that you tie to files.",
+    "homepage": "https://github.com/ScriptedAlchemy/tracedecay/blob/master/plugin/t3/README.md",
+    "npm": {
+      "packages": {
+        "darwin-arm64": "@tracedecay/t3-companion-darwin-arm64",
+        "linux-x64": "@tracedecay/t3-companion-linux-x64-glibc",
+        "win32-x64": "@tracedecay/t3-companion-win32-x64"
+      },
+      "version": "42.0.0",
+      "sha256": "e695f1e197443d760bc5920c94c66889d2534703378784189f1c0b705cd22e41"
+    }
+  },
+  {
     "slug": "tracedecay-search",
     "kind": "feature",
     "title": "Find symbol",

@@ -39,8 +39,8 @@ for (const [index, built] of registry.plugins.entries()) {
     console.log(
       `::warning::${built.slug} changed but is still ${built.releaseId}, so the published build stays. Change its releaseId to publish.`,
     );
-    const { sha256, url, platforms } = existing;
-    registry.plugins[index] = { ...built, sha256, url, platforms };
+    const { sha256, url, platforms, archives } = existing;
+    registry.plugins[index] = { ...built, sha256, url, platforms, archives };
   }
   const plugin = registry.plugins[index];
   const directory = join(plugin.slug, plugin.releaseId, plugin.sha256.slice(0, 12));

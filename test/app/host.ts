@@ -46,7 +46,7 @@ async function serveCPA(resources: AsyncDisposableStack) {
   return { proxy: "http://127.0.0.1:" + port, requests };
 }
 
-type Plugin = { pluginId: string; kind: string; url: string; slug: string; sha256: string };
+type Plugin = { pluginId: string; kind: string; url: string; slug: string; sha256: string; archives?: object };
 
 export async function start() {
   const resources = new AsyncDisposableStack();
@@ -111,8 +111,15 @@ export async function start() {
       }),
     );
     let peekabooError = "";
-    for (const { pluginId, kind, url, slug, sha256 } of registry.plugins) {
+    for (const { pluginId, kind, url, slug, sha256, archives } of registry.plugins) {
       const path = resolve("out", url);
+      if (archives) {
+        // Built and tested by its publisher, maybe for an older T3 Code. It must not hold back the plugins built here.
+        await cli("plugins", "feature", "stage", dirname(path), "--manifest-sha256", sha256).catch((error) =>
+          console.log(`::warning::This T3 Code cannot install ${pluginId}: ${error.stderr || error}`),
+        );
+        continue;
+      }
       if (url.endsWith("/federation-artifacts.json")) {
         try {
           await cli("plugins", "feature", "enable", dirname(path), "--manifest-sha256", sha256);

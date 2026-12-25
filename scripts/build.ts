@@ -1,4 +1,5 @@
 // Builds the plugins in plugins.json and packages them with T3 Code's CLI.
+// Plugins with `npm` are already built. Those are downloaded and checked against their pin.
 // Usage: node scripts/build.ts <new output directory> [plugin...]
 import { execFile } from "node:child_process";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -6,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { apiUrl, loadApi } from "../t3-api.ts";
+import { type NpmCompanion, type Release, fetchCompanion } from "./companion.ts";
 import { resolveT3 } from "./t3.ts";
 
 interface Plugin {
@@ -14,14 +16,10 @@ interface Plugin {
   readonly title: string;
   readonly description: string;
   readonly publisher?: string;
+  readonly homepage?: string;
   readonly platforms?: string[];
-}
-interface Release {
-  readonly pluginId: string;
-  readonly releaseId: string;
-  readonly hostApiVersion: string;
-  /** A release without its own Node code can leave this out. The registry cannot. */
-  readonly effectVersion?: string;
+  /** A plugin that its publisher builds, instead of source in plugins/. */
+  readonly npm?: NpmCompanion;
 }
 
 const run = promisify(execFile);
@@ -88,6 +86,17 @@ async function build(t3: string, { slug, kind, platforms = allPlatforms }: Plugi
   return { ...summary(release), entry: "package/lock.json", sha256: hash, platforms };
 }
 
+async function buildFromNpm(npm: NpmCompanion, stage: string) {
+  const { variants, archives } = await fetchCompanion(npm, stage, home);
+  return {
+    sha256: npm.sha256,
+    ...summary(variants[0]!.release),
+    entry: "federation-artifacts.json",
+    platforms: Object.keys(archives),
+    archives,
+  };
+}
+
 try {
   const t3 = await resolveT3(t3code.version, env, home);
   await mkdir(out);
@@ -96,12 +105,14 @@ try {
       const { slug, kind, title, description, publisher = "ScriptedAlchemy" } = plugin;
       const stage = join(out, slug, "stage");
       await mkdir(stage, { recursive: true });
-      const { entry, ...release } = await build(t3, plugin, stage);
+      const { entry, ...release } = plugin.npm
+        ? await buildFromNpm(plugin.npm, stage)
+        : await build(t3, plugin, stage);
       // A new build gets a new address. T3 loads provider code from its URL at every start.
       const directory = `${slug}/${release.releaseId}/${release.sha256.slice(0, 12)}/`;
       await cp(stage, join(out, directory), { recursive: true });
       await rm(stage, { recursive: true });
-      const homepage = `https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/${slug}`;
+      const { homepage = `https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/${slug}` } = plugin;
       return { slug, kind, title, description, publisher, homepage, ...release, url: directory + entry };
     }),
   );
