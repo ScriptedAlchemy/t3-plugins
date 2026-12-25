@@ -45,7 +45,8 @@ export async function fetchCompanion({ packages, version, sha256 }: NpmCompanion
   if (!/^[a-f0-9]{64}$/.test(sha256))
     throw new Error(`npm.sha256 in plugins.json is not a SHA-256: "${sha256}"`);
   const platforms = Object.keys(packages);
-  const targets = await Promise.all(
+  // Wait for every package, even after one fails. The caller deletes `temp` next, and an unpacking tar would still write there.
+  const settled = await Promise.allSettled(
     Object.entries(packages).map(async ([platform, name]) => {
       const url = `${registry}/${name}/-/${name.split("/").at(-1)}-${version}.tgz`;
       const [metadata, archive] = await Promise.all([download(`${registry}/${name}/${version}`), download(url)]);
@@ -62,6 +63,10 @@ export async function fetchCompanion({ packages, version, sha256 }: NpmCompanion
       return { platform, name, url, files, manifest };
     }),
   );
+  const targets = settled.map((result) => {
+    if (result.status === "rejected") throw result.reason;
+    return result.value;
+  });
 
   const { manifest } = targets[0]!;
   const { variants }: { variants: Variant[] } = JSON.parse(manifest.toString());
