@@ -64,10 +64,7 @@ function SearchDialog(
         });
         if (reply.ok) status = reply.value;
       } else {
-        status =
-          (await target.project.search(query, request.signal, (next) =>
-            show(next ?? "unavailable"),
-          )) ?? "unavailable";
+        status = (await target.project.search(query, request.signal)) ?? "unavailable";
       }
       show(status);
     } catch {
