@@ -1,0 +1,27 @@
+{
+  "slug": "tla-ts",
+  "kind": "feature",
+  "title": "TLA-ts",
+  "description": "Checks the TLA-ts models in your checkout and gives the agent any counterexample.",
+  "publisher": "ScriptedAlchemy",
+  "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/tla-ts",
+  "sha256": "c633508b7535f4ee064a81ec69b8f8990539651ac3367d1fb2a4ed0e02abacb8",
+  "pluginId": "t3/tla-ts",
+  "releaseId": "tla-ts-v5",
+  "hostApiVersion": "1",
+  "effectVersion": "4.2.0",
+  "platforms": [
+    "darwin-arm64",
+    "darwin-x64",
+    "linux-arm64",
+    "linux-x64",
+    "win32-arm64",
+    "win32-x64"
+  ],
+  "url": "tla-ts/tla-ts-v5/c633508b7535/federation-artifacts.json",
+  "t3code": {
+    "ref": "v0.1.17-nightly.20261225.458",
+    "apiDigest": "4aecab25fa9aeb8936b3d04042ae45b01edf1a50a9fe8e156ee9031b5286c3ca"
+  },
+  "publishedAt": "2026-12-26T00:31:31.868Z"
+}
