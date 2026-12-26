@@ -440,8 +440,8 @@ importers:
         specifier: 0.28.2
         version: 0.28.2
       tla:
-        specifier: 0.0.25
-        version: 0.0.25
+        specifier: 0.0.27
+        version: 0.0.27
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -1285,8 +1285,8 @@ packages:
     resolution: {integrity: sha512-g9ljZiwki/LfxmQADO3dEY1CbpmXT5Hm2fJ+QaGKwSXUylMybePR7/67YW7jOrrvjEgL1Fmz5kzyAjWVWLlucg==}
     engines: {node: '>=6'}
 
-  tla@0.0.25:
-    resolution: {integrity: sha512-4pRktdn5lJVjZ7phokLK6HGDwRgG6ZLIC9vDEMYgeDuf0U67zyNzXT4mC4WEMsdOdEZaMeroBlZdyAulZh8bpg==}
+  tla@0.0.27:
+    resolution: {integrity: sha512-WUnT1l68ZlRO//vPX13VrK3YXL14o0mDEvcezs2+SngQdziAZ1BAw4XgFg9BEAdIdcEe+0JtIXYwZoAFU/Pzfw==}
     hasBin: true
 
   tr46@0.0.3:
@@ -2044,7 +2044,7 @@ snapshots:
 
   tapable@2.3.0: {}
 
-  tla@0.0.25:
+  tla@0.0.27:
     dependencies:
       '@typescript/typescript6': 6.0.2
 
