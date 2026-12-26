@@ -145,9 +145,9 @@
       "description": "Answers agents' questions about your code (callers, references, impact and tests) and remembers decisions that you tie to files.",
       "publisher": "ScriptedAlchemy",
       "homepage": "https://github.com/ScriptedAlchemy/tracedecay/blob/master/plugin/t3/README.md",
-      "sha256": "bb7e9143c3df7a345dec94348cee3e7f031ce272a17fa7e6c50b98ad89423b9d",
+      "sha256": "e08657f39d9a299c416c7c1c74cc8edd4677d071c5ad57c4fec9ea2f9680df15",
       "pluginId": "tracedecay/workspace",
-      "releaseId": "tracedecay-v44",
+      "releaseId": "tracedecay-v1.0.0-beta.147",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
       "platforms": [
@@ -156,11 +156,11 @@
         "win32-x64"
       ],
       "archives": {
-        "darwin-arm64": "https://registry.npmjs.org/@tracedecay/t3-companion-darwin-arm64/-/t3-companion-darwin-arm64-44.0.0.tgz",
-        "linux-x64": "https://registry.npmjs.org/@tracedecay/t3-companion-linux-x64-glibc/-/t3-companion-linux-x64-glibc-44.0.0.tgz",
-        "win32-x64": "https://registry.npmjs.org/@tracedecay/t3-companion-win32-x64/-/t3-companion-win32-x64-44.0.0.tgz"
+        "darwin-arm64": "https://registry.npmjs.org/@tracedecay/t3-companion-darwin-arm64/-/t3-companion-darwin-arm64-1.0.0-beta.147.tgz",
+        "linux-x64": "https://registry.npmjs.org/@tracedecay/t3-companion-linux-x64-glibc/-/t3-companion-linux-x64-glibc-1.0.0-beta.147.tgz",
+        "win32-x64": "https://registry.npmjs.org/@tracedecay/t3-companion-win32-x64/-/t3-companion-win32-x64-1.0.0-beta.147.tgz"
       },
-      "url": "tracedecay/tracedecay-v44/bb7e9143c3df/federation-artifacts.json"
+      "url": "tracedecay/tracedecay-v1.0.0-beta.147/e08657f39d9a/federation-artifacts.json"
     },
     {
       "slug": "tracedecay-search",
