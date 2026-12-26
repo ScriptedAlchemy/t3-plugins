@@ -1,0 +1,124 @@
+{
+  "id": "t3_tracedecay_search_node",
+  "name": "t3_tracedecay_search_node",
+  "metaData": {
+    "name": "t3_tracedecay_search_node",
+    "type": "app",
+    "buildInfo": {
+      "buildVersion": "local",
+      "buildName": "@t3tools/plugin-tracedecay-search"
+    },
+    "remoteEntry": {
+      "name": "remoteEntry.js",
+      "path": "",
+      "type": "commonjs-module"
+    },
+    "types": {
+      "path": "",
+      "name": "",
+      "zip": "",
+      "api": ""
+    },
+    "globalName": "t3_tracedecay_search_node",
+    "pluginVersion": "2.9.7",
+    "publicPath": ""
+  },
+  "shared": [
+    {
+      "id": "t3_tracedecay_search_node:effect/Effect",
+      "name": "effect/Effect",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": "",
+      "shareScope": "default"
+    },
+    {
+      "id": "t3_tracedecay_search_node:effect/Schema",
+      "name": "effect/Schema",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": "",
+      "shareScope": "default"
+    },
+    {
+      "id": "t3_tracedecay_search_node:effect/Option",
+      "name": "effect/Option",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": "",
+      "shareScope": "default"
+    }
+  ],
+  "remotes": [
+    {
+      "federationContainerName": "t3_api",
+      "moduleName": "feature-server",
+      "alias": "t3_api",
+      "entry": "t3:plugin-api"
+    },
+    {
+      "federationContainerName": "t3_api",
+      "moduleName": "feature",
+      "alias": "t3_api",
+      "entry": "t3:plugin-api"
+    },
+    {
+      "federationContainerName": "t3_api",
+      "moduleName": "feature-resources",
+      "alias": "t3_api",
+      "entry": "t3:plugin-api"
+    }
+  ],
+  "exposes": [
+    {
+      "id": "t3_tracedecay_search_node:feature",
+      "name": "feature",
+      "assets": {
+        "js": {
+          "sync": [
+            "__federation_expose_featuret3_tracedecay_search_node.js"
+          ],
+          "async": []
+        },
+        "css": {
+          "sync": [],
+          "async": []
+        }
+      },
+      "path": "./feature"
+    }
+  ]
+}

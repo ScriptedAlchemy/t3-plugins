@@ -2,8 +2,8 @@
   "format": 1,
   "name": "T3 Code plugins",
   "t3code": {
-    "ref": "v0.1.17-nightly.20261225.458",
-    "apiDigest": "4aecab25fa9aeb8936b3d04042ae45b01edf1a50a9fe8e156ee9031b5286c3ca"
+    "ref": "v0.1.17-nightly.20261226.463",
+    "apiDigest": "2409049dd3fda52873b684115b7468216ed7b369122abdcb8dd27c0e75cc8ab8"
   },
   "plugins": [
     {
@@ -145,9 +145,9 @@
       "description": "Answers agents' questions about your code (callers, references, impact and tests) and remembers decisions that you tie to files.",
       "publisher": "ScriptedAlchemy",
       "homepage": "https://github.com/ScriptedAlchemy/tracedecay/blob/master/plugin/t3/README.md",
-      "sha256": "0bde5b30b77cf2c4760d86e958fe243a285a57effaa20099e94e7e5d9d360838",
+      "sha256": "bb7e9143c3df7a345dec94348cee3e7f031ce272a17fa7e6c50b98ad89423b9d",
       "pluginId": "tracedecay/workspace",
-      "releaseId": "tracedecay-v43",
+      "releaseId": "tracedecay-v44",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
       "platforms": [
@@ -156,11 +156,11 @@
         "win32-x64"
       ],
       "archives": {
-        "darwin-arm64": "https://registry.npmjs.org/@tracedecay/t3-companion-darwin-arm64/-/t3-companion-darwin-arm64-43.0.0.tgz",
-        "linux-x64": "https://registry.npmjs.org/@tracedecay/t3-companion-linux-x64-glibc/-/t3-companion-linux-x64-glibc-43.0.0.tgz",
-        "win32-x64": "https://registry.npmjs.org/@tracedecay/t3-companion-win32-x64/-/t3-companion-win32-x64-43.0.0.tgz"
+        "darwin-arm64": "https://registry.npmjs.org/@tracedecay/t3-companion-darwin-arm64/-/t3-companion-darwin-arm64-44.0.0.tgz",
+        "linux-x64": "https://registry.npmjs.org/@tracedecay/t3-companion-linux-x64-glibc/-/t3-companion-linux-x64-glibc-44.0.0.tgz",
+        "win32-x64": "https://registry.npmjs.org/@tracedecay/t3-companion-win32-x64/-/t3-companion-win32-x64-44.0.0.tgz"
       },
-      "url": "tracedecay/tracedecay-v43/0bde5b30b77c/federation-artifacts.json"
+      "url": "tracedecay/tracedecay-v44/bb7e9143c3df/federation-artifacts.json"
     },
     {
       "slug": "tracedecay-search",
@@ -170,16 +170,16 @@
       "publisher": "ScriptedAlchemy",
       "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/tracedecay-search",
       "pluginId": "example/tracedecay-search",
-      "releaseId": "symbol-search-v4",
+      "releaseId": "symbol-search-v5",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
-      "sha256": "fb04df095225a596e44c552e443bc8d83025364143172dbd6199daa26973b10a",
+      "sha256": "6d2f9e367befdd840c2a1a176c1bca99b3af0e4ab97ab00030c3d512100c8642",
       "platforms": [
         "darwin-arm64",
         "linux-x64",
         "win32-x64"
       ],
-      "url": "tracedecay-search/symbol-search-v4/fb04df095225/package/lock.json"
+      "url": "tracedecay-search/symbol-search-v5/6d2f9e367bef/package/lock.json"
     },
     {
       "slug": "peekaboo",
