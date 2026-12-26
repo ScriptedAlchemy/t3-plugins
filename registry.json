@@ -14,10 +14,10 @@
       "publisher": "ScriptedAlchemy",
       "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/cpa",
       "pluginId": "scriptedalchemy/cpa",
-      "releaseId": "cpa-v3.1.1",
+      "releaseId": "cpa-v3.1.2",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
-      "sha256": "7f769e74dcac3582d4ff81dfe361a4a4ef1d2cc3c770f8835667b74b5e74d4bc",
+      "sha256": "0b355a9e09915ab36145d692f8ede67f831cb89564f008cc8a58f44d8eeb384e",
       "platforms": [
         "darwin-arm64",
         "darwin-x64",
@@ -26,7 +26,7 @@
         "win32-arm64",
         "win32-x64"
       ],
-      "url": "cpa/cpa-v3.1.1/7f769e74dcac/package/lock.json"
+      "url": "cpa/cpa-v3.1.2/0b355a9e0991/package/lock.json"
     },
     {
       "slug": "pstack",
