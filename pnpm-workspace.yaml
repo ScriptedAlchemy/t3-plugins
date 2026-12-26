@@ -8,7 +8,7 @@ catalog:
   "@module-federation/rsbuild-plugin": 2.9.7
   "@module-federation/runtime": 2.9.7
   "@rslib/core": 1.1.4
-  "@types/node": 24.19.5
+  "@types/node": 26.6.12
   "@types/react": 19.3.4
   effect: 4.2.2
   react: 19.3.1
