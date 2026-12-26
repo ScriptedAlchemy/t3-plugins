@@ -2,6 +2,7 @@
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { createInstance } from "@module-federation/runtime";
 
 async function runningApp() {
@@ -14,10 +15,15 @@ async function runningApp() {
   }
 }
 
-async function get(url: string): Promise<{ url?: string }> {
+async function get(url: string, retries = 4): Promise<{ url?: string }> {
   const response = await fetch(url).catch((cause) => {
     throw new Error(`Cannot reach the T3 API at ${url}. Start T3 Code, or set T3_API_URL.`, { cause });
   });
+  // GitHub's file host often answers 503 for a few seconds.
+  if (response.status >= 500 && retries > 0) {
+    await setTimeout(2 ** (5 - retries) * 1000);
+    return get(url, retries - 1);
+  }
   if (!response.ok)
     throw new Error(`${url} returned ${response.status}. Update T3 Code, or set T3_API_URL.`);
   return response.json();
