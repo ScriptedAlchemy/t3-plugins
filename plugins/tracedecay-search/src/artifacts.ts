@@ -1,7 +1,11 @@
 import * as Schema from "effect/Schema";
 
 const PluginId = Schema.Literal("tracedecay/workspace");
-const ReleaseId = Schema.String.check(Schema.isPattern(/^tracedecay-v[1-9][0-9]{0,15}$/));
+const ReleaseId = Schema.String.check(
+  Schema.isPattern(
+    /^tracedecay-v(?:[1-9][0-9]{0,15}|[0-9]+\.[0-9]+\.[0-9]+(?:-beta\.[0-9]+)?)$/,
+  ),
+);
 const Platform = Schema.Literals(["darwin", "linux", "win32"]);
 const Architecture = Schema.Literals(["arm64", "x64"]);
 const Sha256 = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/));
