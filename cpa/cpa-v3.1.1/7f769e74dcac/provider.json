@@ -1,0 +1,95 @@
+{
+  "format": 2,
+  "pluginId": "scriptedalchemy/cpa",
+  "releaseId": "cpa-v3.1.1",
+  "hostApiVersion": "1",
+  "providers": [],
+  "usageLimitSources": [
+    "cliproxy"
+  ],
+  "preparations": [
+    {
+      "localId": "route",
+      "version": "2",
+      "order": 100,
+      "optIn": true,
+      "presets": true,
+      "settings": [
+        {
+          "type": "list",
+          "key": "servers",
+          "label": "Servers",
+          "description": "Try addresses in order. All addresses must be trusted to receive your key. Changes apply when the account has no active sessions.",
+          "displayNameField": "name",
+          "testable": true,
+          "fields": [
+            {
+              "type": "text",
+              "key": "name",
+              "label": "Server name",
+              "required": true
+            },
+            {
+              "type": "text",
+              "key": "addresses",
+              "multiline": true,
+              "description": "Enter up to four URLs, one per line, in the order to try them.",
+              "label": "Server URLs",
+              "placeholder": "http://127.0.0.1:8317",
+              "required": true
+            },
+            {
+              "type": "secret",
+              "key": "apiKey",
+              "label": "API key",
+              "required": true
+            },
+            {
+              "type": "boolean",
+              "key": "allowInsecureHttp",
+              "label": "Allow unencrypted HTTP outside this machine",
+              "description": "Anyone on the network path could read your key and messages."
+            }
+          ]
+        }
+      ],
+      "driverKinds": [
+        "codex",
+        "claudeAgent"
+      ],
+      "configFields": [
+        "setupMode",
+        "launchArgs",
+        "customModels"
+      ],
+      "environmentNames": [
+        "T3_CLI_PROXY_API_KEY",
+        "ANTHROPIC_BASE_URL",
+        "ANTHROPIC_AUTH_TOKEN",
+        "OPENAI_API_KEY",
+        "CODEX_API_KEY",
+        "OPENAI_BASE_URL",
+        "ACCESS_TOKEN",
+        "T3CODE_CODEX_LAUNCH_ARGS",
+        "T3CODE_CLAUDE_PIN_ROUTE",
+        "ANTHROPIC_API_KEY",
+        "ANTHROPIC_CUSTOM_HEADERS",
+        "CLAUDE_CODE_OAUTH_TOKEN",
+        "CLAUDE_CODE_USE_BEDROCK",
+        "CLAUDE_CODE_USE_VERTEX",
+        "CLAUDE_CODE_USE_FOUNDRY"
+      ]
+    }
+  ],
+  "artifacts": {
+    "node": {
+      "entry": "node/mf-manifest.json",
+      "expose": "./preparation"
+    },
+    "web": {
+      "entry": "web/mf-manifest.json",
+      "expose": "./preparation"
+    }
+  },
+  "effectVersion": "4.2.0"
+}

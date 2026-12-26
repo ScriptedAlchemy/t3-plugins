@@ -1,0 +1,320 @@
+{
+  "id": "scriptedalchemy_cpa_node",
+  "name": "scriptedalchemy_cpa_node",
+  "metaData": {
+    "name": "scriptedalchemy_cpa_node",
+    "type": "app",
+    "buildInfo": {
+      "buildVersion": "3.1.1",
+      "buildName": "@scriptedalchemy/t3-cpa"
+    },
+    "remoteEntry": {
+      "name": "remoteEntry.js",
+      "path": "",
+      "type": "commonjs-module"
+    },
+    "types": {
+      "path": "",
+      "name": "",
+      "zip": "",
+      "api": ""
+    },
+    "globalName": "scriptedalchemy_cpa_node",
+    "pluginVersion": "2.9.7",
+    "publicPath": ""
+  },
+  "shared": [
+    {
+      "id": "scriptedalchemy_cpa_node:effect/Effect",
+      "name": "effect/Effect",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": "",
+      "shareScope": "default"
+    },
+    {
+      "id": "scriptedalchemy_cpa_node:effect/Schema",
+      "name": "effect/Schema",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": "",
+      "shareScope": "default"
+    },
+    {
+      "id": "scriptedalchemy_cpa_node:effect/Cause",
+      "name": "effect/Cause",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": "",
+      "shareScope": "default"
+    },
+    {
+      "id": "scriptedalchemy_cpa_node:effect/crypto/Digest",
+      "name": "effect/crypto/Digest",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": "",
+      "shareScope": "default"
+    },
+    {
+      "id": "scriptedalchemy_cpa_node:effect/DateTime",
+      "name": "effect/DateTime",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": "",
+      "shareScope": "default"
+    },
+    {
+      "id": "scriptedalchemy_cpa_node:effect/encoding/Hex",
+      "name": "effect/encoding/Hex",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": "",
+      "shareScope": "default"
+    },
+    {
+      "id": "scriptedalchemy_cpa_node:effect/Option",
+      "name": "effect/Option",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": "",
+      "shareScope": "default"
+    },
+    {
+      "id": "scriptedalchemy_cpa_node:effect/http/HttpClient",
+      "name": "effect/http/HttpClient",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": "",
+      "shareScope": "default"
+    },
+    {
+      "id": "scriptedalchemy_cpa_node:effect/http/HttpClientError",
+      "name": "effect/http/HttpClientError",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": "",
+      "shareScope": "default"
+    },
+    {
+      "id": "scriptedalchemy_cpa_node:effect/http/HttpClientRequest",
+      "name": "effect/http/HttpClientRequest",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": "",
+      "shareScope": "default"
+    },
+    {
+      "id": "scriptedalchemy_cpa_node:effect/http/HttpClientResponse",
+      "name": "effect/http/HttpClientResponse",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": "",
+      "shareScope": "default"
+    },
+    {
+      "id": "scriptedalchemy_cpa_node:effect/FileSystem",
+      "name": "effect/FileSystem",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": "",
+      "shareScope": "default"
+    },
+    {
+      "id": "scriptedalchemy_cpa_node:effect/Path",
+      "name": "effect/Path",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": "",
+      "shareScope": "default"
+    }
+  ],
+  "remotes": [
+    {
+      "federationContainerName": "t3_api",
+      "moduleName": "provider-preparation",
+      "alias": "t3_api",
+      "entry": "t3:plugin-api"
+    },
+    {
+      "federationContainerName": "t3_api",
+      "moduleName": "cli-args",
+      "alias": "t3_api",
+      "entry": "t3:plugin-api"
+    },
+    {
+      "federationContainerName": "t3_api",
+      "moduleName": "contracts",
+      "alias": "t3_api",
+      "entry": "t3:plugin-api"
+    },
+    {
+      "federationContainerName": "t3_api",
+      "moduleName": "provider-host",
+      "alias": "t3_api",
+      "entry": "t3:plugin-api"
+    }
+  ],
+  "exposes": [
+    {
+      "id": "scriptedalchemy_cpa_node:preparation",
+      "name": "preparation",
+      "assets": {
+        "js": {
+          "sync": [
+            "__federation_expose_preparationscriptedalchemy_cpa_node.js"
+          ],
+          "async": []
+        },
+        "css": {
+          "sync": [],
+          "async": []
+        }
+      },
+      "path": "./preparation"
+    }
+  ]
+}

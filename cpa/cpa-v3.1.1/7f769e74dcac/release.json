@@ -1,0 +1,27 @@
+{
+  "slug": "cpa",
+  "kind": "provider",
+  "title": "CLIProxyAPI",
+  "description": "Run a Codex or Claude Code account through your own CLIProxyAPI server.",
+  "publisher": "ScriptedAlchemy",
+  "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/cpa",
+  "pluginId": "scriptedalchemy/cpa",
+  "releaseId": "cpa-v3.1.1",
+  "hostApiVersion": "1",
+  "effectVersion": "4.2.0",
+  "sha256": "7f769e74dcac3582d4ff81dfe361a4a4ef1d2cc3c770f8835667b74b5e74d4bc",
+  "platforms": [
+    "darwin-arm64",
+    "darwin-x64",
+    "linux-arm64",
+    "linux-x64",
+    "win32-arm64",
+    "win32-x64"
+  ],
+  "url": "cpa/cpa-v3.1.1/7f769e74dcac/package/lock.json",
+  "t3code": {
+    "ref": "v0.1.17-nightly.20261226.468",
+    "apiDigest": "a29f0078dfcad32f0cfaec919aed88fcb3eabad62e9d73e8d495dc0a5c2baea6"
+  },
+  "publishedAt": "2026-12-26T16:40:19.726Z"
+}
