@@ -47,8 +47,8 @@
         "linux-x64": "@tracedecay/t3-companion-linux-x64-glibc",
         "win32-x64": "@tracedecay/t3-companion-win32-x64"
       },
-      "version": "1.0.0-beta.147",
-      "sha256": "e08657f39d9a299c416c7c1c74cc8edd4677d071c5ad57c4fec9ea2f9680df15"
+      "version": "1.0.0-beta.149",
+      "sha256": "603f943736d5d3df9822e016c792ecb47ebeb0253660f0d837c35da2ce981533"
     }
   },
   {
