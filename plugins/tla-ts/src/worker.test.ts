@@ -164,6 +164,29 @@ it.layer(layer)("TLA-ts worker", (it) => {
   );
 
   it.effect(
+    "never passes a model whose exported class was not checked in full",
+    () =>
+      Effect.gen(function* () {
+        const { write, check } = yield* session;
+        const counter = "export class Counter { n = 0; inc() { if (this.n < 1500) this.n++; } }\n";
+        yield* write("a-class.tla.ts", counter);
+        yield* write("b-beside.tla.ts", fixed + counter);
+        yield* write(
+          "c-held.tla.ts",
+          `class Counter { n = 0; inc() { this.n++; } }
+let counter = new Counter();
+export function inc() { if (counter.n < 2) counter.inc(); }
+export function small() { return counter.n < 2; }
+`,
+        );
+        const { models } = yield* check;
+        expect(models.map(({ status }) => status)).toEqual(["inconclusive", "inconclusive", "violation"]);
+        expect(models[2]).toMatchObject({ property: "small", steps: ["inc", "inc"] });
+      }).pipe(Effect.scoped),
+    options,
+  );
+
+  it.effect(
     "reads only bounded standalone files and never passes over an unreadable one",
     () =>
       Effect.gen(function* () {

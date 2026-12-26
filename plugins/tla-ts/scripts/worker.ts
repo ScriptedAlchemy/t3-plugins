@@ -32,9 +32,19 @@ export async function buildWorker(root: string) {
     },
     plugins: [
       {
+        // The checker requires TypeScript at run time, where the release has no node_modules. Only that
+        // call is replaced, so the module keeps whatever names the checker's other files import from it.
         name: "tla-typescript",
         setup: (bundle) =>
-          bundle.onResolve({ filter: /\/_typescript\.js$/ }, () => ({ path: typescript })),
+          bundle.onLoad({ filter: /[\\/]tla[\\/]dist[\\/]_typescript\.js$/ }, async ({ path }) => {
+            const source = await readFile(path, "utf8");
+            const contents = source.replace(
+              /[\w$]+\(import\.meta\.url\)\(([`"'])@typescript\/typescript6\1\)/,
+              () => `require(${JSON.stringify(typescript)})`,
+            );
+            if (contents === source) throw new Error("tla no longer loads TypeScript in _typescript.js");
+            return { contents, loader: "js" };
+          }),
       },
     ],
   });
