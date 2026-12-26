@@ -1,0 +1,29 @@
+{
+  "slug": "tracedecay",
+  "kind": "feature",
+  "title": "TraceDecay",
+  "description": "Answers agents' questions about your code (callers, references, impact and tests) and remembers decisions that you tie to files.",
+  "publisher": "ScriptedAlchemy",
+  "homepage": "https://github.com/ScriptedAlchemy/tracedecay/blob/master/plugin/t3/README.md",
+  "sha256": "603f943736d5d3df9822e016c792ecb47ebeb0253660f0d837c35da2ce981533",
+  "pluginId": "tracedecay/workspace",
+  "releaseId": "tracedecay-v1.0.0-beta.149",
+  "hostApiVersion": "1",
+  "effectVersion": "4.2.0",
+  "platforms": [
+    "darwin-arm64",
+    "linux-x64",
+    "win32-x64"
+  ],
+  "archives": {
+    "darwin-arm64": "https://registry.npmjs.org/@tracedecay/t3-companion-darwin-arm64/-/t3-companion-darwin-arm64-1.0.0-beta.149.tgz",
+    "linux-x64": "https://registry.npmjs.org/@tracedecay/t3-companion-linux-x64-glibc/-/t3-companion-linux-x64-glibc-1.0.0-beta.149.tgz",
+    "win32-x64": "https://registry.npmjs.org/@tracedecay/t3-companion-win32-x64/-/t3-companion-win32-x64-1.0.0-beta.149.tgz"
+  },
+  "url": "tracedecay/tracedecay-v1.0.0-beta.149/603f943736d5/federation-artifacts.json",
+  "t3code": {
+    "ref": "v0.1.17-nightly.20261226.468",
+    "apiDigest": "a29f0078dfcad32f0cfaec919aed88fcb3eabad62e9d73e8d495dc0a5c2baea6"
+  },
+  "publishedAt": "2026-12-26T16:30:09.219Z"
+}

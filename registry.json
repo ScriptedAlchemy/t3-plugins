@@ -2,8 +2,8 @@
   "format": 1,
   "name": "T3 Code plugins",
   "t3code": {
-    "ref": "v0.1.17-nightly.20261226.467",
-    "apiDigest": "c6ae560ce013ed1c82a63813ef4c23c8672964735ce748ae068c06b88b939935"
+    "ref": "v0.1.17-nightly.20261226.468",
+    "apiDigest": "a29f0078dfcad32f0cfaec919aed88fcb3eabad62e9d73e8d495dc0a5c2baea6"
   },
   "plugins": [
     {
@@ -145,9 +145,9 @@
       "description": "Answers agents' questions about your code (callers, references, impact and tests) and remembers decisions that you tie to files.",
       "publisher": "ScriptedAlchemy",
       "homepage": "https://github.com/ScriptedAlchemy/tracedecay/blob/master/plugin/t3/README.md",
-      "sha256": "e08657f39d9a299c416c7c1c74cc8edd4677d071c5ad57c4fec9ea2f9680df15",
+      "sha256": "603f943736d5d3df9822e016c792ecb47ebeb0253660f0d837c35da2ce981533",
       "pluginId": "tracedecay/workspace",
-      "releaseId": "tracedecay-v1.0.0-beta.147",
+      "releaseId": "tracedecay-v1.0.0-beta.149",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
       "platforms": [
@@ -156,11 +156,11 @@
         "win32-x64"
       ],
       "archives": {
-        "darwin-arm64": "https://registry.npmjs.org/@tracedecay/t3-companion-darwin-arm64/-/t3-companion-darwin-arm64-1.0.0-beta.147.tgz",
-        "linux-x64": "https://registry.npmjs.org/@tracedecay/t3-companion-linux-x64-glibc/-/t3-companion-linux-x64-glibc-1.0.0-beta.147.tgz",
-        "win32-x64": "https://registry.npmjs.org/@tracedecay/t3-companion-win32-x64/-/t3-companion-win32-x64-1.0.0-beta.147.tgz"
+        "darwin-arm64": "https://registry.npmjs.org/@tracedecay/t3-companion-darwin-arm64/-/t3-companion-darwin-arm64-1.0.0-beta.149.tgz",
+        "linux-x64": "https://registry.npmjs.org/@tracedecay/t3-companion-linux-x64-glibc/-/t3-companion-linux-x64-glibc-1.0.0-beta.149.tgz",
+        "win32-x64": "https://registry.npmjs.org/@tracedecay/t3-companion-win32-x64/-/t3-companion-win32-x64-1.0.0-beta.149.tgz"
       },
-      "url": "tracedecay/tracedecay-v1.0.0-beta.147/e08657f39d9a/federation-artifacts.json"
+      "url": "tracedecay/tracedecay-v1.0.0-beta.149/603f943736d5/federation-artifacts.json"
     },
     {
       "slug": "tracedecay-search",
