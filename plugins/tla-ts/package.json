@@ -13,7 +13,7 @@
     "@types/node": "catalog:",
     "effect": "catalog:",
     "esbuild": "0.28.2",
-    "tla": "0.0.22",
+    "tla": "0.0.25",
     "typescript": "catalog:"
   }
 }

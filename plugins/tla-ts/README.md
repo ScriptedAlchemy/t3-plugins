@@ -10,6 +10,7 @@ Enabling the plugin applies to every project on that server. Use the thread’s 
 
 - Save up to eight standalone models directly under `tla/`. For example, `tla/order_1.tla.ts` works. Use 1–64 letters or digits for the base name. After the first character you can also use hyphens and underscores.
 - Keep each file at or below 64 KiB. The checker reads the first eight matching files in filename order. It reports a symlink or an unreadable file as invalid, and a model cannot import other files from your repository.
+- Keep a class in a variable and export functions that call it. A model that exports the class itself can be reported as inconclusive, because the checker then tries its methods in every order.
 - Treat model filenames, property names, action names and action arguments as information your provider can see. The plugin sends up to 12 actions per counterexample, with their arguments when those are short plain values, and counts the remaining steps. It omits model source, raw state values and compiler messages.
 - A new or edited model can take several seconds to check, and T3 does not hold your turn for it. The agent is told that the model is still being checked, which is not a pass, and gets the verdict on a later turn. Editing the model again replaces the running check.
 - Finished verdicts survive restarts. A check that runs longer than 45 seconds is reported as inconclusive and tried again after the checker restarts. The checker stops after two minutes without a request.
