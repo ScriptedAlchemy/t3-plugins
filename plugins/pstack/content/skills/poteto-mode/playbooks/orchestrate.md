@@ -1,6 +1,6 @@
 ### Orchestrate
 
-**You run the program, never the code. Decide which agent does each piece of work, then check what each one produces.** For a standing project handed to one coordinator chat: multi-day, many stacked PRs, dozens to hundreds of subagents, few human turns. One task driven to a predicate is Autonomous run. One ambitious run that needs a bespoke workflow is figure-it-out. Work that one agent could finish inside the session's budget is not a program.
+**You run the program, never the code. Decide which agent does each piece of work, then check what each one produces.** For a standing project handed to one coordinator chat: many stacked PRs, dozens to hundreds of subagents, few human turns. One task driven to a predicate is Autonomous run. One ambitious run that needs a bespoke workflow is figure-it-out. Work that one agent could finish inside the session's budget is not a program.
 
 Run it through T3 orchestration. Call `orchestrator_capabilities` before delegation and respect its nesting and concurrency limits. Spawn workers with `delegate_task` and a role ID as `target.role`. Keep project notes in `<pstack>/../orch/<repo-name>/`, beside the pack, because an update replaces the pack. The parent links and watches PRs through `link_pull_request` and `watch_pull_request`; workers return the PR URL, head SHA, and pending checks. Child completion and PR events wake the parent. End the turn while waiting. Run no polling loops and keep no second scheduler or agent ledger.
 
