@@ -1,0 +1,16 @@
+{
+  "name": "@scriptedalchemy/t3-external-history",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "rslib build",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@module-federation/rsbuild-plugin": "catalog:",
+    "@rslib/core": "catalog:",
+    "@types/node": "catalog:",
+    "effect": "catalog:",
+    "typescript": "catalog:"
+  }
+}

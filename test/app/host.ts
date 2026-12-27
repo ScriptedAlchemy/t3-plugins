@@ -53,6 +53,13 @@ export async function start() {
   const home = await fs.realpath(await fs.mkdtemp(join(tmpdir(), "plugins-")));
   resources.defer(() => fs.rm(home, { recursive: true, force: true, maxRetries: 3 }));
   try {
+    const history = await fs.realpath(await fs.mkdtemp(join(tmpdir(), "history-")));
+    resources.defer(() => fs.rm(history, { recursive: true, force: true }));
+    await fs.mkdir(join(history, "projects", "demo"), { recursive: true });
+    await fs.writeFile(
+      join(history, "projects", "demo", "session.jsonl"),
+      JSON.stringify({ type: "user", uuid: "outside", message: { content: "History fixture 🐦" } }) + "\n",
+    );
     const env: NodeJS.ProcessEnv = {
       PATH: process.env.PATH,
       HOME: home,
@@ -83,7 +90,9 @@ export async function start() {
     await fs.writeFile(
       home + "/userdata/settings.json",
       JSON.stringify({
+        externalHistory: { enabled: true },
         providerInstances: {
+          history: { driver: "claudeAgent", enabled: false, config: { homePath: history } },
           fixture: {
             driver: "acpRegistry",
             displayName: "Fixture",

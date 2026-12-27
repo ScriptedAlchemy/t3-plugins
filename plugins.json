@@ -1,5 +1,11 @@
 [
   {
+    "slug": "external-history",
+    "kind": "feature",
+    "title": "External history",
+    "description": "Search Claude Code, Pi, OpenCode and Codex conversations on the selected server after opting in."
+  },
+  {
     "slug": "cpa",
     "kind": "provider",
     "title": "CLIProxyAPI",
