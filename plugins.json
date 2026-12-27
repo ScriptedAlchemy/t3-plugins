@@ -6,6 +6,12 @@
     "description": "Score finished tasks with an isolated judge and compare results by model, task and project. Off until enabled in Settings → Plugins."
   },
   {
+    "slug": "skills-library",
+    "kind": "feature",
+    "title": "Skills library",
+    "description": "Share skills across provider accounts on this machine. Turn sharing off in Settings before uninstalling to restore separate folders."
+  },
+  {
     "slug": "cpa",
     "kind": "provider",
     "title": "CLIProxyAPI",
