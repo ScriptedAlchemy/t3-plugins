@@ -119,8 +119,18 @@ test("pstack offers its model roles and serves its skill pack for this project",
       (plugin: { pluginId: string }) => plugin.pluginId === "t3/pstack",
     );
     const { pluginId, generation, releaseId } = pstack;
+    const settings = await app.readSettings();
+    expect(settings.pluginModelPreferences["t3/pstack"]).toBe("Prefer my saved route");
+    expect(settings.pluginModelRoles["t3/pstack/architect-runners"]).toEqual([
+      { kind: "model", selection: { instanceId: "codex", model: "openai/gpt-6", options: [{ id: "effort", value: "high" }] } },
+      { kind: "inherit" },
+    ]);
     expect(pstack.modelRoles).toEqual(modelRoles);
-    expect(pstack.skillPack).toEqual({ prefix: "pstack", operationId: "pstack-pack" });
+    expect(pstack.skillPack).toEqual({
+      prefix: "pstack",
+      operationId: "pstack-pack",
+      replacesNative: ["codex", "claude"],
+    });
     const { environmentId, projectId } = thread.scope;
     const read = async (offset: number | null) => {
       const result = await rpc(thread, "plugins.invoke", {
