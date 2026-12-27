@@ -2,16 +2,30 @@
 import { spawnSync } from "node:child_process";
 import { rm, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { apiUrl } from "../t3-api.ts";
 
 const root = join(import.meta.dirname, "..");
-await rm(join(root, "@mf-types"), { recursive: true, force: true });
-const { error } = spawnSync(join(root, "node_modules/.bin/mf"), ["dts", "--generate", "false"], {
-  cwd: root,
-  env: { ...process.env, T3_API_URL: apiUrl },
-  shell: process.platform === "win32",
-  stdio: "inherit",
-});
-if (error) throw error;
-// `mf dts` can succeed without the files.
-for (const file of ["t3_api_node/feature.d.ts", "t3_api_web/ui.d.ts"]) await stat(join(root, "@mf-types", file));
+const types = join(root, "@mf-types");
+for (let attempt = 0; ; attempt++) {
+  await rm(types, { recursive: true, force: true });
+  const { error, status, signal } = spawnSync(join(root, "node_modules/.bin/mf"), ["dts", "--generate", "false"], {
+    cwd: root,
+    env: { ...process.env, T3_API_URL: apiUrl },
+    shell: process.platform === "win32",
+    stdio: "inherit",
+  });
+  if (error) throw error;
+  if (status !== 0) throw new Error(`mf dts failed (${signal ?? status})`);
+
+  // mf dts can report success after a partial download. Never mix files from different attempts.
+  try {
+    await stat(join(types, "t3_api_node/feature.d.ts"));
+    await stat(join(types, "t3_api_web/ui.d.ts"));
+    break;
+  } catch (cause) {
+    if (attempt >= 2 || !(cause instanceof Error && "code" in cause && cause.code === "ENOENT")) throw cause;
+    console.warn("Incomplete T3 API types. Retrying download.");
+    await setTimeout(2000 * 2 ** attempt);
+  }
+}
