@@ -16,7 +16,7 @@ const mac = variant("darwin", "arm64");
 const linux = variant("linux", "x64");
 const manifest = JSON.stringify({
   variants: [mac, linux].map(({ platform, architecture, inventorySha256 }) => ({
-    platform, architecture, inventorySha256, release: { pluginId: "test/plugin" },
+    platform, architecture, inventorySha256, release: { pluginId: "test/plugin", releaseId: "test-v1.0.0" },
   })),
 });
 const npm = {
@@ -81,6 +81,14 @@ test("joins the packages of a companion", async () => {
     ).toBe(engine);
 });
 
+test("refuses packages that hold another release", async () => {
+  for (const name of ["mac", "linux"])
+    for (const path of ["2.0.0", `-/${name}-2.0.0.tgz`])
+      served.set(`https://registry.npmjs.org/@test/${name}/${path}`,
+        served.get(`https://registry.npmjs.org/@test/${name}/${path.replace("2.0.0", "1.0.0")}`)!);
+  await expect(fetchCompanion({ ...npm, version: "2.0.0" }, stage, temp)).rejects.toThrow("hold test-v1.0.0");
+});
+
 test.each<[string, string, () => typeof npm | void]>([
   ["no reviewed hash", "is not a SHA-256", () => ({ ...npm, sha256: "FILL IN" })],
   ["another hash", "does not match npm.sha256", () => ({ ...npm, sha256: "0".repeat(64) })],
@@ -88,6 +96,7 @@ test.each<[string, string, () => typeof npm | void]>([
   ["another platform's package", "is not the package for linux-x64", () => serve("linux", mac)],
   ["a changed file", "has a changed", () => serve("linux", { ...linux, engine: "changed" })],
   ["a wrong npm integrity", "npm integrity", () => void served.set("https://registry.npmjs.org/@test/mac/1.0.0", Buffer.from('{"dist":{"integrity":"sha512-x"}}'))],
+  ["another recorded integrity", "publisher's record", () => ({ ...npm, integrity: { "darwin-arm64": "sha512-x", "linux-x64": "sha512-x" } })],
   ["an unlisted platform", "The release is for", () => ({ ...npm, packages: { "darwin-arm64": "@test/mac" } as typeof npm.packages })],
 ])("refuses %s", async (_, message, change) => {
   await expect(fetchCompanion(change() ?? npm, stage, temp)).rejects.toThrow(message);
