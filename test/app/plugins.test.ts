@@ -222,12 +222,20 @@ test("pstack offers its model roles and serves its skill pack for this project",
       (plugin: { pluginId: string }) => plugin.pluginId === "t3/pstack",
     );
     const { pluginId, generation, releaseId } = pstack;
-    const settings = await app.readSettings();
-    expect(settings.pluginModelPreferences["t3/pstack"]).toBe("Prefer my saved route");
-    expect(settings.pluginModelRoles["t3/pstack/architect-runners"]).toEqual([
+    const seats = [
       { kind: "model", selection: { instanceId: "codex", model: "openai/gpt-6", options: [{ id: "effort", value: "high" }] } },
       { kind: "inherit" },
-    ]);
+    ];
+    const role = pluginId + "/architect-runners";
+    await rpc(thread, "server.updateSettings", {
+      patch: {
+        setPluginModelPreferences: { [pluginId]: "Prefer my saved route" },
+        setPluginModelRoles: { [role]: seats },
+      },
+    });
+    const settings = await rpc(thread, "server.getSettings", {});
+    expect(settings.pluginModelPreferences[pluginId]).toBe("Prefer my saved route");
+    expect(settings.pluginModelRoles[role]).toEqual(seats);
     expect(pstack.modelRoles).toEqual(modelRoles);
     expect(pstack.skillPack).toEqual({
       prefix: "pstack",

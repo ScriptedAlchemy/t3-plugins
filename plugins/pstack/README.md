@@ -8,8 +8,6 @@ This plugin supplies the pstack skills and 17 model roles. A skill names a role 
 
 If the plugin is missing or disabled, T3 Code offers no pstack skills. When the pack is active, T3 Code disables duplicate native pstack plugins for Codex and Claude at launch. Other native plugins keep their settings. This release needs a host that supports the skill pack’s `replacesNative` declaration. An older version keeps the pstack release it has.
 
-If you used `pstack/models.md`, the pack imports your model choices and comments once. Your current settings take priority. The original file stays in place.
-
 ## Change the pack
 
 This repository is the source of the pack. Edit [`content`](content) directly, and keep it written for T3 Code's composer, providers and delegation. [`pack.json`](pack.json) names the files that must stay executable.
