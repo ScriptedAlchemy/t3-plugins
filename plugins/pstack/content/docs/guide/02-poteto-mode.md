@@ -42,7 +42,7 @@ That's a Bug fix prompt. "repro first" is a real constraint, not politeness, and
 A useful prompt carries up to five things, and each one fits in a sentence:
 
 - **The goal.** Say what's wrong, or what you want.
-- **The done check.** It must be able to pass or fail. "Make it better" and "work on it for an hour" aren't checks.
+- **The done check.** It must be able to pass or fail. Name the result you expect.
 - **The proof you want to see.** Ask for the real command output, a video of the flow, the stored value, or a before-and-after number.
 - **What you already know.** A symptom, a repro step, a log line, or a link saves the agent a search.
 - **The real constraints.** "repro first", "don't change any code yet", "zero behavior change", and "let me review before proceeding" each change what the agent does.
@@ -138,7 +138,7 @@ When you step away, say what done means and go:
 $pstack:poteto-mode im stepping away. keep going until the migration check reports zero old callers. log your decisions.
 ```
 
-Work you'll review later routes through [`$pstack:figure-it-out`](../../skills/figure-it-out/SKILL.md), which designs the run's phases and keeps a [`$pstack:show-me-your-work`](../../skills/show-me-your-work/SKILL.md) decision log. [Run work while you sleep](./07-overnight.md) covers the full overnight contract.
+Work you'll review later routes through [`$pstack:figure-it-out`](../../skills/figure-it-out/SKILL.md), which designs the run's phases and keeps a [`$pstack:show-me-your-work`](../../skills/show-me-your-work/SKILL.md) decision log.
 
 **Pitfall:** don't enumerate skills in your prompt ("use $pstack:architect, then $pstack:arena, then $pstack:interrogate..."). The playbook already sequences them, and a hand-written sequence usually reorders or drops steps the playbook would have kept. Name a skill only when you want to override a specific choice.
 
