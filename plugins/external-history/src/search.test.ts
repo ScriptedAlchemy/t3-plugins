@@ -1,0 +1,100 @@
+import { expect, it } from "#test/effect";
+import * as Effect from "effect/Effect";
+import type { HistoryTranscript } from "t3_api/feature-server";
+import { local, native } from "./search.ts";
+
+const request = { operation: "search", sourceId: "local", query: "need.le" } as const;
+const transcript = (key: string, texts: string[]): HistoryTranscript => ({
+  key,
+  mightMention: Effect.succeed(true),
+  load: Effect.succeed({
+    title: key,
+    version: "v1",
+    items: texts.map((text, i) => ({ id: String(i), role: "user" as const, text })),
+  }),
+});
+
+it.effect("resumes at match and character limits and refuses a reordered listing", () =>
+  Effect.gen(function* () {
+    const heavy = (key: string) => transcript(key, ["x".repeat(2_500_000), "need.le"]);
+    const refs = [
+      transcript(
+        "crowded",
+        Array.from({ length: 45 }, () => "NEED.LE"),
+      ),
+      heavy("a"),
+      heavy("b"),
+      heavy("c"),
+      heavy("d"),
+      transcript("last", ["needXle", "need.le"]),
+    ];
+    const first = yield* local(request, refs);
+    expect(first.matches).toHaveLength(20);
+    const mismatch = yield* local(
+      { ...request, cursor: first.nextCursor! },
+      refs.toReversed(),
+    ).pipe(Effect.flip);
+    expect(mismatch.reason).toBe("changed");
+    const found: string[] = [];
+    let page = first;
+    for (;;) {
+      found.push(...page.matches.map((m) => m.ref.threadId + ":" + m.itemId));
+      if (!page.nextCursor) break;
+      page = yield* local({ ...request, cursor: page.nextCursor }, refs);
+    }
+    expect(found).toEqual([
+      ...Array.from({ length: 45 }, (_, i) => "crowded:" + i),
+      "a:1",
+      "b:1",
+      "c:1",
+      "d:1",
+      "last:1",
+    ]);
+  }),
+);
+
+it.effect("finds deep matches while skipping failed and prefiltered transcripts", () =>
+  Effect.gen(function* () {
+    const page = yield* local(request, [
+      {
+        key: "broken",
+        mightMention: Effect.succeed(true),
+        load: Effect.fail({ reason: "changed" }),
+      },
+      { key: "skip", mightMention: Effect.succeed(false), load: Effect.die("prefilter ignored") },
+      ...Array.from({ length: 400 }, (_, i) =>
+        transcript(String(i), [i === 299 ? "need.le" : "other"]),
+      ),
+    ]);
+    expect(page.matches.map((m) => m.ref.threadId)).toEqual(["299"]);
+    expect(page.examinedItems).toBe(400);
+    expect(page.nextCursor).toBeNull();
+  }),
+);
+
+it.effect("binds native continuations to the request and advances to archives only on opt-in", () =>
+  Effect.gen(function* () {
+    const phases: boolean[] = [];
+    const reader = {
+      list: (archived: boolean) =>
+        Effect.sync(() => {
+          phases.push(archived);
+          return { threads: [], nextCursor: null };
+        }),
+      items: () => Effect.die("No threads"),
+    };
+    const input = { ...request, includeArchived: true };
+    const first = yield* native(input, reader);
+    const cursor = first.nextCursor!;
+    expect((yield* native({ ...request, cursor }, reader).pipe(Effect.flip)).reason).toBe(
+      "invalid_cursor",
+    );
+    expect((yield* native({ ...input, cursor }, reader)).nextCursor).toBeNull();
+    expect(phases).toEqual([false, true]);
+    const overflow = yield* native(input, {
+      ...reader,
+      list: () => Effect.succeed({ threads: [], nextCursor: '"'.repeat(9000) }),
+    }).pipe(Effect.flip);
+    expect(overflow.reason).toBe("limit_exceeded");
+  }),
+);

@@ -86,6 +86,32 @@ test("CPA supplies the authenticated loopback model catalog", () =>
     expect(proxy.models).toContainEqual(expect.objectContaining({ slug: "suite-model" }));
   }));
 
+test("External history searches a configured home and verifies the original text", () =>
+  withT3("external-history", async (thread) => {
+    const config = await rpc(thread, "server.getConfig", {});
+    expect(config.environment.capabilities.externalHistory).toBe(1);
+    const query = (input: object) => rpc(thread, "externalHistory.query", input);
+    const catalog = await query({ operation: "sources", catalogVersion: 2 });
+    const source = catalog.sources.find((entry: { provider: string }) => entry.provider === "claudeAgent");
+    const page = await query({ operation: "search", sourceId: source.id, query: "HISTORY FIXTURE" });
+    expect(page.matches).toHaveLength(1);
+    const evidence = await query({ operation: "read", ref: page.matches[0].ref });
+    expect(evidence.text).toEqual("History fixture 🐦");
+
+    const { pluginId, generation, releaseId } = config.featurePlugins.find(
+      (plugin: { pluginId: string }) => plugin.pluginId === "t3/external-history",
+    );
+    const { value } = await rpc(thread, "plugins.invoke", {
+      pluginId, generation, releaseId,
+      operationId: "read-history",
+      operationVersion: "1",
+      scope: { type: "environment", environmentId: thread.scope.environmentId },
+      requestId: randomUUID(),
+      input: { screenId: "search", parameters: { source: source.id, query: "history fixture" } },
+    });
+    expect(JSON.stringify(value)).toContain("History fixture 🐦");
+  }));
+
 test("Find symbol says that it needs TraceDecay", () =>
   withT3("tracedecay-search", async (thread) => {
     const config = await rpc(thread, "server.getConfig", {});
