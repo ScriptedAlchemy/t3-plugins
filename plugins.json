@@ -1,5 +1,11 @@
 [
   {
+    "slug": "model-evaluations",
+    "kind": "feature",
+    "title": "Blind model evaluations",
+    "description": "Score finished tasks with an isolated judge and compare results by model, task and project. Off until enabled in Labs."
+  },
+  {
     "slug": "cpa",
     "kind": "provider",
     "title": "CLIProxyAPI",

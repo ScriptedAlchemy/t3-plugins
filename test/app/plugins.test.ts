@@ -112,6 +112,18 @@ test("Peekaboo reports the missing Mac dependency", () =>
     await thread.page.getByText(/Install the Peekaboo CLI|Open Peekaboo.app/).waitFor();
   }));
 
+test("installing blind model evaluations exposes the judge without opting in", () =>
+  withT3("model-evaluations", async (thread) => {
+    const config = await rpc(thread, "server.getConfig", {});
+    expect(config.environment.capabilities.modelEvaluations).toBe(true);
+    const report = await rpc(thread, "modelEvaluations.list", { projectId: thread.scope.projectId });
+    expect(report).toMatchObject({ enabled: false, records: [], guidance: [] });
+    await thread.page.goto("/settings/labs");
+    const toggle = thread.page.getByRole("switch", { name: "Blind model evaluations" });
+    await toggle.waitFor();
+    expect(await toggle.isChecked()).toBe(false);
+  }));
+
 test("pstack offers its model roles and serves its skill pack for this project", () =>
   withT3("pstack", async (thread) => {
     const { featurePlugins } = await rpc(thread, "server.getConfig", {});
