@@ -89,12 +89,26 @@ test("CPA supplies the authenticated loopback model catalog", () =>
 test("Find symbol says that it needs TraceDecay", () =>
   withT3("tracedecay-search", async (thread) => {
     const config = await rpc(thread, "server.getConfig", {});
-    expect(config.featurePlugins).toContainEqual(
-      expect.objectContaining({ pluginId: "example/tracedecay-search", available: false }),
+    expect(config.featurePlugins ?? []).not.toContainEqual(
+      expect.objectContaining({ pluginId: "example/tracedecay-search" }),
     );
-    const search = thread.page.getByRole("button", { name: "Symbol search needs TraceDecay on the server" });
-    await search.waitFor();
-    expect(await search.isDisabled()).toBe(true);
+    const { page } = thread;
+    const search = page.getByRole("button", { name: "Find symbol", exact: true });
+    const unavailable = page.getByRole("button", { name: "Symbol search needs TraceDecay on the server" });
+    await search.or(unavailable).waitFor();
+    if (await unavailable.isVisible()) {
+      // Earlier hosts only expose project search in drafts.
+      expect(await unavailable.isDisabled()).toBe(true);
+      return;
+    }
+    await search.click();
+    const input = page.getByRole("searchbox", { name: "Symbol name" });
+    await input.fill("needle");
+    await input.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "TraceDecay symbol search" });
+    await dialog.getByText(/Code search needs TraceDecay/).waitFor();
+    await input.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
   }));
 
 test("Peekaboo reports the missing Mac dependency", () =>

@@ -1,31 +1,24 @@
-import { PLUGIN_OPERATION_MAX_DEADLINE_MS } from "t3_api/contracts";
 import {
   useFeatureClient,
-  type FeatureScope,
   type ProjectSymbolSearch,
   type ProjectSymbolSearchResult,
 } from "t3_api/feature-client";
-import { ComposerParts, useComposerController, type UiPlugin } from "t3_api/ui";
+import { ComposerParts, type UiPlugin } from "t3_api/ui";
 import { useEffect, useRef, useState } from "react";
 
-import { maxQueryLength, search, type SearchResult } from "./operation.ts";
 import { identity } from "./release.ts";
 import styles from "./search.module.css";
 
-type SearchStatus = SearchResult | ProjectSymbolSearchResult | "busy" | "unavailable";
+type SearchStatus = ProjectSymbolSearchResult | "busy" | "unavailable";
 
-function SearchDialog(
-  target: { readonly scope: FeatureScope } | { readonly project: ProjectSymbolSearch },
-) {
-  const project = "project" in target ? target.project : null;
-  const client = useFeatureClient();
+function SearchDialog({ project }: { readonly project: ProjectSymbolSearch }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   // The submitted query stays live until the text changes or the dialog closes.
   const active = useRef<AbortController | null>(null);
   const [text, setText] = useState("");
   const [response, setResponse] = useState<{
-    readonly project: ProjectSymbolSearch | null;
+    readonly project: ProjectSymbolSearch;
     readonly status: SearchStatus;
   } | null>(null);
   const result = response?.project === project ? response.status : null;
@@ -55,18 +48,7 @@ function SearchDialog(
     };
     show("busy");
     try {
-      let status: SearchStatus = "unavailable";
-      if ("scope" in target) {
-        const reply = await client.invoke(identity, search, query, {
-          scope: target.scope,
-          deadlineMs: PLUGIN_OPERATION_MAX_DEADLINE_MS,
-          signal: request.signal,
-        });
-        if (reply.ok) status = reply.value;
-      } else {
-        status = (await target.project.search(query, request.signal)) ?? "unavailable";
-      }
-      show(status);
+      show((await project.search(query, request.signal)) ?? "unavailable");
     } catch {
       show("unavailable");
     }
@@ -106,7 +88,7 @@ function SearchDialog(
             type="search"
             aria-label="Symbol name"
             placeholder="Symbol name"
-            maxLength={maxQueryLength}
+            maxLength={128}
             value={text}
             readOnly={result === "busy"}
             onChange={(event) => {
@@ -128,27 +110,12 @@ function SearchDialog(
             Search
           </ComposerParts.ActionButton>
         </div>
-        {project && <div className={styles.status}>{project.checkoutDescription}</div>}
+        <div className={styles.status}>{project.checkoutDescription}</div>
         <div role="status" className={styles.status}>
-          {!project &&
-            result === null &&
-            "Search a sample of Git-listed files in this thread’s checkout."}
           {result === "busy" && "Searching this checkout…"}
           {result === "unavailable" && "Symbol search is unavailable for this checkout."}
-          {result && typeof result === "object" && (
-            <>
-              {"indexNotice" in result && result.indexNotice
-                ? result.indexNotice
-                : result.symbols.length === 0 && "No matches. "}
-              {"filesIndexed" in result && (
-                <>
-                  Searched {result.filesIndexed} sampled{" "}
-                  {result.filesIndexed === 1 ? "file" : "files"}.
-                  {result.resultLimitReached && " Showing the top matches."}
-                </>
-              )}
-            </>
-          )}
+          {result && typeof result === "object" &&
+            (result.indexNotice ?? (result.symbols.length === 0 && "No matches."))}
         </div>
         {result && typeof result === "object" && result.symbols.length > 0 && (
           <ol>
@@ -168,24 +135,11 @@ function SearchDialog(
 }
 
 function SymbolSearch() {
-  const {
-    snapshot: { environmentId, projectId, threadId },
-  } = useComposerController();
-  const client = useFeatureClient();
-  let label = "Symbol search unavailable";
-  if (projectId && threadId) {
-    const scope = { environmentId, projectId, threadId };
-    const availability = client.availability(identity, search, scope);
-    if (availability.available) return <SearchDialog scope={scope} />;
-    // The server half starts only with a TraceDecay package it can verify.
-    if (availability.code === "unavailable") label = "Symbol search needs TraceDecay on the server";
-  }
-  if (projectId && threadId === null && client.projectSymbolSearch) {
-    return <SearchDialog project={client.projectSymbolSearch} />;
-  }
+  const { projectSymbolSearch } = useFeatureClient();
+  if (projectSymbolSearch) return <SearchDialog project={projectSymbolSearch} />;
   return (
     <ComposerParts.ActionButton disabled onClick={() => {}}>
-      {label}
+      Symbol search needs TraceDecay on the server
     </ComposerParts.ActionButton>
   );
 }
