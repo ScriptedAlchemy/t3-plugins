@@ -4,7 +4,7 @@ A native T3 Code port of [Lauren Tan's pstack](https://github.com/cursor/plugins
 
 T3 Code supplies `$pstack:` composer chips, and in `<t3_pstack>` the absolute pack path and the model roles. Read a bundled skill directly and follow it. Agents name a role when they call `delegate_task`, and T3 Code picks its model. Change the models in **Settings → Plugins → pstack**, or ask for suggestions with `$pstack:setup-pstack`. No separate harness plugin installation or translation file is required.
 
-Start with `$pstack:poteto-mode <task>` or `$pstack:poteto-help`. Attach the skill to each new task. Read the [guide](./docs/guide/README.md) for setup, understanding, design, building, verification, shipping, and overnight work. PR events use T3 watches; delegated work returns through completion wakes. Timed work uses scheduled tasks with explicit cleanup.
+Start with `$pstack:poteto-mode <task>` or `$pstack:poteto-help`. Attach the skill to each new task. Read the [guide](./docs/guide/README.md) for setup, understanding, design, building, verification and shipping. PR events use T3 watches; delegated work returns through completion wakes. Timed work uses scheduled tasks with explicit cleanup.
 
 `$pstack:reframe` helps name an unfamiliar problem using terms from working systems and neighboring fields. `$pstack:statechart` checks TLA+ models and compiles Lean 4 proofs into Mermaid charts with explicit rule breaks, proof gaps, and trust assumptions.
 

@@ -20,4 +20,4 @@ A change applies to the next subagent. Each environment keeps its own choices. T
 
 Attach `$pstack:poteto-mode` and describe the outcome, for example `fix the stale project title after reconnect`. The parent selects a playbook, tracks its steps, delegates bounded work, and verifies the result. Attach the skill to each new task. There is no sticky mode to enable.
 
-Use `$pstack:poteto-help` for routing. Read [understand](./03-understand.md), [design](./04-design.md), or [verify and ship](./06-verify-and-ship.md) for focused workflows. Long runs need a checkable finish condition; [overnight](./07-overnight.md) covers event wakes and scheduled checks.
+Use `$pstack:poteto-help` for routing. Read [understand](./03-understand.md), [design](./04-design.md), or [verify and ship](./06-verify-and-ship.md) for focused workflows.
