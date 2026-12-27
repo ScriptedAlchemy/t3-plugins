@@ -42,6 +42,12 @@
     "description": "Adds a compact composer and an optional plain-text editor."
   },
   {
+    "slug": "saved-drafts",
+    "kind": "feature",
+    "title": "Saved drafts",
+    "description": "Keeps drafts across tabs and recovers unconfirmed sends and messages from rewinds."
+  },
+  {
     "slug": "draft-action",
     "kind": "feature",
     "title": "Draft action",
