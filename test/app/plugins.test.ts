@@ -118,7 +118,7 @@ test("installing blind model evaluations exposes the judge without opting in", (
     expect(config.environment.capabilities.modelEvaluations).toBe(true);
     const report = await rpc(thread, "modelEvaluations.list", { projectId: thread.scope.projectId });
     expect(report).toMatchObject({ enabled: false, records: [], guidance: [] });
-    await thread.page.goto("/settings/labs");
+    await thread.page.goto("/settings/plugins");
     const toggle = thread.page.getByRole("switch", { name: "Blind model evaluations" });
     await toggle.waitFor();
     expect(await toggle.isChecked()).toBe(false);
