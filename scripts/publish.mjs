@@ -1,7 +1,7 @@
 // Adds a build to the published site and keeps the addresses of earlier builds.
 // Usage: SITE_URL=<https URL ending in /> node scripts/publish.mjs <build directory> <site directory>
-import { cp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { cp, lstat, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { join, relative, resolve, sep } from "node:path";
 
 const [build, site] = process.argv.slice(2).map((path) => resolve(path));
 const base = process.env.SITE_URL;
@@ -10,6 +10,8 @@ if (!build || !site || !base?.endsWith("/")) throw new Error("Set SITE_URL and p
 // GitHub Pages allows 1 GB. T3 copies a companion when it installs one, so old copies can go.
 // It loads providers from their URL at every start, so those must stay.
 const KEEP_COMPANION_BUILDS = 2;
+// Decimal: a deployment of 1,056,359,028 bytes failed, and that is less than 1 GiB.
+const MAX_SITE_BYTES = 1_000_000_000;
 
 const isCompanion = ({ url }) => url.endsWith("/federation-artifacts.json");
 const exists = (path) => stat(path).then(() => true, () => false);
@@ -109,3 +111,22 @@ ${sections.join("\n")}
 );
 await cp(join(build, "T3CODE-LICENSE.txt"), join(site, "T3CODE-LICENSE.txt"));
 await writeFile(join(site, "registry.json"), JSON.stringify(registry, null, 2) + "\n");
+
+// Checked before the workflow pushes, because Pages reports only "Deployment failed, try again later".
+const sizes = new Map();
+for (const entry of await readdir(site, { recursive: true, withFileTypes: true })) {
+  const path = join(entry.parentPath, entry.name);
+  const [top] = relative(site, path).split(sep);
+  if (top === ".git" || entry.isDirectory()) continue;
+  sizes.set(top, (sizes.get(top) ?? 0) + (await lstat(path)).size);
+}
+const total = [...sizes.values()].reduce((sum, size) => sum + size, 0);
+const count = (bytes) => bytes.toLocaleString("en");
+if (total > MAX_SITE_BYTES) {
+  const largest = [...sizes].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  throw new Error(
+    `The site is ${count(total)} bytes, over the ${count(MAX_SITE_BYTES)} bytes that GitHub Pages allows. ` +
+      `Keep fewer builds or make them smaller. Largest: ${largest.map(([name, size]) => `${name} ${count(size)}`).join(", ")}.`,
+  );
+}
+console.log(`The site is ${count(total)} of ${count(MAX_SITE_BYTES)} bytes.`);
