@@ -2,12 +2,5 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended"
-  ],
-  "packageRules": [
-    {
-      "description": "pnpm 12 rejects lockfile entries younger than 24h; propose tla only after it passes that cooldown",
-      "matchPackageNames": ["tla"],
-      "minimumReleaseAge": "24 hours"
-    }
   ]
 }
