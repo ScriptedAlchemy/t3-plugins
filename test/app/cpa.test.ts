@@ -89,6 +89,17 @@ test.skipIf(!loads)("CPA keeps its account and hub through its installed lifecyc
   const { boot, hub, offer, plugins, state } = app;
   let saved: Awaited<ReturnType<typeof read>>["saved"];
 
+  // CPA 3.0 and an uninstalled CPA both leave the hub to the host. Older hosts have a reader.
+  const withoutReader = async (client: Client, creditId: string) => {
+    hub.take();
+    const source = await refreshHub(client);
+    if (!source.error) return useHub(client, creditId);
+    const guidance = "Install or enable a CLIProxyAPI usage plugin and restart T3 Code.";
+    expect(source).toMatchObject({ accounts: [], error: guidance });
+    await expect(redeem(client, creditId)).rejects.toThrow(guidance);
+    expect(hub.take()).toEqual([]);
+  };
+
   const expectWorking = async (client: Client, releaseId: string, creditId: string) => {
     const now = await read(client);
     expect(now.plugin).toMatchObject({
@@ -99,7 +110,8 @@ test.skipIf(!loads)("CPA keeps its account and hub through its installed lifecyc
     expect(now.saved).toEqual(saved);
     expect(now.account.preparationCatalog).toEqual({ selection, endpoint: 1, modelCount: 1 });
     expect(now.account.models).toContainEqual(expect.objectContaining({ slug: "suite-model" }));
-    await useHub(client, creditId);
+    if (releaseId === previous.releaseId) await withoutReader(client, creditId);
+    else await useHub(client, creditId);
   };
 
   offer(previous);
@@ -173,7 +185,6 @@ test.skipIf(!loads)("CPA keeps its account and hub through its installed lifecyc
     expect(now.account.availability).toBe("unavailable");
     // The account must not reach its server without the plugin that chose it.
     expect(hub.requests).not.toContain("/v1/models");
-    // T3 Code's own reader takes the hub back.
-    await useHub(client, "removed");
+    await withoutReader(client, "removed");
   });
 });
