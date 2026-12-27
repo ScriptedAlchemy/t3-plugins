@@ -21,9 +21,11 @@ Serve `provider.json`, `node/` and `web/` from the build together under a versio
 
 ## Read usage from a hub
 
+T3 Code has no hub reader of its own, so hubs need CPA 3.1.3 or later. After an update by URL, allow CPA under **Settings → Plugins**, or its hubs stay held.
+
 After restart, the Node remote reads configured CLIProxyAPI hubs. Use **Settings → Providers → Usage providers** to add a hub and its management key. The key belongs to the usage hub and is separate from an account's API key. Only install a build you trust to read that key and redeem reset credits.
 
-Disabling the plugin leaves hub readings unavailable. Remove the plugin and restart to return to the bundled reader. This also removes the plugin's account preparation, so select Direct for affected accounts first.
+Keep the plugin enabled to read existing hubs. If readings stop after an update, restore the previous compatible plugin release and restart T3. The hub settings stay in T3. Select Direct for affected accounts before removing CPA because removal also disables account preparation.
 
 ## Configure the server
 

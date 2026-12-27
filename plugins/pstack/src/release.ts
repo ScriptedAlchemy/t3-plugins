@@ -20,6 +20,6 @@ export const release = {
   operations: [operation],
   contributions: [],
   modelRoles,
-  skillPack: { prefix: "pstack", operationId: operation.localId },
+  skillPack: { prefix: "pstack", operationId: operation.localId, replacesNative: ["codex", "claude"] },
   artifacts: { node: { entry: "node/mf-manifest.json", expose: "./feature" } },
 } as const satisfies Omit<FeaturePluginRelease, "effectVersion" | "reactVersion">;

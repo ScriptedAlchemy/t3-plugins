@@ -274,3 +274,24 @@ test('the published hub reader binds a reset to the displayed credit and clears 
     ['POST', '/v0/management/reset-quota', auth],
   ]);
 });
+
+test('a hub distinguishes rate limits on usage checks and reset-credit redemption', async () => {
+  const hub = await endpoint((req, res) => {
+    if (req.url?.endsWith('/auth-files'))
+      return res.end(JSON.stringify({ files: [{ id: 'codex.json', auth_index: 'seat', provider: 'codex' }] }));
+    res.end(JSON.stringify({ status_code: 429, body: 'private account details' }));
+  });
+  const unused = (): never => { throw Error('A refused request has no usage windows.'); };
+  const reader = await Effect.runPromise(providerPlugin.usageLimitSources[0]!.make({
+    usageLimits: unused, codexPlanLabel: unused, codexLimits: unused, claudeLimits: unused,
+    unreadableUsageLimits: ({ checkedAt, message }) => ({
+      checkedAt, windows: [], unavailable: { reason: 'probeFailed', message },
+    }),
+  }).pipe(Effect.provide(NodeCrypto.layerDigest), Effect.provide(FetchHttpClient.layer)));
+  const target = { url: hub.url, managementKey: key };
+  const { accounts } = await Effect.runPromise(reader.read(target));
+  assert.equal(accounts[0]?.usageLimits.unavailable?.message,
+    'The provider is rate-limiting usage checks for this account. T3 Code retries on the next refresh.');
+  const error = await Effect.runPromise(Effect.flip(reader.consumeResetCredit!(target, 'codex.json', 'shown')));
+  assert.equal(error.detail, 'The provider is rate-limiting reset-credit redemptions for this account. Try again later.');
+});

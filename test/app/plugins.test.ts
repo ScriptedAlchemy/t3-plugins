@@ -26,6 +26,57 @@ async function withT3(
   }
 }
 
+test("Saved drafts keeps edits while unavailable and resumes writing after reload", () =>
+  withT3("saved-drafts", async ({ page }) => {
+    const editor = page.getByTestId("composer-editor");
+    const manifest = /\/federation\/installed\/[^/]+\/web\/mf-manifest\.json(?:\?.*)?$/;
+    let blocked = false;
+    await page.route(manifest, async (route) => {
+      const response = await route.fetch();
+      const metadata = await response.json();
+      if (metadata.name === "t3_saved_drafts_web") {
+        blocked = true;
+        await route.abort();
+      } else await route.fulfill({ response });
+    });
+    await page.reload();
+    await editor.click();
+    await page.keyboard.insertText("while unavailable");
+    await page.waitForFunction(() =>
+      Object.entries(localStorage).some(([key, value]) =>
+        key.startsWith("t3code:composer-draft:v1:") && JSON.parse(value).content.prompt === "while unavailable",
+      ),
+    );
+    expect(blocked).toBe(true);
+    await page.unroute(manifest);
+    await page.reload();
+    await editor.filter({ hasText: "while unavailable" }).waitFor();
+    await page.waitForFunction(() => "t3_saved_drafts_web" in globalThis);
+    // Confirm the host calls the installed provider. The transitional fallback writes the same format.
+    await page.evaluate(async () => {
+      type Remote = typeof import("../../plugins/saved-drafts/src/client.tsx");
+      const { t3_saved_drafts_web: container } = globalThis as typeof globalThis & {
+        t3_saved_drafts_web: { get(key: "./ui"): Promise<() => Remote> };
+      };
+      const { uiPlugin } = (await container.get("./ui"))();
+      const provider = uiPlugin.contributions[0].history;
+      const save = provider.saveDraftVersion;
+      provider.saveDraftVersion = (...args) => {
+        const version = save(...args);
+        sessionStorage.setItem("test:saved-draft", (version.content as { prompt: string }).prompt);
+        return version;
+      };
+    });
+    await editor.click();
+    await page.keyboard.press("End");
+    await page.keyboard.insertText(" and back");
+    await page.waitForFunction(() =>
+      sessionStorage.getItem("test:saved-draft") === "while unavailable and back",
+    );
+    await page.reload();
+    await editor.filter({ hasText: "while unavailable and back" }).waitFor();
+  }));
+
 test("Draft action inserts text in the host editor", () =>
   withT3("draft-action", async ({ page }) => {
     await page.getByRole("button", { name: "Insert fixture draft" }).click();
@@ -86,15 +137,55 @@ test("CPA supplies the authenticated loopback model catalog", () =>
     expect(proxy.models).toContainEqual(expect.objectContaining({ slug: "suite-model" }));
   }));
 
+test("External history searches a configured home and verifies the original text", () =>
+  withT3("external-history", async (thread) => {
+    const config = await rpc(thread, "server.getConfig", {});
+    expect(config.environment.capabilities.externalHistory).toBe(1);
+    const query = (input: object) => rpc(thread, "externalHistory.query", input);
+    const catalog = await query({ operation: "sources", catalogVersion: 2 });
+    const source = catalog.sources.find((entry: { provider: string }) => entry.provider === "claudeAgent");
+    const page = await query({ operation: "search", sourceId: source.id, query: "HISTORY FIXTURE" });
+    expect(page.matches).toHaveLength(1);
+    const evidence = await query({ operation: "read", ref: page.matches[0].ref });
+    expect(evidence.text).toEqual("History fixture 🐦");
+
+    const { pluginId, generation, releaseId } = config.featurePlugins.find(
+      (plugin: { pluginId: string }) => plugin.pluginId === "t3/external-history",
+    );
+    const { value } = await rpc(thread, "plugins.invoke", {
+      pluginId, generation, releaseId,
+      operationId: "read-history",
+      operationVersion: "1",
+      scope: { type: "environment", environmentId: thread.scope.environmentId },
+      requestId: randomUUID(),
+      input: { screenId: "search", parameters: { source: source.id, query: "history fixture" } },
+    });
+    expect(JSON.stringify(value)).toContain("History fixture 🐦");
+  }));
+
 test("Find symbol says that it needs TraceDecay", () =>
   withT3("tracedecay-search", async (thread) => {
     const config = await rpc(thread, "server.getConfig", {});
-    expect(config.featurePlugins).toContainEqual(
-      expect.objectContaining({ pluginId: "example/tracedecay-search", available: false }),
+    expect(config.featurePlugins ?? []).not.toContainEqual(
+      expect.objectContaining({ pluginId: "example/tracedecay-search" }),
     );
-    const search = thread.page.getByRole("button", { name: "Symbol search needs TraceDecay on the server" });
-    await search.waitFor();
-    expect(await search.isDisabled()).toBe(true);
+    const { page } = thread;
+    const search = page.getByRole("button", { name: "Find symbol", exact: true });
+    const unavailable = page.getByRole("button", { name: "Symbol search needs TraceDecay on the server" });
+    await search.or(unavailable).waitFor();
+    if (await unavailable.isVisible()) {
+      // Earlier hosts only expose project search in drafts.
+      expect(await unavailable.isDisabled()).toBe(true);
+      return;
+    }
+    await search.click();
+    const input = page.getByRole("searchbox", { name: "Symbol name" });
+    await input.fill("needle");
+    await input.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "TraceDecay symbol search" });
+    await dialog.getByText(/Code search needs TraceDecay/).waitFor();
+    await input.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
   }));
 
 test("Peekaboo reports the missing Mac dependency", () =>
@@ -112,6 +203,18 @@ test("Peekaboo reports the missing Mac dependency", () =>
     await thread.page.getByText(/Install the Peekaboo CLI|Open Peekaboo.app/).waitFor();
   }));
 
+test("installing blind model evaluations exposes the judge without opting in", () =>
+  withT3("model-evaluations", async (thread) => {
+    const config = await rpc(thread, "server.getConfig", {});
+    expect(config.environment.capabilities.modelEvaluations).toBe(true);
+    const report = await rpc(thread, "modelEvaluations.list", { projectId: thread.scope.projectId });
+    expect(report).toMatchObject({ enabled: false, records: [], guidance: [] });
+    await thread.page.goto("/settings/plugins");
+    const toggle = thread.page.getByRole("switch", { name: "Blind model evaluations" });
+    await toggle.waitFor();
+    expect(await toggle.isChecked()).toBe(false);
+  }));
+
 test("pstack offers its model roles and serves its skill pack for this project", () =>
   withT3("pstack", async (thread) => {
     const { featurePlugins } = await rpc(thread, "server.getConfig", {});
@@ -119,8 +222,18 @@ test("pstack offers its model roles and serves its skill pack for this project",
       (plugin: { pluginId: string }) => plugin.pluginId === "t3/pstack",
     );
     const { pluginId, generation, releaseId } = pstack;
+    const settings = await app.readSettings();
+    expect(settings.pluginModelPreferences["t3/pstack"]).toBe("Prefer my saved route");
+    expect(settings.pluginModelRoles["t3/pstack/architect-runners"]).toEqual([
+      { kind: "model", selection: { instanceId: "codex", model: "openai/gpt-6", options: [{ id: "effort", value: "high" }] } },
+      { kind: "inherit" },
+    ]);
     expect(pstack.modelRoles).toEqual(modelRoles);
-    expect(pstack.skillPack).toEqual({ prefix: "pstack", operationId: "pstack-pack" });
+    expect(pstack.skillPack).toEqual({
+      prefix: "pstack",
+      operationId: "pstack-pack",
+      replacesNative: ["codex", "claude"],
+    });
     const { environmentId, projectId } = thread.scope;
     const read = async (offset: number | null) => {
       const result = await rpc(thread, "plugins.invoke", {

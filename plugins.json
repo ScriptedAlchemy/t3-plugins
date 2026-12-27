@@ -1,5 +1,23 @@
 [
   {
+    "slug": "external-history",
+    "kind": "feature",
+    "title": "External history",
+    "description": "Search Claude Code, Pi, OpenCode and Codex conversations on the selected server after opting in."
+  },
+  {
+    "slug": "model-evaluations",
+    "kind": "feature",
+    "title": "Blind model evaluations",
+    "description": "Score finished tasks with an isolated judge and compare results by model, task and project. Off until enabled in Settings → Plugins."
+  },
+  {
+    "slug": "skills-library",
+    "kind": "feature",
+    "title": "Skills library",
+    "description": "Share skills across provider accounts on this machine. Turn sharing off in Settings before uninstalling to restore separate folders."
+  },
+  {
     "slug": "cpa",
     "kind": "provider",
     "title": "CLIProxyAPI",
@@ -30,6 +48,12 @@
     "description": "Adds a compact composer and an optional plain-text editor."
   },
   {
+    "slug": "saved-drafts",
+    "kind": "feature",
+    "title": "Saved drafts",
+    "description": "Keeps drafts across tabs and recovers unconfirmed sends and messages from rewinds."
+  },
+  {
     "slug": "draft-action",
     "kind": "feature",
     "title": "Draft action",
@@ -47,16 +71,15 @@
         "linux-x64": "@tracedecay/t3-companion-linux-x64-glibc",
         "win32-x64": "@tracedecay/t3-companion-win32-x64"
       },
-      "version": "1.0.0-beta.149",
-      "sha256": "603f943736d5d3df9822e016c792ecb47ebeb0253660f0d837c35da2ce981533"
+      "version": "1.0.0-beta.152",
+      "sha256": "69a632885b0212272557936e1a8cdd36c76addfcdd8c57a1f04ca0044b581d17"
     }
   },
   {
     "slug": "tracedecay-search",
     "kind": "feature",
     "title": "Find symbol",
-    "description": "Search the current checkout for a symbol from the composer. Needs a TraceDecay package on the server.",
-    "platforms": ["darwin-arm64", "linux-x64", "win32-x64"]
+    "description": "Search the current checkout for a symbol from the composer. Uses the server’s TraceDecay index."
   },
   {
     "slug": "peekaboo",
