@@ -3,7 +3,6 @@ import { implementFeatureOperation, type ServerFeaturePlugin } from "t3_api/feat
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type { readPack } from "../scripts/pack.ts";
-import { parseLegacyModels } from "./legacyModels.ts";
 import { identity, operation } from "./release.ts";
 
 declare const __PSTACK_CONTENT__: ReturnType<typeof readPack>;
@@ -27,7 +26,6 @@ let bytes: Buffer | undefined;
 export const featurePlugin = {
   ...identity,
   target: "node",
-  parseLegacyModels,
   activate: Effect.succeed([
     implementFeatureOperation(
       read,

@@ -119,13 +119,6 @@ export async function start() {
         },
       }),
     );
-    if (registry.plugins.some(({ pluginId }) => pluginId === "t3/pstack")) {
-      await fs.mkdir(home + "/userdata/pstack", { recursive: true });
-      await fs.writeFile(
-        home + "/userdata/pstack/models.md",
-        "# Prefer my saved route\narchitect runners: pool_codex/openai/gpt-6 effort=high, auto\n",
-      );
-    }
     let peekabooError = "";
     for (const { pluginId, kind, url, slug, sha256, archives } of registry.plugins) {
       const path = resolve("out", url);
@@ -243,8 +236,7 @@ export async function start() {
         protocol: orchestrationProtocolVersion,
       };
     };
-    const readSettings = async () => JSON.parse(await fs.readFile(home + "/userdata/settings.json", "utf8"));
-    return { open, readSettings, close: () => resources.disposeAsync(), requests, peekabooError };
+    return { open, close: () => resources.disposeAsync(), requests, peekabooError };
   } catch (e) {
     await resources.disposeAsync();
     throw e;
