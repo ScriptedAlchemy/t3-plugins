@@ -16,6 +16,10 @@ For suggestions, run `$pstack:setup-pstack`. It looks at your current providers 
 
 A change applies to the next subagent. Each environment keeps its own choices. To use a model for one task only, name it in the prompt.
 
+## Bring your older project notes
+
+T3 Code used to include pstack. If pstack kept notes for your projects then, ask `$pstack:setup-pstack` to copy them for this plugin. The originals stay where they are, and notes you already have are not replaced. If a project has both, look for the older ones in `previous-notes` inside that project's folder.
+
 ## Run your first task
 
 Attach `$pstack:poteto-mode` and describe the outcome, for example `fix the stale project title after reconnect`. The parent selects a playbook, tracks its steps, delegates bounded work, and verifies the result. Attach the skill to each new task. There is no sticky mode to enable.
