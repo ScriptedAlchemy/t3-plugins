@@ -6,6 +6,12 @@
     "description": "Search Claude Code, Pi, OpenCode and Codex conversations on the selected server after opting in."
   },
   {
+    "slug": "model-evaluations",
+    "kind": "feature",
+    "title": "Blind model evaluations",
+    "description": "Score finished tasks with an isolated judge and compare results by model, task and project. Off until enabled in Settings → Plugins."
+  },
+  {
     "slug": "skills-library",
     "kind": "feature",
     "title": "Skills library",
