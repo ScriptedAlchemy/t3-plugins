@@ -1,6 +1,8 @@
+import { beginSend, sendingEnds } from "./sends.ts";
 import { recoverSend, rewindCards, rewindActions } from "./recovery.ts";
 import { nextStep, versionToOffer, visibleDraftVersions } from "./rules.ts";
 import {
+  importDrafts,
   readDraftVersions,
   saveDraftVersion,
   removeDraftVersion,
@@ -10,6 +12,9 @@ import {
 import { inStore } from "./rewind.ts";
 
 export const history = {
+  importDrafts,
+  beginSend,
+  sendingEnds,
   readDraftVersions,
   saveDraftVersion,
   removeDraftVersion,

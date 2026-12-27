@@ -26,6 +26,57 @@ async function withT3(
   }
 }
 
+test("Saved drafts keeps edits while unavailable and resumes writing after reload", () =>
+  withT3("saved-drafts", async ({ page }) => {
+    const editor = page.getByTestId("composer-editor");
+    const manifest = /\/federation\/installed\/[^/]+\/web\/mf-manifest\.json(?:\?.*)?$/;
+    let blocked = false;
+    await page.route(manifest, async (route) => {
+      const response = await route.fetch();
+      const metadata = await response.json();
+      if (metadata.name === "t3_saved_drafts_web") {
+        blocked = true;
+        await route.abort();
+      } else await route.fulfill({ response });
+    });
+    await page.reload();
+    await editor.click();
+    await page.keyboard.insertText("while unavailable");
+    await page.waitForFunction(() =>
+      Object.entries(localStorage).some(([key, value]) =>
+        key.startsWith("t3code:composer-draft:v1:") && JSON.parse(value).content.prompt === "while unavailable",
+      ),
+    );
+    expect(blocked).toBe(true);
+    await page.unroute(manifest);
+    await page.reload();
+    await editor.filter({ hasText: "while unavailable" }).waitFor();
+    await page.waitForFunction(() => "t3_saved_drafts_web" in globalThis);
+    // Confirm the host calls the installed provider. The transitional fallback writes the same format.
+    await page.evaluate(async () => {
+      type Remote = typeof import("../../plugins/saved-drafts/src/client.tsx");
+      const { t3_saved_drafts_web: container } = globalThis as typeof globalThis & {
+        t3_saved_drafts_web: { get(key: "./ui"): Promise<() => Remote> };
+      };
+      const { uiPlugin } = (await container.get("./ui"))();
+      const provider = uiPlugin.contributions[0].history;
+      const save = provider.saveDraftVersion;
+      provider.saveDraftVersion = (...args) => {
+        const version = save(...args);
+        sessionStorage.setItem("test:saved-draft", (version.content as { prompt: string }).prompt);
+        return version;
+      };
+    });
+    await editor.click();
+    await page.keyboard.press("End");
+    await page.keyboard.insertText(" and back");
+    await page.waitForFunction(() =>
+      sessionStorage.getItem("test:saved-draft") === "while unavailable and back",
+    );
+    await page.reload();
+    await editor.filter({ hasText: "while unavailable and back" }).waitFor();
+  }));
+
 test("Draft action inserts text in the host editor", () =>
   withT3("draft-action", async ({ page }) => {
     await page.getByRole("button", { name: "Insert fixture draft" }).click();

@@ -1,4 +1,4 @@
-import { type DraftVersion, lineOf, replacedBy } from "./rules.ts";
+import { type DraftVersion, lineOf, replacedBy, visibleDraftVersions } from "./rules.ts";
 
 export type DraftVersionStorage = Pick<
   Storage,
@@ -74,7 +74,8 @@ export function saveDraftVersion(
   const text = JSON.stringify(version);
   try {
     storage.setItem(VERSION_PREFIX + id, text);
-  } catch {
+  } catch (error) {
+    if (input.old) throw error;
     // A nearly full storage has room for one of them. Other pages hear of a removal at once, so
     // first see that there is room for the difference. This throws when there is not.
     const old = replaces.map((each) => storage.getItem(VERSION_PREFIX + each) ?? "").join("");
@@ -114,4 +115,37 @@ export function readErasedMarks(storage: DraftVersionStorage): Map<string, strin
     else marks.set(key.slice(ERASED_PREFIX.length), mark);
   }
   return marks;
+}
+
+/** Return the entries that still need their original shared record. */
+export function importDrafts<Content>(input: {
+  readonly storage: DraftVersionStorage;
+  readonly isSentMessage: (value: unknown) => boolean;
+  readonly hash: (value: string) => number;
+  readonly drafts: Readonly<Record<string, Content>>;
+  readonly sessions: Readonly<Record<string, unknown>>;
+}) {
+  const { storage, isSentMessage, hash, drafts: old, sessions } = input;
+  const kept: Record<string, Content> = {};
+  for (const [draftKey, content] of Object.entries(old)) {
+    const text = JSON.stringify(content);
+    const id = `old-${hash(draftKey)}-${hash(text)}-${text.length}`;
+    const versions = readDraftVersions(storage, isSentMessage);
+    if (versions.some((version) => version.id === id || version.replaces.includes(id))) continue;
+    const session = sessions[draftKey];
+    const after = visibleDraftVersions(versions, draftKey).filter((version) => version.old);
+    try {
+      saveDraftVersion(storage, isSentMessage, {
+        id,
+        draftKey,
+        content,
+        old: true,
+        ...(session !== undefined && { session }),
+        after: after.map((version) => version.id),
+      });
+    } catch {
+      kept[draftKey] = content;
+    }
+  }
+  return kept;
 }
