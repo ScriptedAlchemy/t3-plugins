@@ -120,15 +120,13 @@ export const local: HistorySearch["local"] = Effect.fn("ExternalHistory.searchLo
       const thread = yield* ref.load.pipe(
         Effect.catchIf(
           (error) => SKIPPED_THREAD_REASONS.has(error.reason),
-          () => Effect.undefined,
+          () => Effect.succeed(null),
         ),
       );
       if (resumed?.version != null && resumed.version !== thread?.version)
         return yield* Effect.fail({ reason: "changed" as const });
-      if (!thread) {
-        examinedChars += FAILED_LOAD_CHARS;
-        continue;
-      }
+      if (thread === null) examinedChars += FAILED_LOAD_CHARS;
+      if (!thread) continue;
       examinedChars += thread.items.reduce((sum, item) => sum + item.text.length, 0);
       const offset = resumed?.itemOffset ?? 0;
       if (offset > thread.items.length) return yield* Effect.fail(invalidCursor());
