@@ -1,0 +1,27 @@
+{
+  "slug": "skills-library",
+  "kind": "feature",
+  "title": "Skills library",
+  "description": "Share skills across provider accounts on this machine. Turn sharing off in Settings before uninstalling to restore separate folders.",
+  "publisher": "ScriptedAlchemy",
+  "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/skills-library",
+  "sha256": "dbef160870331cdf3c38f6858c30d15bed4884c7cf9e1db8346d1e348d9a6bf1",
+  "pluginId": "t3/skills-library",
+  "releaseId": "skills-library-v1",
+  "hostApiVersion": "1",
+  "effectVersion": "4.2.0",
+  "platforms": [
+    "darwin-arm64",
+    "linux-arm64",
+    "win32-arm64",
+    "darwin-x64",
+    "linux-x64",
+    "win32-x64"
+  ],
+  "url": "skills-library/skills-library-v1/dbef16087033/federation-artifacts.json",
+  "t3code": {
+    "ref": "v0.1.19-nightly.20261227.484",
+    "apiDigest": "844820af2ba0988667b2b909b87eeab48269025cd4291009d9559eba9a7496d2"
+  },
+  "publishedAt": "2026-12-27T06:12:09.530Z"
+}
