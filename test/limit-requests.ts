@@ -1,3 +1,5 @@
+import { setTimeout } from "node:timers/promises";
+
 // A test file loads over 200 files of t3_api. Requested all at once, they overflow the connection
 // queue of a local server on macOS, and some fail. t3_api loads its files with its own federation
 // runtime, so a runtime plugin here cannot limit them.
@@ -11,7 +13,13 @@ globalThis.fetch = async (input, init) => {
   if (free > 0) free--;
   else await new Promise<void>((resolve) => waiting.push(resolve));
   try {
-    const response = await fetch(input, init);
+    let response = await fetch(input, init);
+    // GitHub can serve a 503 HTML page for a chunk when several workers load the SDK together.
+    for (let retry = 0; response.status === 503 && retry < 3 && (init?.method ?? "GET") === "GET"; retry++) {
+      await response.body?.cancel();
+      await setTimeout(250 * 2 ** retry, undefined, { signal: init?.signal ?? undefined });
+      response = await fetch(input, init);
+    }
     // The connection stays in use until the body has arrived.
     return new Response(await response.arrayBuffer(), response);
   } finally {
