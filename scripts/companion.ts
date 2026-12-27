@@ -11,6 +11,8 @@ export interface NpmCompanion {
   readonly version: string;
   /** SHA-256 of federation-artifacts.json, from the publisher's reviewed record. Never take it from npm. */
   readonly sha256: string;
+  /** npm integrity by platform, when the publisher's record has it. */
+  readonly integrity?: Record<string, string>;
 }
 export interface Release {
   readonly pluginId: string;
@@ -41,7 +43,7 @@ async function download(url: string) {
 }
 
 /** Writes the companion for all platforms to `stage`. The pin covers the manifest, which covers every other file. */
-export async function fetchCompanion({ packages, version, sha256 }: NpmCompanion, stage: string, temp: string) {
+export async function fetchCompanion({ packages, version, sha256, integrity: recorded }: NpmCompanion, stage: string, temp: string) {
   if (!/^[a-f0-9]{64}$/.test(sha256))
     throw new Error(`npm.sha256 in plugins.json is not a SHA-256: "${sha256}"`);
   const platforms = Object.keys(packages);
@@ -53,6 +55,8 @@ export async function fetchCompanion({ packages, version, sha256 }: NpmCompanion
       const { integrity } = JSON.parse(metadata.toString()).dist;
       if (integrity !== `sha512-${createHash("sha512").update(archive).digest("base64")}`)
         throw new Error(`${url} does not match its npm integrity.`);
+      if (recorded && recorded[platform] !== integrity)
+        throw new Error(`${url} does not match the integrity in the publisher's record.`);
       const work = await mkdtemp(join(temp, "npm-"));
       await writeFile(join(work, "package.tgz"), archive);
       await run("tar", ["-xzf", "package.tgz"], { cwd: work });
@@ -73,6 +77,8 @@ export async function fetchCompanion({ packages, version, sha256 }: NpmCompanion
   const built = variants.map(({ platform, architecture }) => `${platform}-${architecture}`);
   if (built.toSorted().join() !== platforms.toSorted().join())
     throw new Error(`The release is for ${built.join(", ")}, but plugins.json lists ${platforms.join(", ")}.`);
+  const other = variants.find(({ release }) => !release.releaseId.endsWith(`v${version}`));
+  if (other) throw new Error(`The packages for ${version} hold ${other.release.releaseId}.`);
   for (const { platform, name, files } of targets) {
     const copy = async (path: string, expected: string) => {
       const bytes = await readFile(join(files, path)).catch((cause) => {

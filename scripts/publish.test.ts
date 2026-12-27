@@ -79,3 +79,21 @@ test("accepts a site of exactly the limit and refuses one byte more", () => {
   expect(stderr).toContain("The site is 1,000,000,001 bytes, over the 1,000,000,000 bytes that GitHub Pages allows.");
   expect(stderr).toContain("Largest: provider 999,99");
 });
+
+test("refuses to replace a TraceDecay release with an older one", () => {
+  const list = (directory: string, releaseId: string) =>
+    write(`${directory}/registry.json`, JSON.stringify({
+      t3code: { ref: "v1" },
+      plugins: [{ slug: "tracedecay", releaseId, archives: {} }],
+    }));
+  list("site", "tracedecay-v1.0.0-beta.154");
+  list("out", "tracedecay-v1.0.0-beta.99");
+  const before = readFileSync(join(temp, "site/registry.json"), "utf8");
+  const { status, stderr } = spawnSync(process.execPath, ["scripts/publish.mjs", join(temp, "out"), join(temp, "site")], {
+    encoding: "utf8",
+    env: { ...process.env, SITE_URL: "https://example.test/" },
+  });
+  expect(status).toBe(1);
+  expect(stderr).toContain("already lists tracedecay-v1.0.0-beta.154");
+  expect(readFileSync(join(temp, "site/registry.json"), "utf8")).toBe(before);
+});

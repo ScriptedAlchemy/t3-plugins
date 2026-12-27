@@ -2,6 +2,7 @@
 // Usage: SITE_URL=<https URL ending in /> node scripts/publish.mjs <build directory> <site directory>
 import { cp, lstat, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
+import { compareVersions } from "./companion-release.ts";
 
 const [build, site] = process.argv.slice(2).map((path) => resolve(path));
 const base = process.env.SITE_URL;
@@ -16,6 +17,16 @@ const MAX_SITE_BYTES = 1_000_000_000;
 const isCompanion = ({ url }) => url.endsWith("/federation-artifacts.json");
 const exists = (path) => stat(path).then(() => true, () => false);
 const registry = JSON.parse(await readFile(join(build, "registry.json"), "utf8"));
+
+// Running an old workflow run again would publish its old build. Only TraceDecay comes from npm.
+const listed = join(site, "registry.json");
+const onSite = (await exists(listed)) ? JSON.parse(await readFile(listed, "utf8")).plugins : [];
+const versionOf = ({ releaseId }) => releaseId.replace("tracedecay-v", "");
+for (const plugin of registry.plugins.filter(({ archives }) => archives)) {
+  const before = onSite.find(({ slug, archives }) => slug === plugin.slug && archives);
+  if (before && compareVersions(versionOf(plugin), versionOf(before)) < 0)
+    throw new Error(`The site already lists ${before.releaseId}, which is newer than ${plugin.releaseId}.`);
+}
 
 // T3 Code warns when a published release ID gets different files. A rebuild for a new plugin API or
 // Effect version is a normal update, so only those may reuse an ID.

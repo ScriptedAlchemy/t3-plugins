@@ -70,10 +70,20 @@ Then add the plugin to [`plugins.json`](plugins.json), which lists what gets bui
 A publisher can build a plugin elsewhere and ship it as one npm package per platform. Its entry in `plugins.json` has `npm` instead of source here:
 
 - `packages` names the package for each platform, and `version` is their shared version.
-- `sha256` is the hash of `federation-artifacts.json`, which is the same in every package and pins every other file. Copy it from the publisher's reviewed record. Never take it from npm.
+- `sha256` is the hash of `federation-artifacts.json`, which is the same in every package and pins every other file. Take it from the publisher's own record, never from npm.
+- `integrity` is optional. It holds the npm integrity of each package, from the same record.
 
-The build downloads the packages, refuses any file that differs, and publishes a copy for T3 Code versions that cannot install from npm. TraceDecay's hashes are in [`companion-pins.json`](https://github.com/ScriptedAlchemy/tracedecay/blob/master/plugin/t3/companion-pins.json). To check an entry, run
+The build downloads the packages, refuses any file that differs, and publishes a copy for T3 Code versions that cannot install from npm.
+
+### TraceDecay releases
+
+New TraceDecay releases need no change here. TraceDecay attaches `t3-companion.json` to a [release](https://github.com/ScriptedAlchemy/tracedecay/releases) after it has verified the npm packages. [A workflow](.github/workflows/companion.yml) checks for one every hour, and at once when TraceDecay sends the `tracedecay-companion-published` event with the release's `tag`. It builds and publishes the site only when the release is new.
+
+Every build uses the newest public release that has this file, prereleases included. The file must name the release and the commit of its tag, and the npm packages must match its hashes. A build never goes back to an older version than the site lists, and it refuses a version whose hash changed. If a check fails, the site stays as it is.
+
+The TraceDecay entry in `plugins.json` is only the oldest version to use, for when no release has the file. You don't need to update it. To point it at the newest release and build that, run
 
 ```sh
+node scripts/companion-release.ts
 T3_API_URL=https://scriptedalchemy.github.io/t3code/t3_api/nightly.json pnpm run build "$(mktemp -d)/out" tracedecay
 ```

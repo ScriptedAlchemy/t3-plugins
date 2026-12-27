@@ -6,6 +6,8 @@ on:
   pull_request:
   schedule:
     - cron: "17 */6 * * *"
+  # companion.yml calls this for a new TraceDecay release.
+  workflow_call:
   workflow_dispatch:
     inputs:
       t3_api_url:
@@ -54,6 +56,11 @@ jobs:
         with:
           node-version: 26
           cache: pnpm
+      # Before any third-party code runs, and the only script here that gets the token.
+      - name: Choose the TraceDecay companion
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/companion-release.ts
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm typecheck
       - run: pnpm test
@@ -110,6 +117,10 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
