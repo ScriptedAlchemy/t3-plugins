@@ -1,0 +1,27 @@
+{
+  "slug": "tracedecay-search",
+  "kind": "feature",
+  "title": "Find symbol",
+  "description": "Search the current checkout for a symbol from the composer. Uses the server’s TraceDecay index.",
+  "publisher": "ScriptedAlchemy",
+  "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/tracedecay-search",
+  "pluginId": "example/tracedecay-search",
+  "releaseId": "symbol-search-v6",
+  "hostApiVersion": "1",
+  "effectVersion": "4.2.0",
+  "sha256": "244491289a8bc5f3aaf2b37e6b5ec50a6d761977d623765431c4bf271e0b64ce",
+  "platforms": [
+    "darwin-arm64",
+    "darwin-x64",
+    "linux-arm64",
+    "linux-x64",
+    "win32-arm64",
+    "win32-x64"
+  ],
+  "url": "tracedecay-search/symbol-search-v6/244491289a8b/package/lock.json",
+  "t3code": {
+    "ref": "v0.1.19-nightly.20261227.518",
+    "apiDigest": "ecd1e865a6be54dbb2d498217041fd5955d7f1bb49699769aa10f0c2c038d0bb"
+  },
+  "publishedAt": "2026-12-27T18:24:01.503Z"
+}

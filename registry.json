@@ -7,6 +7,50 @@
   },
   "plugins": [
     {
+      "slug": "external-history",
+      "kind": "feature",
+      "title": "External history",
+      "description": "Search Claude Code, Pi, OpenCode and Codex conversations on the selected server after opting in.",
+      "publisher": "ScriptedAlchemy",
+      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/external-history",
+      "sha256": "6f49a30ea042786eea5855d6110e1b031084147b2b128380908d92aa6729f95c",
+      "pluginId": "t3/external-history",
+      "releaseId": "history-v1",
+      "hostApiVersion": "1",
+      "effectVersion": "4.2.0",
+      "platforms": [
+        "darwin-arm64",
+        "linux-arm64",
+        "win32-arm64",
+        "darwin-x64",
+        "linux-x64",
+        "win32-x64"
+      ],
+      "url": "external-history/history-v1/6f49a30ea042/federation-artifacts.json"
+    },
+    {
+      "slug": "model-evaluations",
+      "kind": "feature",
+      "title": "Blind model evaluations",
+      "description": "Score finished tasks with an isolated judge and compare results by model, task and project. Off until enabled in Settings → Plugins.",
+      "publisher": "ScriptedAlchemy",
+      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/model-evaluations",
+      "sha256": "3c52fdb3f31258d70827ce23133ccf7edba76b7ef9e079141bd064a000b986a4",
+      "pluginId": "t3/model-evaluations",
+      "releaseId": "model-evaluations-1.0.0",
+      "hostApiVersion": "1",
+      "effectVersion": "4.2.0",
+      "platforms": [
+        "darwin-arm64",
+        "linux-arm64",
+        "win32-arm64",
+        "darwin-x64",
+        "linux-x64",
+        "win32-x64"
+      ],
+      "url": "model-evaluations/model-evaluations-1.0.0/3c52fdb3f312/federation-artifacts.json"
+    },
+    {
       "slug": "skills-library",
       "kind": "feature",
       "title": "Skills library",
@@ -139,6 +183,28 @@
       "url": "composer-layout/composer-layout-v3/ed42f7ef82ed/package/lock.json"
     },
     {
+      "slug": "saved-drafts",
+      "kind": "feature",
+      "title": "Saved drafts",
+      "description": "Keeps drafts across tabs and recovers unconfirmed sends and messages from rewinds.",
+      "publisher": "ScriptedAlchemy",
+      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/saved-drafts",
+      "pluginId": "t3/saved-drafts",
+      "releaseId": "saved-drafts-v2",
+      "hostApiVersion": "1",
+      "effectVersion": "4.2.0",
+      "sha256": "6d93dd341b363e8c0a8e1153ab022468f041740cc637a919d23e39aabf12a767",
+      "platforms": [
+        "darwin-arm64",
+        "darwin-x64",
+        "linux-arm64",
+        "linux-x64",
+        "win32-arm64",
+        "win32-x64"
+      ],
+      "url": "saved-drafts/saved-drafts-v2/6d93dd341b36/package/lock.json"
+    },
+    {
       "slug": "draft-action",
       "kind": "feature",
       "title": "Draft action",
@@ -167,9 +233,9 @@
       "description": "Answers agents' questions about your code (callers, references, impact and tests) and remembers decisions that you tie to files.",
       "publisher": "ScriptedAlchemy",
       "homepage": "https://github.com/ScriptedAlchemy/tracedecay/blob/master/plugin/t3/README.md",
-      "sha256": "d3ad89e86905a3eb5b3416d43fa66005642b0987af5973f03e82843b393c2bb1",
+      "sha256": "69a632885b0212272557936e1a8cdd36c76addfcdd8c57a1f04ca0044b581d17",
       "pluginId": "tracedecay/workspace",
-      "releaseId": "tracedecay-v1.0.0-beta.150",
+      "releaseId": "tracedecay-v1.0.0-beta.152",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
       "platforms": [
@@ -178,30 +244,33 @@
         "win32-x64"
       ],
       "archives": {
-        "darwin-arm64": "https://registry.npmjs.org/@tracedecay/t3-companion-darwin-arm64/-/t3-companion-darwin-arm64-1.0.0-beta.150.tgz",
-        "linux-x64": "https://registry.npmjs.org/@tracedecay/t3-companion-linux-x64-glibc/-/t3-companion-linux-x64-glibc-1.0.0-beta.150.tgz",
-        "win32-x64": "https://registry.npmjs.org/@tracedecay/t3-companion-win32-x64/-/t3-companion-win32-x64-1.0.0-beta.150.tgz"
+        "darwin-arm64": "https://registry.npmjs.org/@tracedecay/t3-companion-darwin-arm64/-/t3-companion-darwin-arm64-1.0.0-beta.152.tgz",
+        "linux-x64": "https://registry.npmjs.org/@tracedecay/t3-companion-linux-x64-glibc/-/t3-companion-linux-x64-glibc-1.0.0-beta.152.tgz",
+        "win32-x64": "https://registry.npmjs.org/@tracedecay/t3-companion-win32-x64/-/t3-companion-win32-x64-1.0.0-beta.152.tgz"
       },
-      "url": "tracedecay/tracedecay-v1.0.0-beta.150/d3ad89e86905/federation-artifacts.json"
+      "url": "tracedecay/tracedecay-v1.0.0-beta.152/69a632885b02/federation-artifacts.json"
     },
     {
       "slug": "tracedecay-search",
       "kind": "feature",
       "title": "Find symbol",
-      "description": "Search the current checkout for a symbol from the composer. Needs a TraceDecay package on the server.",
+      "description": "Search the current checkout for a symbol from the composer. Uses the server’s TraceDecay index.",
       "publisher": "ScriptedAlchemy",
       "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/tracedecay-search",
       "pluginId": "example/tracedecay-search",
-      "releaseId": "symbol-search-v5",
+      "releaseId": "symbol-search-v6",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
-      "sha256": "6d2f9e367befdd840c2a1a176c1bca99b3af0e4ab97ab00030c3d512100c8642",
+      "sha256": "244491289a8bc5f3aaf2b37e6b5ec50a6d761977d623765431c4bf271e0b64ce",
       "platforms": [
         "darwin-arm64",
+        "darwin-x64",
+        "linux-arm64",
         "linux-x64",
+        "win32-arm64",
         "win32-x64"
       ],
-      "url": "tracedecay-search/symbol-search-v5/6d2f9e367bef/package/lock.json"
+      "url": "tracedecay-search/symbol-search-v6/244491289a8b/package/lock.json"
     },
     {
       "slug": "peekaboo",

@@ -12,6 +12,18 @@ pre { overflow-x: auto; padding: 0.75rem; border: 1px solid #8886; border-radius
 <p>Built for <strong>v0.1.19-nightly.20261227.518</strong>. In T3 Code, open <strong>Settings → Plugins</strong>. If your version doesn't have that page, run the commands below on the machine that runs T3 Code, then restart it. Plugins run with full access to that machine.</p>
 <p>Machine-readable list: <a href="registry.json">registry.json</a></p>
 <section>
+<h2>External history</h2>
+<p>Search Claude Code, Pi, OpenCode and Codex conversations on the selected server after opting in.</p>
+<p><small>t3/external-history · history-v1 · darwin-arm64, linux-arm64, win32-arm64, darwin-x64, linux-x64, win32-x64</small></p>
+<pre>t3 plugins feature enable https://scriptedalchemy.github.io/t3-plugins/external-history/history-v1/6f49a30ea042/federation-artifacts.json --manifest-sha256 6f49a30ea042786eea5855d6110e1b031084147b2b128380908d92aa6729f95c</pre>
+</section>
+<section>
+<h2>Blind model evaluations</h2>
+<p>Score finished tasks with an isolated judge and compare results by model, task and project. Off until enabled in Settings → Plugins.</p>
+<p><small>t3/model-evaluations · model-evaluations-1.0.0 · darwin-arm64, linux-arm64, win32-arm64, darwin-x64, linux-x64, win32-x64</small></p>
+<pre>t3 plugins feature enable https://scriptedalchemy.github.io/t3-plugins/model-evaluations/model-evaluations-1.0.0/3c52fdb3f312/federation-artifacts.json --manifest-sha256 3c52fdb3f31258d70827ce23133ccf7edba76b7ef9e079141bd064a000b986a4</pre>
+</section>
+<section>
 <h2>Skills library</h2>
 <p>Share skills across provider accounts on this machine. Turn sharing off in Settings before uninstalling to restore separate folders.</p>
 <p><small>t3/skills-library · skills-library-v1 · darwin-arm64, linux-arm64, win32-arm64, darwin-x64, linux-x64, win32-x64</small></p>
@@ -51,6 +63,13 @@ t3 plugins feature add ./follow --lock-sha256 66a239ec8b01833a22cdee5d399b02b2ed
 t3 plugins feature add ./composer-layout --lock-sha256 ed42f7ef82ed2c0239b7b98d7b50d74a115bf2f9f880c16d0bc8b277fb9df385</pre>
 </section>
 <section>
+<h2>Saved drafts</h2>
+<p>Keeps drafts across tabs and recovers unconfirmed sends and messages from rewinds.</p>
+<p><small>t3/saved-drafts · saved-drafts-v2 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
+<pre>curl -fsSL https://scriptedalchemy.github.io/t3-plugins/saved-drafts/saved-drafts-v2/6d93dd341b36/saved-drafts.tar.gz | tar -xz
+t3 plugins feature add ./saved-drafts --lock-sha256 6d93dd341b363e8c0a8e1153ab022468f041740cc637a919d23e39aabf12a767</pre>
+</section>
+<section>
 <h2>Draft action</h2>
 <p>Sample plugin. Adds a toolbar button that inserts a draft and a check that runs before you send.</p>
 <p><small>t3/draft-action · draft-action-v2 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
@@ -60,15 +79,15 @@ t3 plugins feature add ./draft-action --lock-sha256 f08bb943169d41505cedd843dc1d
 <section>
 <h2>TraceDecay</h2>
 <p>Answers agents' questions about your code (callers, references, impact and tests) and remembers decisions that you tie to files.</p>
-<p><small>tracedecay/workspace · tracedecay-v1.0.0-beta.150 · darwin-arm64, linux-x64, win32-x64</small></p>
-<pre>t3 plugins feature enable https://scriptedalchemy.github.io/t3-plugins/tracedecay/tracedecay-v1.0.0-beta.150/d3ad89e86905/federation-artifacts.json --manifest-sha256 d3ad89e86905a3eb5b3416d43fa66005642b0987af5973f03e82843b393c2bb1</pre>
+<p><small>tracedecay/workspace · tracedecay-v1.0.0-beta.152 · darwin-arm64, linux-x64, win32-x64</small></p>
+<pre>t3 plugins feature enable https://scriptedalchemy.github.io/t3-plugins/tracedecay/tracedecay-v1.0.0-beta.152/69a632885b02/federation-artifacts.json --manifest-sha256 69a632885b0212272557936e1a8cdd36c76addfcdd8c57a1f04ca0044b581d17</pre>
 </section>
 <section>
 <h2>Find symbol</h2>
-<p>Search the current checkout for a symbol from the composer. Needs a TraceDecay package on the server.</p>
-<p><small>example/tracedecay-search · symbol-search-v5 · darwin-arm64, linux-x64, win32-x64</small></p>
-<pre>curl -fsSL https://scriptedalchemy.github.io/t3-plugins/tracedecay-search/symbol-search-v5/6d2f9e367bef/tracedecay-search.tar.gz | tar -xz
-t3 plugins feature add ./tracedecay-search --lock-sha256 6d2f9e367befdd840c2a1a176c1bca99b3af0e4ab97ab00030c3d512100c8642</pre>
+<p>Search the current checkout for a symbol from the composer. Uses the server’s TraceDecay index.</p>
+<p><small>example/tracedecay-search · symbol-search-v6 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
+<pre>curl -fsSL https://scriptedalchemy.github.io/t3-plugins/tracedecay-search/symbol-search-v6/244491289a8b/tracedecay-search.tar.gz | tar -xz
+t3 plugins feature add ./tracedecay-search --lock-sha256 244491289a8bc5f3aaf2b37e6b5ec50a6d761977d623765431c4bf271e0b64ce</pre>
 </section>
 <section>
 <h2>Peekaboo</h2>
