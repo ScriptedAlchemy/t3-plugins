@@ -2,7 +2,7 @@
   "format": 1,
   "name": "T3 Code plugins",
   "t3code": {
-    "ref": "v0.1.19-nightly.20261227.518",
+    "ref": "v0.1.19-nightly.20261227.522",
     "apiDigest": "ecd1e865a6be54dbb2d498217041fd5955d7f1bb49699769aa10f0c2c038d0bb"
   },
   "plugins": [
