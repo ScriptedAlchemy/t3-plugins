@@ -4,7 +4,7 @@ import type { FeaturePluginRelease } from "t3_api/feature-release";
 
 export const identity = {
   pluginId: "t3/tla-ts",
-  releaseId: "tla-ts-v5",
+  releaseId: "tla-ts-v6",
   hostApiVersion: "1",
 } as const;
 

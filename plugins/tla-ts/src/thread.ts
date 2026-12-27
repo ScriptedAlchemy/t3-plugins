@@ -8,6 +8,24 @@ const LABEL = /^[A-Za-z_$][\w$.]{0,63}$/;
 const label = (value: string | undefined, fallback: string) =>
   value !== undefined && LABEL.test(value) ? value : fallback;
 const decoder = new TextDecoder();
+/**
+ * tla-ts limits how many states it explores for an exported class that grows. It adds this constraint to the
+ * generated spec and can finish with success at the limit instead of throwing. Its name is made free, so match
+ * the definition rather than `ClassLimit`.
+ */
+const CLASS_LIMIT = /^([A-Za-z_$][\w$]*) == TLCGet\("level"\) <= 2 \\\/ TLCGet\("distinct"\) <= (\d+) \\\//;
+
+/** The state limit of tla-ts's generated class constraint in this spec, if it added one. */
+function classLimit(config: string, modules: ReadonlyArray<{ readonly text: string }>): number | undefined {
+  const { constraints } = parseConfig(config);
+  for (const { text } of modules) {
+    for (const line of text.split("\n")) {
+      const match = CLASS_LIMIT.exec(line);
+      if (match && constraints.includes(match[1]!)) return Number(match[2]);
+    }
+  }
+  return undefined;
+}
 
 async function verify({ name, revision, bytes }: Source): Promise<ModelResult> {
   if (bytes.length > MAX_MODEL_BYTES) {
@@ -43,6 +61,9 @@ async function verify({ name, revision, bytes }: Source): Promise<ModelResult> {
   if (!result) return stopped(0, 0);
   const { status, violation, distinctStates: states, depth } = result;
   if (status === "success") {
+    // tla 0.0.26+ can finish with success at the class limit instead of throwing as 0.0.25 did.
+    const limit = classLimit(config, compiled.preparedModules);
+    if (limit !== undefined && states > limit) return stopped(states, depth);
     const { invariants, properties, postconditions, checkDeadlock } = parseConfig(config);
     const checks = invariants.length + properties.length + postconditions.length;
     const reason = states === 0 ? "no-states" : checks === 0 && !checkDeadlock && "no-properties";
