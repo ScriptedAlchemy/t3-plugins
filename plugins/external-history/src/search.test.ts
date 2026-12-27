@@ -72,6 +72,29 @@ it.effect("finds deep matches while skipping failed and prefiltered transcripts"
   }),
 );
 
+it.effect("charges failed loads but skips out-of-scope transcripts", () =>
+  Effect.gen(function* () {
+    const excluded = Array.from({ length: 4 }, (_, i) => ({
+      key: String(i),
+      mightMention: Effect.succeed(true),
+      load: Effect.undefined,
+    }));
+    const hit = transcript("hit", ["need.le"]);
+    const page = yield* local(request, [...excluded, hit]);
+    expect(page.matches.map((m) => m.ref.threadId)).toEqual(["hit"]);
+    expect(page.examinedItems).toBe(1);
+    const failed = excluded.map((ref) => ({
+      ...ref,
+      load: Effect.fail({ reason: "limit_exceeded" as const }),
+    }));
+    const limited = yield* local(request, [...failed, hit]);
+    expect(limited.matches).toHaveLength(0);
+    expect(limited.nextCursor).toBeTruthy();
+    const resumed = yield* local({ ...request, cursor: limited.nextCursor! }, [...failed, hit]);
+    expect(resumed.matches).toEqual(page.matches);
+  }),
+);
+
 it.effect("binds native continuations to the request and advances to archives only on opt-in", () =>
   Effect.gen(function* () {
     const phases: boolean[] = [];

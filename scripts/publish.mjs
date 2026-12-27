@@ -9,7 +9,7 @@ if (!build || !site || !base?.endsWith("/")) throw new Error("Set SITE_URL and p
 
 // GitHub Pages allows 1 GB. T3 copies a companion when it installs one, so old copies can go.
 // It loads providers from their URL at every start, so those must stay.
-const KEEP_COMPANION_BUILDS = 3;
+const KEEP_COMPANION_BUILDS = 2;
 
 const isCompanion = ({ url }) => url.endsWith("/federation-artifacts.json");
 const exists = (path) => stat(path).then(() => true, () => false);

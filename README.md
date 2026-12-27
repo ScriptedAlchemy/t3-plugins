@@ -19,7 +19,7 @@ Each build has its own address, `<plugin>/<release>/<digest>/`, and the files th
 - `package/lock.json` for a plugin that is the same on every platform. `web/`, `node/`, and `provider.json` beside `package/` are the unpacked remotes, for Module Federation hosts that load from a URL.
 - `federation-artifacts.json` for a plugin with a build for each platform.
 
-Builds stay online, except that only the three newest are kept for plugins with a build for each platform. T3 Code keeps its own copy after an install.
+For platform-specific plugins, the site keeps the current build and the most recent previous build. T3 Code keeps a local copy after installation. All other builds stay online because clients can load them by URL at startup.
 
 ## Build
 
@@ -51,7 +51,7 @@ pnpm typecheck
 pnpm test
 ```
 
-`pnpm typecheck` downloads the types of `t3_api` first. To refresh them for your editor, run `pnpm types`. `pnpm test` runs the plugin tests with [Rstest](https://rstest.rs), which loads `t3_api` as a Module Federation remote.
+`pnpm typecheck` downloads the types of `t3_api` first. To refresh them for your editor, run `pnpm types`. `pnpm test` runs the plugin tests with [Rstest](https://rstest.rs), which loads `t3_api` as a Module Federation remote. When `T3_API_URL` names a commit on GitHub's file host, as it does in CI, the tests download that API once with Git and load it from this machine.
 
 `pnpm test:app` installs every plugin from `out` into a temporary T3 Code and checks that each one works. Run `pnpm exec playwright install chromium --only-shell` once first. It never touches your own T3 Code, and it uses no paid model. CI runs these tests before it publishes.
 
