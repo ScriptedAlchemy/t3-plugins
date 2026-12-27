@@ -6,4 +6,8 @@ Search Claude Code, Pi, OpenCode and Codex conversations by literal text. Open a
 
 The host chooses the provider home, excludes managed sessions and verifies reads. The search hook receives only the selected source for one request. Like other Node plugins, this code runs with the server's privileges. Install only trusted builds.
 
+To search from the plugin's own page on any client, open **External history** in **Settings → Plugins** and choose **Search external history**. **Continue search** opens the next page, and Back returns to the one before.
+
+If you used this search before it became a plugin, your permission is still saved. Install the plugin and restart to continue.
+
 Turning search off stops subsequent requests. Disabling the plugin and restarting also removes the tool and settings entry. Neither action deletes provider history.

@@ -48,7 +48,7 @@ const isTextBoundary = (text: string, offset: number): boolean =>
     text.charCodeAt(offset) <= 0xdfff
   );
 
-const boundedTextEnd = (text: string, start: number, maxChars: number): number => {
+export const boundedTextEnd = (text: string, start: number, maxChars: number): number => {
   const end = Math.min(text.length, start + maxChars);
   return isTextBoundary(text, end) ? end : end - 1;
 };
