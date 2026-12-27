@@ -1,5 +1,11 @@
 [
   {
+    "slug": "external-history",
+    "kind": "feature",
+    "title": "External history",
+    "description": "Search Claude Code, Pi, OpenCode and Codex conversations on the selected server after opting in."
+  },
+  {
     "slug": "model-evaluations",
     "kind": "feature",
     "title": "Blind model evaluations",
@@ -42,6 +48,12 @@
     "description": "Adds a compact composer and an optional plain-text editor."
   },
   {
+    "slug": "saved-drafts",
+    "kind": "feature",
+    "title": "Saved drafts",
+    "description": "Keeps drafts across tabs and recovers unconfirmed sends and messages from rewinds."
+  },
+  {
     "slug": "draft-action",
     "kind": "feature",
     "title": "Draft action",
@@ -67,8 +79,7 @@
     "slug": "tracedecay-search",
     "kind": "feature",
     "title": "Find symbol",
-    "description": "Search the current checkout for a symbol from the composer. Needs a TraceDecay package on the server.",
-    "platforms": ["darwin-arm64", "linux-x64", "win32-x64"]
+    "description": "Search the current checkout for a symbol from the composer. Uses the server’s TraceDecay index."
   },
   {
     "slug": "peekaboo",
