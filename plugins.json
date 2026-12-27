@@ -1,5 +1,11 @@
 [
   {
+    "slug": "skills-library",
+    "kind": "feature",
+    "title": "Skills library",
+    "description": "Share skills across provider accounts on this machine. Turn sharing off in Settings before uninstalling to restore separate folders."
+  },
+  {
     "slug": "cpa",
     "kind": "provider",
     "title": "CLIProxyAPI",
