@@ -1,0 +1,27 @@
+{
+  "slug": "pstack",
+  "kind": "feature",
+  "title": "pstack",
+  "description": "Adds the pstack skills for planning, building and reviewing code. You choose the models they use in Settings.",
+  "publisher": "ScriptedAlchemy",
+  "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/pstack",
+  "sha256": "2957462f70b7715aeb026e7183fa3561e0639f55c1b42cbd896fa2d91325cb71",
+  "pluginId": "t3/pstack",
+  "releaseId": "pstack-0.16.0-t3code.3",
+  "hostApiVersion": "1",
+  "effectVersion": "4.2.0",
+  "platforms": [
+    "darwin-arm64",
+    "linux-arm64",
+    "win32-arm64",
+    "darwin-x64",
+    "linux-x64",
+    "win32-x64"
+  ],
+  "url": "pstack/pstack-0.16.0-t3code.3/2957462f70b7/federation-artifacts.json",
+  "t3code": {
+    "ref": "v0.1.19-nightly.20261227.484",
+    "apiDigest": "844820af2ba0988667b2b909b87eeab48269025cd4291009d9559eba9a7496d2"
+  },
+  "publishedAt": "2026-12-27T09:53:58.489Z"
+}
