@@ -38,8 +38,11 @@ async function download(version: string, home: string) {
     await rm(join(cache, archive));
     throw Error("SHA256SUMS mismatch for " + archive);
   }
-  await run("tar", ["-xzf", join(cache, archive), "-C", home]);
-  return join(home, name, "t3");
+  // Linux uses a versionless directory for WSL updates. Other archives include the version.
+  const directory = join(home, name);
+  await mkdir(directory);
+  await run("tar", ["-xzf", join(cache, archive), "-C", directory, "--strip-components=1"]);
+  return join(directory, "t3");
 }
 
 /** The t3 executable at T3_BIN, or the release of this version. `home` keeps it away from your own T3 Code. */
