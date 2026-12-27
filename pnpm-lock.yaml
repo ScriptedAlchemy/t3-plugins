@@ -325,10 +325,10 @@ importers:
     devDependencies:
       '@module-federation/rsbuild-plugin':
         specifier: 'catalog:'
-        version: 2.9.7(@rsbuild/core@2.3.10(@module-federation/runtime-tools@2.9.7))(@rspack/core@2.4.0-rc.0(@module-federation/runtime-tools@2.9.7)(@swc/helpers@0.5.24))(typescript@6.0.3)
+        version: 2.9.7(@rsbuild/core@2.3.10(@module-federation/runtime-tools@2.9.7))(@rspack/core@2.4.0-rc.0(@module-federation/runtime-tools@2.9.7)(@swc/helpers@0.5.24))(typescript@7.1.2)
       '@rslib/core':
         specifier: 'catalog:'
-        version: 1.1.4(@module-federation/runtime-tools@2.9.7)(typescript@6.0.3)
+        version: 1.1.4(@module-federation/runtime-tools@2.9.7)(typescript@7.1.2)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -337,7 +337,7 @@ importers:
         version: 4.2.2
       typescript:
         specifier: 'catalog:'
-        version: 6.0.3
+        version: 7.1.2
 
   plugins/follow:
     devDependencies:
@@ -367,10 +367,10 @@ importers:
     devDependencies:
       '@module-federation/rsbuild-plugin':
         specifier: 'catalog:'
-        version: 2.9.7(@rsbuild/core@2.3.10(@module-federation/runtime-tools@2.9.7))(@rspack/core@2.4.0-rc.0(@module-federation/runtime-tools@2.9.7)(@swc/helpers@0.5.24))(typescript@6.0.3)
+        version: 2.9.7(@rsbuild/core@2.3.10(@module-federation/runtime-tools@2.9.7))(@rspack/core@2.4.0-rc.0(@module-federation/runtime-tools@2.9.7)(@swc/helpers@0.5.24))(typescript@7.1.2)
       '@rslib/core':
         specifier: 'catalog:'
-        version: 1.1.4(@module-federation/runtime-tools@2.9.7)(typescript@6.0.3)
+        version: 1.1.4(@module-federation/runtime-tools@2.9.7)(typescript@7.1.2)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -379,7 +379,7 @@ importers:
         version: 4.2.2
       typescript:
         specifier: 'catalog:'
-        version: 6.0.3
+        version: 7.1.2
 
   plugins/peekaboo:
     dependencies:
@@ -459,10 +459,10 @@ importers:
     devDependencies:
       '@module-federation/rsbuild-plugin':
         specifier: 'catalog:'
-        version: 2.9.7(@rsbuild/core@2.3.10(@module-federation/runtime-tools@2.9.7))(@rspack/core@2.4.0-rc.0(@module-federation/runtime-tools@2.9.7)(@swc/helpers@0.5.24))(typescript@6.0.3)
+        version: 2.9.7(@rsbuild/core@2.3.10(@module-federation/runtime-tools@2.9.7))(@rspack/core@2.4.0-rc.0(@module-federation/runtime-tools@2.9.7)(@swc/helpers@0.5.24))(typescript@7.1.2)
       '@rslib/core':
         specifier: 'catalog:'
-        version: 1.1.4(@module-federation/runtime-tools@2.9.7)(typescript@6.0.3)
+        version: 1.1.4(@module-federation/runtime-tools@2.9.7)(typescript@7.1.2)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -477,7 +477,7 @@ importers:
         version: 19.3.1
       typescript:
         specifier: 'catalog:'
-        version: 6.0.3
+        version: 7.1.2
 
   plugins/skills-library:
     dependencies:
@@ -487,10 +487,10 @@ importers:
     devDependencies:
       '@module-federation/rsbuild-plugin':
         specifier: 'catalog:'
-        version: 2.9.7(@rsbuild/core@2.3.10(@module-federation/runtime-tools@2.9.7))(@rspack/core@2.4.0-rc.0(@module-federation/runtime-tools@2.9.7)(@swc/helpers@0.5.24))(typescript@6.0.3)
+        version: 2.9.7(@rsbuild/core@2.3.10(@module-federation/runtime-tools@2.9.7))(@rspack/core@2.4.0-rc.0(@module-federation/runtime-tools@2.9.7)(@swc/helpers@0.5.24))(typescript@7.1.2)
       '@rslib/core':
         specifier: 'catalog:'
-        version: 1.1.4(@module-federation/runtime-tools@2.9.7)(typescript@6.0.3)
+        version: 1.1.4(@module-federation/runtime-tools@2.9.7)(typescript@7.1.2)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -499,7 +499,7 @@ importers:
         version: 4.2.2
       typescript:
         specifier: 'catalog:'
-        version: 6.0.3
+        version: 7.1.2
 
   plugins/tla-ts:
     devDependencies:
