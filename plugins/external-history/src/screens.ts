@@ -211,7 +211,9 @@ const search = Effect.fn("ExternalHistory.searchScreen")(function* (
         ({ label, status, message }) =>
           `${line(label, 60, "History")} · ${message ?? (status === "unavailable" ? "Cannot read" : "Unsupported history format")}`,
       ),
-    ...catalog.unsupported.map(({ label, reason }) => `${label} · ${reason}`),
+    ...[...Map.groupBy(catalog.unsupported, ({ reason }) => reason)].map(
+      ([reason, providers]) => `${providers.map(({ label }) => label).join(", ")} · ${reason}`,
+    ),
   ];
   const unreadSections =
     unread.length === 0

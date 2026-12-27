@@ -97,6 +97,19 @@ test("External history searches a configured home and verifies the original text
     expect(page.matches).toHaveLength(1);
     const evidence = await query({ operation: "read", ref: page.matches[0].ref });
     expect(evidence.text).toEqual("History fixture 🐦");
+
+    const { pluginId, generation, releaseId } = config.featurePlugins.find(
+      (plugin: { pluginId: string }) => plugin.pluginId === "t3/external-history",
+    );
+    const { value } = await rpc(thread, "plugins.invoke", {
+      pluginId, generation, releaseId,
+      operationId: "read-history",
+      operationVersion: "1",
+      scope: { type: "environment", environmentId: thread.scope.environmentId },
+      requestId: randomUUID(),
+      input: { screenId: "search", parameters: { source: source.id, query: "history fixture" } },
+    });
+    expect(JSON.stringify(value)).toContain("History fixture 🐦");
   }));
 
 test("Find symbol says that it needs TraceDecay", () =>
