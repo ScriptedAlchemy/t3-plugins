@@ -58,6 +58,10 @@ const fail = (message: string) => {
 };
 
 async function checkReader(host: string, ref: string) {
+  if (!(await git(host, "ls-tree", "--name-only", "HEAD", "--", hostReader)).trim()) {
+    console.log(`${ref} has no bundled CPA reader to compare.`);
+    return;
+  }
   const path = "plugins/cpa/src/usage.ts";
   const ours = behavior(path, await readFile(join(root, path), "utf8"));
   const theirs = behavior(hostReader, await git(host, "show", `HEAD:${hostReader}`));
