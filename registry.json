@@ -101,9 +101,9 @@
       "description": "Adds the pstack skills for planning, building and reviewing code. You choose the models they use in Settings.",
       "publisher": "ScriptedAlchemy",
       "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/pstack",
-      "sha256": "206876d8f47bf9445c9283178935429a04f7b0502ea341142675829efc953949",
+      "sha256": "a8bc04a7a052062d29c5878e2a9f6838457d5ab14ca80ce33e6eff4fa0a02f19",
       "pluginId": "t3/pstack",
-      "releaseId": "pstack-0.16.0-t3code.5",
+      "releaseId": "pstack-0.16.0-t3code.6",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
       "platforms": [
@@ -114,7 +114,7 @@
         "linux-x64",
         "win32-x64"
       ],
-      "url": "pstack/pstack-0.16.0-t3code.5/206876d8f47b/federation-artifacts.json"
+      "url": "pstack/pstack-0.16.0-t3code.6/a8bc04a7a052/federation-artifacts.json"
     },
     {
       "slug": "pr-lens",
