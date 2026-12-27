@@ -19,7 +19,7 @@ Each build has its own address, `<plugin>/<release>/<digest>/`, and the files th
 - `package/lock.json` for a plugin that is the same on every platform. `web/`, `node/`, and `provider.json` beside `package/` are the unpacked remotes, for Module Federation hosts that load from a URL.
 - `federation-artifacts.json` for a plugin with a build for each platform.
 
-Builds stay online, except that only the three newest are kept for plugins with a build for each platform. T3 Code keeps its own copy after an install.
+For platform-specific plugins, the site keeps the current build and the most recent previous build. T3 Code keeps a local copy after installation. All other builds stay online because clients can load them by URL at startup.
 
 ## Build
 
