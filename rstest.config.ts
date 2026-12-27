@@ -2,13 +2,16 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { federation } from "@module-federation/rstest";
 import { defineConfig } from "@rstest/core";
-import { apiUrl, nodeManifest } from "./t3-api.ts";
+import { apiUrl } from "./t3-api.ts";
+import { localApi } from "./test/local-api.ts";
 
+const testApi = await localApi(apiUrl);
+const nodeManifest = `${testApi}/node/mf-manifest.json`;
 const api: { shared: { name: string; version: string }[] } = await (await fetch(nodeManifest)).json();
 
 const limitRequests = pathToFileURL(join(import.meta.dirname, "test/limit-requests.ts")).href;
 // Test workers inherit this.
-process.env.T3_API_URL = apiUrl;
+process.env.T3_API_URL = testApi;
 
 export default defineConfig({
   include: ["plugins/*/{src,test}/**/*.test.ts", "scripts/**/*.test.ts"],

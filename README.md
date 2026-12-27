@@ -51,7 +51,7 @@ pnpm typecheck
 pnpm test
 ```
 
-`pnpm typecheck` downloads the types of `t3_api` first. To refresh them for your editor, run `pnpm types`. `pnpm test` runs the plugin tests with [Rstest](https://rstest.rs), which loads `t3_api` as a Module Federation remote.
+`pnpm typecheck` downloads the types of `t3_api` first. To refresh them for your editor, run `pnpm types`. `pnpm test` runs the plugin tests with [Rstest](https://rstest.rs), which loads `t3_api` as a Module Federation remote. When `T3_API_URL` names a commit on GitHub's file host, as it does in CI, the tests download that API once with Git and load it from this machine.
 
 `pnpm test:app` installs every plugin from `out` into a temporary T3 Code and checks that each one works. Run `pnpm exec playwright install chromium --only-shell` once first. It never touches your own T3 Code, and it uses no paid model. CI runs these tests before it publishes.
 
