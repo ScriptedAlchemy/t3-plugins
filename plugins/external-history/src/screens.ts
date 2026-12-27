@@ -145,7 +145,11 @@ const resultSections = Effect.fn("ExternalHistory.results")(function* (
               ? [
                   {
                     kind: "text",
-                    text: more ? "No matches yet. There is more to search." : "No more matches found.",
+                    text: more
+                      ? "No matches yet. There is more to search."
+                      : request.cursor === undefined
+                        ? "No matches found."
+                        : "No more matches found.",
                     tone: "muted",
                   },
                 ]
