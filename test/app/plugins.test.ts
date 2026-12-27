@@ -120,7 +120,11 @@ test("pstack offers its model roles and serves its skill pack for this project",
     );
     const { pluginId, generation, releaseId } = pstack;
     expect(pstack.modelRoles).toEqual(modelRoles);
-    expect(pstack.skillPack).toEqual({ prefix: "pstack", operationId: "pstack-pack" });
+    expect(pstack.skillPack).toEqual({
+      prefix: "pstack",
+      operationId: "pstack-pack",
+      replacesNative: ["codex", "claude"],
+    });
     const { environmentId, projectId } = thread.scope;
     const read = async (offset: number | null) => {
       const result = await rpc(thread, "plugins.invoke", {

@@ -6,7 +6,7 @@ This plugin supplies the pstack skills and 17 model roles. A skill names a role 
 2. Choose a skill such as `pstack:architect` in the composer.
 3. To change the models, open **Settings → Plugins → pstack**, or run `$pstack:setup-pstack` for suggestions. This is optional.
 
-If the plugin is missing or disabled, T3 Code offers no pstack skills. This release needs a T3 Code version that supports plugin model roles. An older version keeps the pstack release it has.
+If the plugin is missing or disabled, T3 Code offers no pstack skills. When the pack is active, T3 Code disables duplicate native pstack plugins for Codex and Claude at launch. Other native plugins keep their settings. This release needs a host that supports the skill pack’s `replacesNative` declaration. An older version keeps the pstack release it has.
 
 ## Change the pack
 
