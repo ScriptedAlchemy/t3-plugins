@@ -37,8 +37,8 @@ async function download(commit: string, path: string) {
 }
 
 /**
- * Serves an API that is pinned to a commit on GitHub's file host from this process. Every test file loads
- * over 200 files of it, and GitHub answers so many requests with 429. Other addresses are used as they are.
+ * Serves an API that is pinned to a commit on GitHub's file host from this process. Every test file and
+ * plugin build loads many files of it, and GitHub answers so many requests with 429 or 503. Other addresses are used as they are.
  */
 export async function localApi(url: string) {
   const [, commit, path] = pinned.exec(url) ?? [];

@@ -6,7 +6,7 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
-import { apiUrl, loadApi } from "../t3-api.ts";
+import { loadApi, nodeApiUrl } from "../t3-api.ts";
 import { type NpmCompanion, type Release, fetchCompanion } from "./companion.ts";
 import { resolveT3 } from "./t3.ts";
 
@@ -36,7 +36,7 @@ const { release: t3code } = await loadApi("build");
 const home = await mkdtemp(join(tmpdir(), "t3-plugins-"));
 const env = { ...process.env, HOME: home, T3CODE_HOME: home };
 // Every plugin must see the same API, even if a nightly is published during the build.
-const buildEnv = { ...process.env, T3_API_URL: apiUrl };
+const buildEnv = { ...process.env, T3_API_URL: await nodeApiUrl() };
 
 const allPlatforms = ["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64", "win32-arm64", "win32-x64"];
 const readJson = async (path: string) => JSON.parse(await readFile(path, "utf8"));

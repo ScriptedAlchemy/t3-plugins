@@ -2,10 +2,9 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { federation } from "@module-federation/rstest";
 import { defineConfig } from "@rstest/core";
-import { apiUrl } from "./t3-api.ts";
-import { localApi } from "./test/local-api.ts";
+import { nodeApiUrl } from "./t3-api.ts";
 
-const testApi = await localApi(apiUrl);
+const testApi = await nodeApiUrl();
 const nodeManifest = `${testApi}/node/mf-manifest.json`;
 const api: { shared: { name: string; version: string }[] } = await (await fetch(nodeManifest)).json();
 

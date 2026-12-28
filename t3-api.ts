@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { createInstance } from "@module-federation/runtime";
+import { localApi } from "./local-api.ts";
 
 async function runningApp() {
   const file = join(process.env.T3CODE_HOME || join(homedir(), ".t3"), "userdata/server-runtime.json");
@@ -39,10 +40,11 @@ export const apiUrl = base.replace(/\/$/, "");
 const nodeManifest = `${apiUrl}/node/mf-manifest.json`;
 await get(nodeManifest);
 
-const host = createInstance({
-  name: "plugin_build",
-  remotes: [{ name: "t3_api", entry: nodeManifest }],
-});
+let local: Promise<string> | undefined;
+/** The address to load node/ from. An API pinned on GitHub is served from this process, without web/. */
+export const nodeApiUrl = () => (local ??= localApi(apiUrl));
+
+let host: ReturnType<typeof createInstance> | undefined;
 
 interface Api {
   readonly build: typeof import("t3_api/build");
@@ -50,6 +52,8 @@ interface Api {
 }
 /** Loads a module of t3_api into this process. */
 export async function loadApi<Name extends keyof Api>(name: Name): Promise<Api[Name]> {
+  const entry = `${await nodeApiUrl()}/node/mf-manifest.json`;
+  host ??= createInstance({ name: "plugin_build", remotes: [{ name: "t3_api", entry }] });
   const module = await host.loadRemote<Api[Name]>(`t3_api/${name}`);
   if (!module) throw new Error(`${nodeManifest} has no ${name} module.`);
   return module;
