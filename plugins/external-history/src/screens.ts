@@ -25,6 +25,8 @@ type Match = HistoryPage["matches"][number];
 const MAX_VIEW_BYTES = 60_000;
 // The host ends a read after 30 seconds, and one provider page can take a few of them.
 const SEARCH_MS = 12_000;
+// A client that follows `continues` can stop between answers, so it gets them often.
+const STEP_MS = 1_500;
 const READ_CHARS = 12_000;
 const PARAMETER_CHARS = 4_096;
 const MAX_SOURCES = 32;
@@ -90,6 +92,7 @@ const evidenceLink = (match: Match, query: string): PluginScreenItem => ({
   parameters: {
     source: match.ref.sourceId,
     thread: match.ref.threadId,
+    item: match.itemId,
     digest: match.ref.digest,
     ...split("at", match.ref.readCursor),
   },
@@ -100,6 +103,7 @@ const findPage = Effect.fn("ExternalHistory.findPage")(function* (
   query: Runner,
   request: HistoryQuery,
   examinedBefore: number,
+  budgetMs: number,
 ) {
   const started = yield* Clock.currentTimeMillis;
   let cursor = request.cursor;
@@ -108,7 +112,7 @@ const findPage = Effect.fn("ExternalHistory.findPage")(function* (
     const page = yield* query({ ...request, ...(cursor === undefined ? {} : { cursor }) });
     if (page.operation !== "search") return yield* Effect.fail({ reason: "unavailable" as const });
     const done = page.matches.length > 0 || page.nextCursor === null;
-    if (done || (yield* Clock.currentTimeMillis) - started > SEARCH_MS)
+    if (done || (yield* Clock.currentTimeMillis) - started > budgetMs)
       return { page, cursor, before: examined, after: examined + page.examinedItems };
     examined += page.examinedItems;
     cursor = page.nextCursor;
@@ -124,9 +128,10 @@ const resultSections = Effect.fn("ExternalHistory.results")(function* (
   parameters: PluginScreenParameters,
   request: HistoryQuery,
   form: PluginScreenView["sections"],
+  canContinue: boolean,
 ) {
   const { page, cursor, before, after } = yield* explain(
-    findPage(query, request, count(parameters, "seen")),
+    findPage(query, request, count(parameters, "seen"), canContinue ? STEP_MS : SEARCH_MS),
   );
   const skip = count(parameters, "skip");
   const matches = page.matches.slice(skip);
@@ -134,7 +139,19 @@ const resultSections = Effect.fn("ExternalHistory.results")(function* (
     const here = skip + shown < page.matches.length;
     const next = here ? cursor : page.nextCursor;
     const more = here || page.nextCursor !== null;
+    const rest = {
+      source: request.sourceId,
+      query: request.query,
+      directory: request.filterCwd ?? "",
+      archived: request.includeArchived === true,
+      seen: String(here ? before : after),
+      ...(here ? { skip: String(skip + shown) } : {}),
+      ...split("cursor", next ?? ""),
+    };
+    // Only a scan without a match goes on by itself. After a match, the user asks for more.
+    const scanning = canContinue && more && matches.length === 0;
     return {
+      ...(scanning ? { continues: rest } : {}),
       sections: [
         ...form,
         {
@@ -147,7 +164,8 @@ const resultSections = Effect.fn("ExternalHistory.results")(function* (
                     kind: "text",
                     text: more
                       ? "No matches yet. There is more to search."
-                      : request.cursor === undefined
+                      : // The form is only on the first page, which has had no match so far.
+                        request.cursor === undefined || form.length > 0
                         ? "No matches found."
                         : "No more matches found.",
                     tone: "muted",
@@ -155,7 +173,7 @@ const resultSections = Effect.fn("ExternalHistory.results")(function* (
                 ]
               : matches.slice(0, shown).map((match) => evidenceLink(match, request.query)),
         },
-        ...(more
+        ...(more && !scanning
           ? [
               {
                 items: [
@@ -163,15 +181,7 @@ const resultSections = Effect.fn("ExternalHistory.results")(function* (
                     kind: "link" as const,
                     label: "Continue search",
                     screenId: screens.results,
-                    parameters: {
-                      source: request.sourceId,
-                      query: request.query,
-                      directory: request.filterCwd ?? "",
-                      archived: request.includeArchived === true,
-                      seen: String(here ? before : after),
-                      ...(here ? { skip: String(skip + shown) } : {}),
-                      ...split("cursor", next ?? ""),
-                    },
+                    parameters: rest,
                   },
                 ],
               },
@@ -202,6 +212,7 @@ const searchRequest = (parameters: PluginScreenParameters, cursor: string) => {
 const search = Effect.fn("ExternalHistory.searchScreen")(function* (
   query: Runner,
   parameters: PluginScreenParameters,
+  canContinue: boolean,
 ) {
   const catalog = yield* explain(query({ operation: "sources", catalogVersion: 2 }));
   if (catalog.operation !== "sources") return yield* problem(failures.unavailable);
@@ -291,9 +302,12 @@ const search = Effect.fn("ExternalHistory.searchScreen")(function* (
   ];
   if (words === "") return { sections: [...form, ...unreadSections] } satisfies PluginScreenView;
   if (words.length > 256) return yield* problem("Search for at most 256 characters.");
+  // A continued search carries its cursor, which only its own source can read.
+  const cursor = join("cursor", parameters);
+  if (cursor && source.id !== text(parameters, "source")) return yield* problem(failures.missing);
   return yield* resultSections(
     query,
-    {},
+    cursor ? parameters : {},
     searchRequest(
       {
         source: source.id,
@@ -301,9 +315,10 @@ const search = Effect.fn("ExternalHistory.searchScreen")(function* (
         directory: source.capabilities.cwdFilter ? text(parameters, "directory") : "",
         archived: source.capabilities.archived && parameters["archived"] === true,
       },
-      "",
+      cursor,
     ),
     form,
+    canContinue,
   );
 });
 
@@ -330,7 +345,18 @@ const evidence = Effect.fn("ExternalHistory.evidenceScreen")(function* (
         {
           title: roles[page.role],
           footer: `Characters ${first.toLocaleString("en")}–${end.toLocaleString("en")} of ${page.totalChars.toLocaleString("en")}`,
-          items: [{ kind: "text", text: page.text || "This message is empty." }],
+          items: [
+            // A link from before this release names no item.
+            {
+              kind: "text",
+              text: [
+                `Thread ${ref.threadId}`,
+                ...(text(parameters, "item") ? [`Item ${text(parameters, "item")}`] : []),
+              ].join(" · "),
+              tone: "muted",
+            },
+            { kind: "text", text: page.text || "This message is empty." },
+          ],
         },
         ...(page.nextTextOffset === null
           ? []
@@ -356,7 +382,12 @@ const evidence = Effect.fn("ExternalHistory.evidenceScreen")(function* (
 export const read = Effect.fn("ExternalHistory.screen")(function* ({
   screenId,
   parameters,
-}: PluginScreenRequest) {
+  canContinue: asked,
+}: PluginScreenRequest): Effect.fn.Return<
+  PluginScreenView,
+  { readonly message: string }
+> {
+  const canContinue = asked === true;
   const query = yield* FeatureHistory;
   if (!query) return yield* problem(failures.unavailable);
   if (screenId === screens.evidence) return yield* evidence(query, parameters);
@@ -366,6 +397,7 @@ export const read = Effect.fn("ExternalHistory.screen")(function* ({
       parameters,
       searchRequest(parameters, join("cursor", parameters)),
       [],
+      canContinue,
     );
-  return yield* search(query, parameters);
+  return yield* search(query, parameters, canContinue);
 });

@@ -6,7 +6,9 @@ Search Claude Code, Pi, OpenCode and Codex conversations by literal text. Open a
 
 The host chooses the provider home, excludes managed sessions and verifies reads. The search hook receives only the selected source for one request. Like other Node plugins, this code runs with the server's privileges. Install only trusted builds.
 
-To search from the plugin's own page on any client, open **External history** in **Settings → Plugins** and choose **Search external history**. **Continue search** opens the next page, and Back returns to the one before.
+To search from the plugin's own page on any client, open **External history** in **Settings → Plugins** and choose **Search external history**. While it scans past conversations without a match, **Stop** ends the search and keeps the count, and **Resume** goes on from there. After a match, **Continue search** opens the next page, and Back returns to the one before. A message shows its thread and item IDs.
+
+**Stop** and **Resume** need a T3 Code version that supports them, on the server and the client. With an older one, a search scans for up to 12 seconds and then offers **Continue search**.
 
 If you used this search before it became a plugin, your permission is still saved. Install the plugin and restart to continue.
 
