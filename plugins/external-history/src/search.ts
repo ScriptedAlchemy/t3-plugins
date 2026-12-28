@@ -3,15 +3,26 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type { HistoryPage, HistorySearch } from "t3_api/feature-server";
 
-const SearchCursor = Schema.Struct({
-  v: Schema.Literal(3),
+const searchPosition = {
   sourceId: Schema.String,
   query: Schema.String,
   filterCwd: Schema.NullOr(Schema.String),
   listingDigest: Schema.String,
-  afterKey: Schema.NullOr(Schema.String),
   itemOffset: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   version: Schema.NullOr(Schema.String),
+};
+// Clients can decode cursors, and only loading a transcript shows whether it is excluded.
+// The position in the digested listing identifies it without giving its key.
+const SearchCursor = Schema.Struct({
+  v: Schema.Literal(4),
+  ...searchPosition,
+  index: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+});
+// Saved links from history-v3 and earlier.
+const KeyedSearchCursor = Schema.Struct({
+  v: Schema.Literal(3),
+  ...searchPosition,
+  afterKey: Schema.NullOr(Schema.String),
 });
 const ReadCursor = Schema.Struct({
   v: Schema.Literal(2),
@@ -20,7 +31,9 @@ const ReadCursor = Schema.Struct({
   version: Schema.String,
   itemId: Schema.String,
 });
-const decodeSearchCursor = Schema.decodeUnknownEffect(Schema.fromJsonString(SearchCursor));
+const decodeSearchCursor = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(Schema.Union([SearchCursor, KeyedSearchCursor])),
+);
 const encodeSearchCursor = Schema.encodeSync(Schema.fromJsonString(SearchCursor));
 
 const encodeReadCursor = Schema.encodeSync(Schema.fromJsonString(ReadCursor));
@@ -83,23 +96,26 @@ export const local: HistorySearch["local"] = Effect.fn("ExternalHistory.searchLo
     if (cursor && cursor.listingDigest !== listingDigest)
       return yield* Effect.fail({ reason: "changed" as const });
     const first =
-      cursor?.afterKey == null ? 0 : refs.findIndex((ref) => ref.key === cursor.afterKey);
+      cursor?.v === 4
+        ? cursor.index
+        : cursor?.afterKey == null
+          ? 0
+          : refs.findIndex((ref) => ref.key === cursor.afterKey);
     if (first < 0) return yield* Effect.fail({ reason: "changed" as const });
-    const cursorAt = (index: number, itemOffset: number, version: string | null) => {
-      const ref = refs[index];
-      return ref
+    if (cursor && first >= refs.length) return yield* Effect.fail(invalidCursor());
+    const cursorAt = (index: number, itemOffset: number, version: string | null) =>
+      index < refs.length
         ? encodeSearchCursor({
-            v: 3,
+            v: 4,
             sourceId: input.sourceId,
             query: input.query,
             filterCwd: input.filterCwd ?? null,
             listingDigest,
-            afterKey: ref.key,
+            index,
             itemOffset,
             version,
           })
         : null;
-    };
     const pattern = new RegExp(input.query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "iu");
     const matches: Array<HistoryPage["matches"][number]> = [];
     let examinedItems = 0;

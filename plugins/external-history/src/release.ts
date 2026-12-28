@@ -2,7 +2,7 @@ import type { FeaturePluginRelease } from "t3_api/feature-release";
 
 export const identity = {
   pluginId: "t3/external-history",
-  releaseId: "history-v3",
+  releaseId: "history-v4",
   hostApiVersion: "1",
 } as const;
 
