@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { expect, it } from "#test/effect";
 import * as Effect from "effect/Effect";
 import type { HistoryTranscript } from "t3_api/feature-server";
@@ -92,6 +93,55 @@ it.effect("charges failed loads but skips out-of-scope transcripts", () =>
     expect(limited.nextCursor).toBeTruthy();
     const resumed = yield* local({ ...request, cursor: limited.nextCursor! }, [...failed, hit]);
     expect(resumed.matches).toEqual(page.matches);
+  }),
+);
+
+it.effect("continues past an excluded transcript without naming it, also from a saved v3 link", () =>
+  Effect.gen(function* () {
+    const excluded = {
+      key: "t3-owned.jsonl",
+      mightMention: Effect.succeed(true),
+      load: Effect.undefined,
+    };
+    const last = transcript("last", ["need.le"]);
+    const crowded = (count: number) =>
+      transcript(
+        "crowded",
+        Array.from({ length: count }, () => "need.le"),
+      );
+    const heavy = transcript("heavy", ["x".repeat(4_000_000)]);
+    for (const [refs, expected] of [
+      [[crowded(20), excluded, last], ["last:0"]],
+      [[crowded(21), excluded, last], ["crowded:20", "last:0"]],
+      [[heavy, excluded, last], ["last:0"]],
+    ] as const) {
+      const { nextCursor } = yield* local(request, refs);
+      expect(nextCursor).toBeTruthy();
+      expect(nextCursor).not.toContain(excluded.key);
+      const next = yield* local({ ...request, cursor: nextCursor! }, refs);
+      expect(next.matches.map((m) => m.ref.threadId + ":" + m.itemId)).toEqual(expected);
+      expect(next.nextCursor).toBeNull();
+    }
+
+    const refs = [crowded(20), excluded, last];
+    const saved = JSON.stringify({
+      v: 3,
+      sourceId: request.sourceId,
+      query: request.query,
+      filterCwd: null,
+      listingDigest: createHash("sha256")
+        .update(JSON.stringify(refs.map((ref) => ref.key)))
+        .digest("hex"),
+      afterKey: excluded.key,
+      itemOffset: 0,
+      version: null,
+    });
+    const resumed = yield* local({ ...request, cursor: saved }, refs);
+    expect(resumed.matches.map((m) => m.ref.threadId)).toEqual(["last"]);
+    const changed = yield* local({ ...request, cursor: saved }, refs.toReversed()).pipe(
+      Effect.flip,
+    );
+    expect(changed.reason).toBe("changed");
   }),
 );
 
