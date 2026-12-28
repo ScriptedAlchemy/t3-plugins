@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { expect, it } from "#test/effect";
+import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
-import type { HistoryTranscript } from "t3_api/feature-server";
+import type { HistoryFailure, HistoryPage, HistoryTranscript } from "t3_api/feature-server";
 import { local, native } from "./search.ts";
 
 const request = { operation: "search", sourceId: "local", query: "need.le" } as const;
@@ -169,5 +170,114 @@ it.effect("binds native continuations to the request and advances to archives on
       list: () => Effect.succeed({ threads: [], nextCursor: '"'.repeat(9000) }),
     }).pipe(Effect.flip);
     expect(overflow.reason).toBe("limit_exceeded");
+  }),
+);
+
+class NativeHistoryError extends Data.TaggedError("ProviderNativeHistoryError")<{
+  readonly operation: "items";
+  readonly reason: Exclude<HistoryFailure["reason"], "disabled">;
+}> {}
+
+it.effect("skips a Codex conversation it cannot read, but not a source it cannot read", () =>
+  Effect.gen(function* () {
+    const thread = (nativeThreadId: string) => ({
+      nativeThreadId,
+      cwd: "/project",
+      title: nativeThreadId,
+      preview: "",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      source: "cli",
+      originator: null,
+      ephemeral: false,
+    });
+    const fail = (reason: NativeHistoryError["reason"]) =>
+      Effect.fail(new NativeHistoryError({ operation: "items", reason }));
+    /** "" is a page whose only thread the host left out. "half" breaks after its first page. */
+    const reader = (
+      active: readonly string[],
+      archived: readonly string[] = [],
+    ): Parameters<typeof native>[1] => ({
+      list: (isArchived, cursor) => {
+        const ids = isArchived ? archived : active;
+        const at = Number(cursor ?? 0);
+        return Effect.succeed({
+          threads: ids[at] ? [thread(ids[at])] : [],
+          nextCursor: at + 1 < ids.length ? String(at + 1) : null,
+        });
+      },
+      items: (id, cursor) => {
+        if (id.startsWith("old") || cursor !== null) return fail("unsupported");
+        if (id === "denied") return fail("unavailable");
+        return Effect.succeed({
+          thread: thread(id),
+          items: [
+            {
+              nativeThreadId: id,
+              nativeTurnId: "turn",
+              nativeItemId: "item",
+              kind: "userMessage",
+              role: "user" as const,
+              status: null,
+              createdAt: null,
+              digest: "digest",
+              readCursor: "read",
+              text: "need.le",
+              textOffset: 0,
+              totalChars: 7,
+              truncated: false,
+              match: { start: 0, end: 7 },
+            },
+          ],
+          examinedItems: 1,
+          nextCursor: id === "half" ? "more" : null,
+        });
+      },
+    });
+    const run = Effect.fn(function* (
+      source: ReturnType<typeof reader>,
+      includeArchived = false,
+      saved?: string,
+    ) {
+      const found: string[] = [];
+      const visited = new Set<string>();
+      let cursor: string | null | undefined = saved;
+      for (;;) {
+        const result: HistoryPage | HistoryFailure = yield* native(
+          { ...request, includeArchived, ...(cursor ? { cursor } : {}) },
+          source,
+        ).pipe(Effect.catch(Effect.succeed));
+        if ("reason" in result) return [...found, result.reason];
+        found.push(...result.matches.map((match) => match.ref.threadId));
+        cursor = result.nextCursor;
+        if (cursor === null) return found;
+        // Every page must move on, or a client would follow the same link for ever.
+        expect(visited).not.toContain(cursor);
+        visited.add(cursor);
+      }
+    });
+
+    expect(yield* run(reader(["old", "a", "old-2", "", "b", "old-3"]))).toEqual(["a", "b"]);
+    expect(yield* run(reader(["old"], ["old-2", "z"]), true)).toEqual(["z"]);
+    expect(yield* run(reader(["a"], ["old"]), true)).toEqual(["a"]);
+    expect(yield* run(reader(["", "old", "old-2", ""], ["old-3"]), true)).toEqual(["unsupported"]);
+    expect(yield* run(reader(["", ""]))).toEqual([]);
+    expect(yield* run(reader(["old", "denied", "a"]))).toEqual(["unavailable"]);
+    expect(yield* run(reader(["half", "a"]))).toEqual(["half", "unsupported"]);
+
+    // Saved by history-v5 or earlier after it read "a". Only older conversations are left.
+    const saved = JSON.stringify({
+      version: 1,
+      sourceId: request.sourceId,
+      query: request.query,
+      filterCwd: null,
+      includeArchived: false,
+      archived: false,
+      listCursor: "1",
+      threadId: null,
+      itemCursor: null,
+    });
+    expect(yield* run(reader(["a", "old", "old-2"]), false, saved)).toEqual([]);
+    expect(yield* run(reader(["a", "old", "b"]), false, saved)).toEqual(["b"]);
   }),
 );
