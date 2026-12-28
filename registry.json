@@ -13,9 +13,9 @@
       "description": "Search Claude Code, Pi, OpenCode and Codex conversations on the selected server after opting in.",
       "publisher": "ScriptedAlchemy",
       "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/external-history",
-      "sha256": "13a45d3d9c020cef9e1dac8c1ad99716f07a0ef7f3afca2d6fc2db419b9af410",
+      "sha256": "744de8f6f647abd6d32404099164a45cabf9fd9a09a36f175d7b59c1c365711d",
       "pluginId": "t3/external-history",
-      "releaseId": "history-v3",
+      "releaseId": "history-v4",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
       "platforms": [
@@ -26,7 +26,7 @@
         "linux-x64",
         "win32-x64"
       ],
-      "url": "external-history/history-v3/13a45d3d9c02/federation-artifacts.json"
+      "url": "external-history/history-v4/744de8f6f647/federation-artifacts.json"
     },
     {
       "slug": "model-evaluations",
@@ -101,9 +101,9 @@
       "description": "Adds the pstack skills for planning, building and reviewing code. You choose the models they use in Settings.",
       "publisher": "ScriptedAlchemy",
       "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/pstack",
-      "sha256": "a8bc04a7a052062d29c5878e2a9f6838457d5ab14ca80ce33e6eff4fa0a02f19",
+      "sha256": "73873c1923dc51427ebab04737ccecac34495bf4ecd4c3b54164e82926e7ba32",
       "pluginId": "t3/pstack",
-      "releaseId": "pstack-0.16.0-t3code.6",
+      "releaseId": "pstack-0.16.0-t3code.7",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
       "platforms": [
@@ -114,7 +114,7 @@
         "linux-x64",
         "win32-x64"
       ],
-      "url": "pstack/pstack-0.16.0-t3code.6/a8bc04a7a052/federation-artifacts.json"
+      "url": "pstack/pstack-0.16.0-t3code.7/73873c1923dc/federation-artifacts.json"
     },
     {
       "slug": "pr-lens",
