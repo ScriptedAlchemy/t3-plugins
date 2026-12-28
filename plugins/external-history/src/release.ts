@@ -3,7 +3,7 @@ import en from "./messages/en.json" with { type: "json" };
 
 export const identity = {
   pluginId: "t3/external-history",
-  releaseId: "history-v5",
+  releaseId: "history-v6",
   hostApiVersion: "1",
 } as const;
 
