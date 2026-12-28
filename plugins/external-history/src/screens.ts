@@ -14,14 +14,19 @@ import {
   type HistoryQuery,
 } from "t3_api/feature-server";
 import { boundedTextEnd } from "./search.ts";
+import { type Say, speak } from "./messages.ts";
 import { readHistory, screens } from "./release.ts";
 
 export const readHistoryOperation = defineFeatureScreenOperation(readHistory);
 
 type Runner = NonNullable<typeof FeatureHistory.Service>;
 type Match = HistoryPage["matches"][number];
-// T3 Code that cannot follow steps has neither field in its API types, and never sends `canContinue`.
-type ScreenRequest = PluginScreenRequest & { readonly canContinue?: true };
+// Older T3 Code has none of these fields in its API types, and never sends `canContinue` or `locale`.
+type ScreenRequest = PluginScreenRequest & {
+  readonly canContinue?: true;
+  /** The language the client shows, such as "pt-BR". */
+  readonly locale?: string;
+};
 type ScreenView = PluginScreenView & { readonly continues?: PluginScreenParameters };
 
 // The host refuses an answer over 64 KB. This leaves room for its envelope.
@@ -34,19 +39,18 @@ const READ_CHARS = 12_000;
 const PARAMETER_CHARS = 4_096;
 const MAX_SOURCES = 32;
 
-const failures: Record<HistoryFailure["reason"], string> = {
-  disabled:
-    "External history search is off for this environment. Turn on “Allow external history search” first.",
-  unavailable: "This history can't be read right now. Try again.",
-  unsupported: "This history uses a format or filter that can't be read here.",
-  missing: "This history or message is no longer available.",
-  changed: "The conversations changed. Search again.",
-  invalid_cursor: "This page no longer matches the search. Search again.",
-  limit_exceeded: "This conversation is too large to read.",
-};
+const failures = {
+  disabled: "searchOff",
+  unavailable: "unavailable",
+  unsupported: "unsupported",
+  missing: "missing",
+  changed: "changed",
+  invalid_cursor: "invalidCursor",
+  limit_exceeded: "conversationTooLarge",
+} as const satisfies Record<HistoryFailure["reason"], Parameters<Say>[0]>;
 const problem = (message: string) => Effect.fail({ message });
-const explain = <A>(effect: Effect.Effect<A, HistoryFailure>) =>
-  effect.pipe(Effect.mapError(({ reason }) => ({ message: failures[reason] })));
+const explain = <A>(say: Say, effect: Effect.Effect<A, HistoryFailure>) =>
+  effect.pipe(Effect.mapError(({ reason }) => ({ message: say(failures[reason]) })));
 
 const bytes = (view: PluginScreenView) => Buffer.byteLength(JSON.stringify(view));
 const text = (parameters: PluginScreenParameters, id: string) => {
@@ -57,8 +61,7 @@ const count = (parameters: PluginScreenParameters, id: string) => {
   const value = Number(text(parameters, id));
   return Number.isSafeInteger(value) && value > 0 ? value : 0;
 };
-const items = (total: number) => `${total.toLocaleString("en")} ${total === 1 ? "item" : "items"}`;
-const roles = { user: "User", assistant: "Assistant", tool: "Tool" } as const;
+const roles = { user: "roleUser", assistant: "roleAssistant", tool: "roleTool" } as const;
 /** One line of at most `length` characters that never ends inside a surrogate pair. */
 const line = (value: string, length: number, fallback: string) => {
   const flat = value.replace(/\s+/g, " ").trim();
@@ -81,16 +84,16 @@ const join = (name: string, parameters: PluginScreenParameters) => {
 };
 
 /** The part of an excerpt around the words, short enough for one row. */
-function snippet({ excerpt, role }: Match, query: string) {
+function snippet(say: Say, { excerpt, role }: Match, query: string) {
   const at = excerpt.search(new RegExp(RegExp.escape(query), "iu"));
   const start = Math.max(0, at - 80);
-  return `${roles[role]} · ${line(excerpt.slice(boundedTextEnd(excerpt, 0, start)), 240, "No text")}`;
+  return `${say(roles[role])} · ${line(excerpt.slice(boundedTextEnd(excerpt, 0, start)), 240, say("noText"))}`;
 }
 
-const evidenceLink = (match: Match, query: string): PluginScreenItem => ({
+const evidenceLink = (say: Say, match: Match, query: string): PluginScreenItem => ({
   kind: "link",
-  label: line(match.threadTitle, 200, "Conversation"),
-  detail: snippet(match, query),
+  label: line(match.threadTitle, 200, say("conversation")),
+  detail: snippet(say, match, query),
   screenId: screens.evidence,
   parameters: {
     source: match.ref.sourceId,
@@ -127,13 +130,16 @@ const findPage = Effect.fn("ExternalHistory.findPage")(function* (
  * carries the items examined before it, so going back and forward counts nothing twice.
  */
 const resultSections = Effect.fn("ExternalHistory.results")(function* (
+  say: Say,
   query: Runner,
   parameters: PluginScreenParameters,
   request: HistoryQuery,
+  title: string,
   form: PluginScreenView["sections"],
   canContinue: boolean,
 ) {
   const { page, cursor, before, after } = yield* explain(
+    say,
     findPage(query, request, count(parameters, "seen"), canContinue ? STEP_MS : SEARCH_MS),
   );
   const skip = count(parameters, "skip");
@@ -154,27 +160,28 @@ const resultSections = Effect.fn("ExternalHistory.results")(function* (
     // Only a scan without a match goes on by itself. After a match, the user asks for more.
     const scanning = canContinue && more && matches.length === 0;
     return {
+      title,
       ...(scanning ? { continues: rest } : {}),
       sections: [
         ...form,
         {
-          title: "Results",
-          footer: `Searched ${items(after)}.`,
+          title: say("resultsHeading"),
+          footer: say("searched", { count: after }),
           items:
             matches.length === 0
               ? [
                   {
                     kind: "text",
                     text: more
-                      ? "No matches yet. There is more to search."
+                      ? say("noMatchesYet")
                       : // The form is only on the first page, which has had no match so far.
                         request.cursor === undefined || form.length > 0
-                        ? "No matches found."
-                        : "No more matches found.",
+                        ? say("noMatches")
+                        : say("noMoreMatches"),
                     tone: "muted",
                   },
                 ]
-              : matches.slice(0, shown).map((match) => evidenceLink(match, request.query)),
+              : matches.slice(0, shown).map((match) => evidenceLink(say, match, request.query)),
         },
         ...(more && !scanning
           ? [
@@ -182,7 +189,7 @@ const resultSections = Effect.fn("ExternalHistory.results")(function* (
                 items: [
                   {
                     kind: "link" as const,
-                    label: "Continue search",
+                    label: say("continueSearch"),
                     screenId: screens.results,
                     parameters: rest,
                   },
@@ -196,7 +203,7 @@ const resultSections = Effect.fn("ExternalHistory.results")(function* (
   for (let shown = matches.length; ; shown--) {
     const view = build(shown);
     if (bytes(view) <= MAX_VIEW_BYTES) return view;
-    if (shown <= 1) return yield* problem("This result is too large to show here.");
+    if (shown <= 1) return yield* problem(say("resultTooLarge"));
   }
 });
 
@@ -213,13 +220,14 @@ const searchRequest = (parameters: PluginScreenParameters, cursor: string) => {
 };
 
 const search = Effect.fn("ExternalHistory.searchScreen")(function* (
+  say: Say,
   query: Runner,
   parameters: PluginScreenParameters,
   canContinue: boolean,
 ) {
-  const catalog = yield* explain(query({ operation: "sources", catalogVersion: 2 }));
-  if (catalog.operation !== "sources") return yield* problem(failures.unavailable);
-  if (!catalog.enabled) return yield* problem(failures.disabled);
+  const catalog = yield* explain(say, query({ operation: "sources", catalogVersion: 2 }));
+  if (catalog.operation !== "sources") return yield* problem(say(failures.unavailable));
+  if (!catalog.enabled) return yield* problem(say(failures.disabled));
   const ready = catalog.sources.filter(({ status }) => status === "ready").slice(0, MAX_SOURCES);
   const unread = [
     ...catalog.sources
@@ -227,7 +235,7 @@ const search = Effect.fn("ExternalHistory.searchScreen")(function* (
       .slice(0, MAX_SOURCES)
       .map(
         ({ label, status, message }) =>
-          `${line(label, 60, "History")} · ${message ?? (status === "unavailable" ? "Cannot read" : "Unsupported history format")}`,
+          `${line(label, 60, say("history"))} · ${message ?? say(status === "unavailable" ? "cannotRead" : "unsupportedFormat")}`,
       ),
     ...[...Map.groupBy(catalog.unsupported, ({ reason }) => reason)].map(
       ([reason, providers]) => `${providers.map(({ label }) => label).join(", ")} · ${reason}`,
@@ -238,19 +246,21 @@ const search = Effect.fn("ExternalHistory.searchScreen")(function* (
       ? []
       : [
           {
-            title: "Not available",
+            title: say("notAvailable"),
             items: [{ kind: "text" as const, text: unread.join("\n"), tone: "muted" as const }],
           },
         ];
   const source = ready.find(({ id }) => id === text(parameters, "source")) ?? ready[0];
+  const title = say("searchTitle");
   if (!source)
     return {
+      title,
       sections: [
         {
           items: [
             {
               kind: "text",
-              text: "No local history found. Try again after adding conversations on this server.",
+              text: say("noLocalHistory"),
             },
           ],
         },
@@ -259,22 +269,22 @@ const search = Effect.fn("ExternalHistory.searchScreen")(function* (
     } satisfies PluginScreenView;
   const words = text(parameters, "query").trim();
   const [firstReady, ...otherReady] = ready;
-  const option = ({ id, label }: typeof source) => ({ value: id, label: line(label, 60, "History") });
+  const option = ({ id, label }: typeof source) => ({ value: id, label: line(label, 60, say("history")) });
   const form: PluginScreenView["sections"] = [
     {
       items: [
         {
           kind: "choice",
           id: "source",
-          label: "Source",
+          label: say("source"),
           value: source.id,
           options: [option(firstReady!), ...otherReady.map(option)],
         },
         {
           kind: "text-input",
           id: "query",
-          label: "Text",
-          placeholder: "Find text in messages and tool evidence",
+          label: say("text"),
+          placeholder: say("textPlaceholder"),
           value: words,
         },
         ...(ready.some(({ capabilities }) => capabilities.cwdFilter)
@@ -282,8 +292,8 @@ const search = Effect.fn("ExternalHistory.searchScreen")(function* (
               {
                 kind: "text-input" as const,
                 id: "directory",
-                label: "Directory",
-                placeholder: "All project directories",
+                label: say("directory"),
+                placeholder: say("allDirectories"),
                 value: text(parameters, "directory").trim(),
               },
             ]
@@ -293,22 +303,23 @@ const search = Effect.fn("ExternalHistory.searchScreen")(function* (
               {
                 kind: "toggle" as const,
                 id: "archived",
-                label: "Include archived threads",
-                detail: "Only for sources that keep an archive, such as Codex.",
+                label: say("includeArchived"),
+                detail: say("archivedDetail"),
                 value: parameters["archived"] === true,
               },
             ]
           : []),
-        { kind: "submit", label: "Search" },
+        { kind: "submit", label: say("searchButton") },
       ],
     },
   ];
-  if (words === "") return { sections: [...form, ...unreadSections] } satisfies PluginScreenView;
-  if (words.length > 256) return yield* problem("Search for at most 256 characters.");
+  if (words === "") return { title, sections: [...form, ...unreadSections] } satisfies PluginScreenView;
+  if (words.length > 256) return yield* problem(say("queryTooLong", { max: 256 }));
   // A continued search carries its cursor, which only its own source can read.
   const cursor = join("cursor", parameters);
-  if (cursor && source.id !== text(parameters, "source")) return yield* problem(failures.missing);
+  if (cursor && source.id !== text(parameters, "source")) return yield* problem(say(failures.missing));
   return yield* resultSections(
+    say,
     query,
     cursor ? parameters : {},
     searchRequest(
@@ -320,12 +331,14 @@ const search = Effect.fn("ExternalHistory.searchScreen")(function* (
       },
       cursor,
     ),
+    title,
     form,
     canContinue,
   );
 });
 
 const evidence = Effect.fn("ExternalHistory.evidenceScreen")(function* (
+  say: Say,
   query: Runner,
   parameters: PluginScreenParameters,
 ) {
@@ -338,27 +351,27 @@ const evidence = Effect.fn("ExternalHistory.evidenceScreen")(function* (
   const textOffset = count(parameters, "from");
   // Escapes and wide characters can take several times their length.
   for (let maxChars = READ_CHARS; ; maxChars = Math.floor(maxChars / 2)) {
-    const page = yield* explain(query({ operation: "read", ref, textOffset, maxChars }));
-    if (page.operation !== "read") return yield* problem(failures.unavailable);
+    const page = yield* explain(say, query({ operation: "read", ref, textOffset, maxChars }));
+    if (page.operation !== "read") return yield* problem(say(failures.unavailable));
     const end = page.textOffset + page.text.length;
     const first = page.text === "" ? page.textOffset : page.textOffset + 1;
     const view: PluginScreenView = {
-      title: line(page.threadTitle, 120, "Conversation"),
+      title: line(page.threadTitle, 120, say("conversation")),
       sections: [
         {
-          title: roles[page.role],
-          footer: `Characters ${first.toLocaleString("en")}–${end.toLocaleString("en")} of ${page.totalChars.toLocaleString("en")}`,
+          title: say(roles[page.role]),
+          footer: say("characters", { start: first, end, total: page.totalChars }),
           items: [
             // A link from before this release names no item.
             {
               kind: "text",
               text: [
-                `Thread ${ref.threadId}`,
-                ...(text(parameters, "item") ? [`Item ${text(parameters, "item")}`] : []),
+                say("threadId", { threadId: ref.threadId }),
+                ...(text(parameters, "item") ? [say("itemId", { itemId: text(parameters, "item") })] : []),
               ].join(" · "),
               tone: "muted",
             },
-            { kind: "text", text: page.text || "This message is empty." },
+            { kind: "text", text: page.text || say("emptyMessage") },
           ],
         },
         ...(page.nextTextOffset === null
@@ -368,7 +381,7 @@ const evidence = Effect.fn("ExternalHistory.evidenceScreen")(function* (
                 items: [
                   {
                     kind: "link" as const,
-                    label: "More source text",
+                    label: say("moreSourceText"),
                     screenId: screens.evidence,
                     parameters: { ...parameters, from: String(page.nextTextOffset) },
                   },
@@ -378,7 +391,7 @@ const evidence = Effect.fn("ExternalHistory.evidenceScreen")(function* (
       ],
     };
     if (bytes(view) <= MAX_VIEW_BYTES) return view;
-    if (maxChars < 1_000) return yield* problem("This message is too large to show here.");
+    if (maxChars < 1_000) return yield* problem(say("messageTooLarge"));
   }
 });
 
@@ -386,21 +399,25 @@ export const read = Effect.fn("ExternalHistory.screen")(function* ({
   screenId,
   parameters,
   canContinue: asked,
+  locale,
 }: ScreenRequest): Effect.fn.Return<
   ScreenView,
   { readonly message: string }
 > {
   const canContinue = asked === true;
+  const say = speak(locale);
   const query = yield* FeatureHistory;
-  if (!query) return yield* problem(failures.unavailable);
-  if (screenId === screens.evidence) return yield* evidence(query, parameters);
+  if (!query) return yield* problem(say(failures.unavailable));
+  if (screenId === screens.evidence) return yield* evidence(say, query, parameters);
   if (screenId === screens.results)
     return yield* resultSections(
+      say,
       query,
       parameters,
       searchRequest(parameters, join("cursor", parameters)),
+      say("resultsTitle"),
       [],
       canContinue,
     );
-  return yield* search(query, parameters, canContinue);
+  return yield* search(say, query, parameters, canContinue);
 });

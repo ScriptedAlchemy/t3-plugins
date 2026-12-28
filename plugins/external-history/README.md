@@ -10,6 +10,8 @@ To search from the plugin's own page on any client, open **External history** in
 
 **Stop** and **Resume** need a T3 Code version that supports them, on the server and the client. With an older one, a search scans for up to 12 seconds and then offers **Continue search**.
 
+The search page uses the language T3 Code is set to on that client, in the languages T3 Code supports. A T3 Code version that does not send its language gets English. Conversation text is never translated.
+
 If you used this search before it became a plugin, your permission is still saved. Install the plugin and restart to continue.
 
 Turning search off stops subsequent requests. Disabling the plugin and restarting also removes the tool and settings entry. Neither action deletes provider history.

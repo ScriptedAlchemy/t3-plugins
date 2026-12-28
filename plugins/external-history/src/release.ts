@@ -1,8 +1,9 @@
 import type { FeaturePluginRelease } from "t3_api/feature-release";
+import en from "./messages/en.json" with { type: "json" };
 
 export const identity = {
   pluginId: "t3/external-history",
-  releaseId: "history-v4",
+  releaseId: "history-v5",
   hostApiVersion: "1",
 } as const;
 
@@ -23,19 +24,19 @@ export const release = {
   screens: [
     {
       localId: screens.search,
-      title: "Search external history",
-      description: "Find text in conversations from Claude Code, Codex, Pi and OpenCode.",
+      title: en.searchTitle,
+      description: en.searchDescription,
       operationId: readHistory.localId,
     },
     {
       localId: screens.results,
-      title: "More matches",
+      title: en.resultsTitle,
       operationId: readHistory.localId,
       linkOnly: true,
     },
     {
       localId: screens.evidence,
-      title: "Original message",
+      title: en.evidenceTitle,
       operationId: readHistory.localId,
       linkOnly: true,
     },
