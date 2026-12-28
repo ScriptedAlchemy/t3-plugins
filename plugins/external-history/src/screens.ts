@@ -20,6 +20,9 @@ export const readHistoryOperation = defineFeatureScreenOperation(readHistory);
 
 type Runner = NonNullable<typeof FeatureHistory.Service>;
 type Match = HistoryPage["matches"][number];
+// T3 Code that cannot follow steps has neither field in its API types, and never sends `canContinue`.
+type ScreenRequest = PluginScreenRequest & { readonly canContinue?: true };
+type ScreenView = PluginScreenView & { readonly continues?: PluginScreenParameters };
 
 // The host refuses an answer over 64 KB. This leaves room for its envelope.
 const MAX_VIEW_BYTES = 60_000;
@@ -135,7 +138,7 @@ const resultSections = Effect.fn("ExternalHistory.results")(function* (
   );
   const skip = count(parameters, "skip");
   const matches = page.matches.slice(skip);
-  const build = (shown: number): PluginScreenView => {
+  const build = (shown: number): ScreenView => {
     const here = skip + shown < page.matches.length;
     const next = here ? cursor : page.nextCursor;
     const more = here || page.nextCursor !== null;
@@ -383,8 +386,8 @@ export const read = Effect.fn("ExternalHistory.screen")(function* ({
   screenId,
   parameters,
   canContinue: asked,
-}: PluginScreenRequest): Effect.fn.Return<
-  PluginScreenView,
+}: ScreenRequest): Effect.fn.Return<
+  ScreenView,
   { readonly message: string }
 > {
   const canContinue = asked === true;
