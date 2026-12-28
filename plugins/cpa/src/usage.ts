@@ -535,7 +535,8 @@ const make = Effect.fn("CliproxyApi.make")(function* (host: UsageLimitSourceHost
     provider: HubProvider,
     call: HubCall,
   ) {
-    if (!provider.workspaceId) return undefined;
+    // T3 Code matches accounts by email first, so a workspace alone would not help.
+    if (!provider.workspaceId || !emailOf(account)) return undefined;
     const key = `${hub.url}\0${account.id}`;
     const modtime = typeof account.modtime === "string" ? account.modtime : undefined;
     const known = workspaces.get(key);
@@ -553,7 +554,6 @@ const make = Effect.fn("CliproxyApi.make")(function* (host: UsageLimitSourceHost
     hub: UsageLimitSourceHub,
     account: AuthFile,
     provider: HubProvider,
-    ambiguous: boolean,
   ) {
     const checkedAt = DateTime.formatIso(yield* DateTime.now);
     const call: HubCall = (url, data) =>
@@ -581,7 +581,7 @@ const make = Effect.fn("CliproxyApi.make")(function* (host: UsageLimitSourceHost
             }),
           ),
         ),
-        ambiguous ? findWorkspace(hub, account, provider, call) : Effect.undefined,
+        findWorkspace(hub, account, provider, call),
       ],
       { concurrency: 2 },
     );
@@ -613,13 +613,6 @@ const make = Effect.fn("CliproxyApi.make")(function* (host: UsageLimitSourceHost
       const provider = HUB_PROVIDERS.get(account.provider);
       return provider && !account.disabled ? [{ account, provider }] : [];
     });
-    // T3 Code matches accounts by email, so only logins that share one need their workspace.
-    const emails = readable.flatMap(({ account, provider }) =>
-      provider.workspaceId ? [emailOf(account)] : [],
-    );
-    const shared = new Set(emails.filter((email, index) => email && emails.indexOf(email) !== index));
-    const isAmbiguous = ({ account, provider }: (typeof readable)[number]) =>
-      provider.workspaceId !== undefined && shared.has(emailOf(account));
     const unreadProviders = [
       ...new Set(
         accounts.flatMap((account) =>
@@ -633,11 +626,9 @@ const make = Effect.fn("CliproxyApi.make")(function* (host: UsageLimitSourceHost
     // short deadline; a slow lookup must not push a refresh past its budget.
     const [readings, models] = yield* Effect.all(
       [
-        Effect.forEach(
-          readable,
-          (entry) => readAccount(hub, entry.account, entry.provider, isAmbiguous(entry)),
-          { concurrency: 16 },
-        ),
+        Effect.forEach(readable, ({ account, provider }) => readAccount(hub, account, provider), {
+          concurrency: 16,
+        }),
         Effect.forEach(
           readable,
           ({ account }) =>
@@ -652,9 +643,10 @@ const make = Effect.fn("CliproxyApi.make")(function* (host: UsageLimitSourceHost
     );
     // T3 Code lists a login it cannot place among several workspaces separately, which could count
     // it twice. Until every login of an email is identified, leave them all to match by email.
+    const looksUp = (index: number) => readable[index]?.provider.workspaceId !== undefined;
     const unidentified = new Set(
       readings.flatMap((reading, index) =>
-        isAmbiguous(readable[index]!) && !reading.workspaceId && !reading.usageLimits.unavailable
+        looksUp(index) && !reading.workspaceId && !reading.usageLimits.unavailable
           ? [emailOf(reading)]
           : [],
       ),
@@ -662,7 +654,7 @@ const make = Effect.fn("CliproxyApi.make")(function* (host: UsageLimitSourceHost
     return {
       accounts: readings.map(({ workspaceId, ...account }, index) => {
         const reading =
-          workspaceId && !(isAmbiguous(readable[index]!) && unidentified.has(emailOf(account)))
+          workspaceId && !(looksUp(index) && unidentified.has(emailOf(account)))
             ? { ...account, workspaceId }
             : account;
         const listed = models[index];

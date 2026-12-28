@@ -342,6 +342,7 @@ describe("CPA usage reader", () => {
       const profiles: Record<string, unknown> = {
         a: { organization: { uuid: "org-a", name: "Private name" } },
         b: { organization: { uuid: " org-b " } },
+        alone: { organization: { uuid: "org-alone" } },
         blank: { organization: { uuid: " " } },
         "no-org": { account: { uuid: "account-a" } },
       };
@@ -366,18 +367,18 @@ describe("CPA usage reader", () => {
         undefined,
         undefined,
         undefined,
-        undefined,
+        "org-alone",
       ]);
       expect(result[1]?.usageLimits.unavailable?.reason).toBe("probeFailed");
       expect(encodeJson(result)).not.toMatch(/Private name|account-a|do-not-publish/);
-      expect(lookups().toSorted()).toEqual(["a", "b", "blank", "no-org", "refused"]);
+      expect(lookups().toSorted()).toEqual(["a", "alone", "b", "blank", "no-org", "refused"]);
 
       // Signing in again rewrites the file, which may now hold another organization.
       listed.splice(0, listed.length, claude("a", "2"), claude("b", "1"));
       profiles.a = { organization: { uuid: "org-c" } };
       const { accounts: next } = yield* api.readAccounts(config);
       expect(next.map((account) => account.workspaceId)).toEqual(["org-c", "org-b"]);
-      expect(lookups().slice(5)).toEqual(["a"]);
+      expect(lookups().slice(6)).toEqual(["a"]);
 
       // T3 Code would list the unidentified login separately, though it may repeat another one.
       const codex = { ...accounts[0]!, email: "same@example.com" };
