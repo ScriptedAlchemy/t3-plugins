@@ -2,7 +2,7 @@
   "format": 1,
   "name": "T3 Code plugins",
   "t3code": {
-    "ref": "v0.1.19-nightly.20261228.580",
+    "ref": "v0.1.19-nightly.20261228.582",
     "apiDigest": "12d5187119c8cd6f0bd63af54eae7f98c035d0d54c12e3d106aacd32c07ccd2b"
   },
   "plugins": [
@@ -13,9 +13,9 @@
       "description": "Search Claude Code, Pi, OpenCode and Codex conversations on the selected server after opting in.",
       "publisher": "ScriptedAlchemy",
       "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/external-history",
-      "sha256": "0efc09ea5edfb68d9cfd5cbb28abebce01f33e0de2e13f94aa8a59a277eb9196",
+      "sha256": "13a45d3d9c020cef9e1dac8c1ad99716f07a0ef7f3afca2d6fc2db419b9af410",
       "pluginId": "t3/external-history",
-      "releaseId": "history-v2",
+      "releaseId": "history-v3",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
       "platforms": [
@@ -26,7 +26,7 @@
         "linux-x64",
         "win32-x64"
       ],
-      "url": "external-history/history-v2/0efc09ea5edf/federation-artifacts.json"
+      "url": "external-history/history-v3/13a45d3d9c02/federation-artifacts.json"
     },
     {
       "slug": "model-evaluations",
