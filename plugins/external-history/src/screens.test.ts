@@ -1,5 +1,6 @@
 import { expect, it } from "#test/effect";
 import * as Effect from "effect/Effect";
+import * as TestClock from "effect/testing/TestClock";
 import type { PluginScreenParameters, PluginScreenView } from "t3_api/feature";
 import { FeatureHistory, type HistoryPage, type HistoryQuery } from "t3_api/feature-server";
 import { read } from "./screens.ts";
@@ -94,6 +95,56 @@ it.effect("reads past empty pages and counts each page once, forward and back", 
   }),
 );
 
+it.effect("answers a slow search in steps that resume without counting twice", () =>
+  Effect.gen(function* () {
+    const pages: Record<string, HistoryPage> = {
+      "": page([], 100, "a"),
+      a: page([], 50, "b"),
+      b: page([match(1)], 25, "c"),
+    };
+    const searches: HistoryQuery[] = [];
+    const instant = serve(pages, searches);
+    // Every page takes longer than a step may.
+    const slow: Runner = (request) =>
+      request.operation === "search"
+        ? TestClock.adjust("2 seconds").pipe(Effect.andThen(instant(request)))
+        : instant(request);
+    const step = (parameters: PluginScreenParameters) =>
+      read({ screenId: "search", parameters, canContinue: true }).pipe(
+        Effect.provideService(FeatureHistory, slow),
+      );
+    const input = { source: "codex", query: "needle", directory: "/work", archived: true };
+    const first = yield* step(input);
+    expect([footer(first), found(first), next(first)]).toEqual(["Searched 100 items.", [], undefined]);
+    // The user stopped here. Resuming reads the same step again, twice over.
+    for (let visit = 0; visit < 2; visit++) {
+      const second = yield* step(first.continues!);
+      expect(footer(second)).toBe("Searched 150 items.");
+      expect(second.sections[0]).toEqual(first.sections[0]);
+      const third = yield* step(second.continues!);
+      expect([footer(third), found(third)]).toEqual(["Searched 175 items.", ["Thread 1"]]);
+      // A match ends the scan. The user asks for the rest.
+      expect(third.continues).toBeUndefined();
+      expect(next(third)!.parameters).toMatchObject({ seen: "175", cursor0: "c" });
+    }
+    expect(searches.map(({ cursor }) => cursor)).toEqual([undefined, "a", "b", "a", "b"]);
+    const other = yield* step({ ...first.continues!, source: "gone" }).pipe(Effect.flip);
+    expect(other.message).toContain("no longer available");
+
+    // An older host or client never asks for steps, so it gets the rest as a link.
+    const whole = yield* open(slow, "search", input);
+    expect([footer(whole), found(whole)]).toEqual(["Searched 175 items.", ["Thread 1"]]);
+    expect(whole.continues).toBeUndefined();
+    const endless = yield* open(
+      () => TestClock.adjust("20 seconds").pipe(Effect.as(page([], 10, "z"))),
+      "results",
+      input,
+    );
+    expect(endless.continues).toBeUndefined();
+    expect(next(endless)!.parameters).toMatchObject({ seen: "10", cursor0: "z" });
+  }),
+);
+
 it.effect("asks a source only for the filters it supports", () =>
   Effect.gen(function* () {
     const searches: HistoryQuery[] = [];
@@ -157,8 +208,9 @@ it.effect("opens the exact message in parts that fit, and explains a refusal", (
       const view = yield* open(runner, link.screenId, link.parameters);
       expect(size(view)).toBeLessThan(65_536);
       expect(view).toMatchObject({ title: "Conversation" });
-      const item = view.sections[0]!.items[0]!;
-      text += item.kind === "text" ? item.text : "";
+      const [ids, item] = view.sections[0]!.items;
+      expect(ids).toMatchObject({ text: "Thread t1 · Item 1" });
+      text += item?.kind === "text" ? item.text : "";
       link = links(view)[0];
     }
     expect(text).toBe(body);
