@@ -1,4 +1,5 @@
 import { expect, it } from "#test/effect";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as TestClock from "effect/testing/TestClock";
 import type { PluginScreenParameters, PluginScreenView } from "t3_api/feature";
@@ -50,8 +51,13 @@ const serve = (pages: Record<string, HistoryPage>, searches: HistoryQuery[] = []
     searches.push(request);
     return Effect.succeed(pages[request.cursor ?? ""]!);
   };
-const open = (runner: Runner | undefined, screenId: string, parameters: PluginScreenParameters = {}) =>
-  read({ screenId, parameters }).pipe(Effect.provideService(FeatureHistory, runner));
+const open = (
+  runner: Runner | undefined,
+  screenId: string,
+  parameters: PluginScreenParameters = {},
+  locale?: string,
+) =>
+  read({ screenId, parameters, ...(locale === undefined ? {} : { locale }) }).pipe(Effect.provideService(FeatureHistory, runner));
 const links = (view: PluginScreenView) =>
   view.sections.flatMap(({ items }) => items.flatMap((item) => (item.kind === "link" ? [item] : [])));
 const found = (view: PluginScreenView) =>
@@ -164,17 +170,103 @@ it.effect("fits 64 KB without losing a match", () =>
       ref: { ...match(id).ref, readCursor: "é".repeat(4_000) + id },
     }));
     const runner = serve({ "": page(wide, 20, "z"), z: page([match(20)], 5, null) });
-    const titles: string[] = [];
-    let view = yield* open(runner, "search", { query: "needle" });
-    for (;;) {
-      expect(size(view)).toBeLessThan(65_536);
-      titles.push(...found(view));
-      const link = next(view);
-      if (!link) break;
-      view = yield* open(runner, "results", link.parameters);
+    for (const locale of [undefined, "ru"]) {
+      const titles: string[] = [];
+      let view = yield* open(runner, "search", { query: "needle" }, locale);
+      for (;;) {
+        expect(size(view)).toBeLessThan(65_536);
+        titles.push(...found(view));
+        const link = next(view);
+        if (!link) break;
+        view = yield* open(runner, "results", link.parameters, locale);
+      }
+      expect(titles).toEqual(Array.from({ length: 21 }, (_, id) => `Thread ${id}`));
+      expect(view.sections[0]!.footer).toContain("25");
     }
-    expect(titles).toEqual(Array.from({ length: 21 }, (_, id) => `Thread ${id}`));
-    expect(footer(view)).toBe("Searched 25 items.");
+  }),
+);
+
+it.effect("answers each client in its own language, step by step", () =>
+  Effect.gen(function* () {
+    // Text from a conversation that looks like the plugin's own.
+    const quoted = { ...match(1, "No text {count} needle"), threadTitle: "Conversation" };
+    const pages: Record<string, HistoryPage> = {
+      "": page([], 1, "a"),
+      a: page([], 1, "b"),
+      b: page([quoted], 12_343, "c"),
+    };
+    const instant = serve(pages);
+    const scan = (locale: string | undefined, gate: Effect.Effect<unknown>) => {
+      const runner: Runner = (request) =>
+        request.operation === "search"
+          ? gate.pipe(
+              Effect.andThen(TestClock.adjust("2 seconds")),
+              Effect.andThen(instant(request)),
+            )
+          : instant(request);
+      const step = (parameters: PluginScreenParameters) =>
+        read({
+          screenId: "search",
+          parameters,
+          canContinue: true,
+          ...(locale === undefined ? {} : { locale }),
+        }).pipe(Effect.provideService(FeatureHistory, runner));
+      return Effect.gen(function* () {
+        const first = yield* step({ source: "codex", query: "needle", archived: true });
+        // Stopped here, then resumed from the same place.
+        const second = yield* step(first.continues!);
+        return [first, second, yield* step(second.continues!)] as const;
+      });
+    };
+
+    // Neither client's search is answered before both have asked.
+    const both = yield* Deferred.make<void>();
+    let waiting = 0;
+    const gate = Effect.suspend(() =>
+      ++waiting === 2 ? Deferred.succeed(both, undefined) : Deferred.await(both),
+    );
+    const [german, russian] = yield* Effect.all([scan("de", gate), scan("ru", gate)], {
+      concurrency: "unbounded",
+    });
+    const english = yield* scan(undefined, Effect.void);
+    const footers = (views: readonly PluginScreenView[]) =>
+      views.map(({ sections }) => sections[1]!.footer);
+    expect(footers(german)).toEqual([
+      "1 Element durchsucht.",
+      "2 Elemente durchsucht.",
+      "12.345 Elemente durchsucht.",
+    ]);
+    expect(footers(russian)).toEqual([
+      "Проверено: 1 элемент.",
+      "Проверено: 2 элемента.",
+      "Проверено: 12\u00a0345 элементов.",
+    ]);
+    expect(footers(english)).toEqual([
+      "Searched 1 item.",
+      "Searched 2 items.",
+      "Searched 12,345 items.",
+    ]);
+    expect(german[0].title).toBe("Externen Verlauf durchsuchen");
+    expect(next(russian[2])!.label).toBe("Продолжить поиск");
+    expect(links(german[2])[0]).toMatchObject({
+      label: "Conversation",
+      detail: "Benutzer · No text {count} needle",
+    });
+    // The language changes no cursor, count or selection.
+    for (const views of [german, russian])
+      for (const [index, view] of views.entries()) {
+        expect(view.continues).toEqual(english[index]!.continues);
+        expect(links(view).map(({ parameters }) => parameters)).toEqual(
+          links(english[index]!).map(({ parameters }) => parameters),
+        );
+      }
+
+    for (const unknown of ["xx", "constructor", ""])
+      expect(yield* scan(unknown, Effect.void)).toEqual(english);
+    const refused = yield* open(() => Effect.fail({ reason: "changed" }), "search", {}, "fr").pipe(
+      Effect.flip,
+    );
+    expect(refused.message).toBe("Les conversations ont changé. Relancez la recherche.");
   }),
 );
 
@@ -214,6 +306,38 @@ it.effect("opens the exact message in parts that fit, and explains a refusal", (
       link = links(view)[0];
     }
     expect(text).toBe(body);
+    const parameters = { source: "codex", thread: "{itemId}", item: "$&", digest: "a".repeat(64) };
+    const japanese = yield* open(
+      (request) =>
+        request.operation === "read"
+          ? Effect.succeed({
+              operation: "read",
+              ref: request.ref,
+              threadTitle: "Conversation",
+              role: "user",
+              text: "This message is empty.",
+              textOffset: 0,
+              totalChars: 22,
+              nextTextOffset: null,
+            })
+          : Effect.die("Unexpected request"),
+      "evidence",
+      parameters,
+      "ja",
+    );
+    expect(japanese).toEqual({
+      title: "Conversation",
+      sections: [
+        {
+          title: "ユーザー",
+          footer: "1–22 文字目 / 全 22 文字",
+          items: [
+            { kind: "text", text: "スレッド {itemId} · 項目 $&", tone: "muted" },
+            { kind: "text", text: "This message is empty." },
+          ],
+        },
+      ],
+    });
 
     const refuse =
       (reason: "changed" | "disabled"): Runner =>
