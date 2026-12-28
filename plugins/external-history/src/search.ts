@@ -207,6 +207,8 @@ const NativeCursor = Schema.Struct({
   listCursor: Schema.NullOr(Schema.String),
   threadId: Schema.NullOr(Schema.String),
   itemCursor: Schema.NullOr(Schema.String),
+  // Which conversations came before. Without any that it could read, a search ends as unsupported.
+  seen: Schema.optionalKey(Schema.Literals(["none", "unsupported", "some"])),
 });
 const decodeCursor = Schema.decodeUnknownEffect(Schema.fromJsonString(NativeCursor));
 const encodeCursorValue = Schema.encodeSync(Schema.fromJsonString(NativeCursor));
@@ -225,7 +227,8 @@ export const native: HistorySearch["native"] = Effect.fn("ExternalHistory.native
         : yield* decodeCursor(input.cursor).pipe(
             Effect.mapError(() => ({ reason: "invalid_cursor" as const })),
           );
-    let cursor: typeof NativeCursor.Type = decoded ?? {
+    // Releases before history-v6 stopped at a conversation they could not read, so none was skipped.
+    let cursor: typeof NativeCursor.Type = decoded ? { seen: "some", ...decoded } : {
       version: 1,
       sourceId: input.sourceId,
       query: input.query,
@@ -235,6 +238,7 @@ export const native: HistorySearch["native"] = Effect.fn("ExternalHistory.native
       listCursor: null,
       threadId: null,
       itemCursor: null,
+      seen: "none",
     };
     if (
       cursor.sourceId !== input.sourceId ||
@@ -253,7 +257,9 @@ export const native: HistorySearch["native"] = Effect.fn("ExternalHistory.native
             threadId: null,
             itemCursor: null,
           })
-        : Effect.succeed(null);
+        : cursor.seen === "unsupported"
+          ? Effect.fail({ reason: "unsupported" as const })
+          : Effect.succeed(null);
     if (cursor.threadId === null) {
       const page = yield* reader.list(cursor.archived, cursor.listCursor);
       if (page.threads.length > 1) return yield* Effect.fail({ reason: "unsupported" as const });
@@ -269,12 +275,23 @@ export const native: HistorySearch["native"] = Effect.fn("ExternalHistory.native
         } satisfies HistoryPage;
       cursor = { ...cursor, threadId: thread.nativeThreadId, listCursor: page.nextCursor };
     }
-    const page = yield* reader.items(cursor.threadId!, cursor.itemCursor);
-    const nextCursor = yield* page.nextCursor !== null
+    // Codex cannot list the messages of conversations in its older format. It did list this one, so
+    // skip it alone. A failure partway through a conversation still ends the search.
+    const page = yield* reader.items(cursor.threadId!, cursor.itemCursor).pipe(
+      Effect.catchIf(
+        ({ reason }) => reason === "unsupported" && cursor.itemCursor === null,
+        () => Effect.succeed(null),
+      ),
+    );
+    if (page) cursor = { ...cursor, seen: "some" };
+    else if (cursor.seen === "none") cursor = { ...cursor, seen: "unsupported" };
+    const nextCursor = yield* page && page.nextCursor !== null
       ? encodeCursor({ ...cursor, itemCursor: page.nextCursor })
       : cursor.listCursor !== null
         ? encodeCursor({ ...cursor, threadId: null, itemCursor: null })
         : afterPhase();
+    if (!page)
+      return { operation: "search", matches: [], examinedItems: 0, nextCursor } satisfies HistoryPage;
     return {
       operation: "search",
       examinedItems: page.examinedItems,
