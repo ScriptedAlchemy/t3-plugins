@@ -81,6 +81,7 @@ function fixture(
       provider: string;
       email?: string;
       disabled?: boolean;
+      modtime?: string;
       project_id?: string;
       id_token?: { chatgpt_account_id: string; plan_type?: string; chatgpt_plan_type?: string };
     }>;
@@ -318,6 +319,76 @@ describe("CPA usage reader", () => {
           model_scoped: [{ display_name: "Fable", utilization: 80 }],
         },
       });
+    }),
+  );
+
+  it.effect("tells Claude organizations with one email apart, even while usage is refused", () =>
+    Effect.gen(function* () {
+      const claude = (id: string, modtime?: string, email = "same@example.com") => ({
+        id: `${id}.json`,
+        auth_index: id,
+        provider: "claude",
+        email,
+        ...(modtime ? { modtime } : {}),
+      });
+      const listed = [
+        claude("a", "1"),
+        claude("b", "1"),
+        claude("refused", "1", "other@example.com"),
+        claude("blank", "1", "other@example.com"),
+        claude("no-org", "1", "other@example.com"),
+        claude("alone", "1", "alone@example.com"),
+      ];
+      const profiles: Record<string, unknown> = {
+        a: { organization: { uuid: "org-a", name: "Private name" } },
+        b: { organization: { uuid: " org-b " } },
+        blank: { organization: { uuid: " " } },
+        "no-org": { account: { uuid: "account-a" } },
+      };
+      const test = fixture({
+        accounts: listed,
+        upstream: ({ auth_index, url }) => {
+          if (url !== "https://api.anthropic.com/api/oauth/profile")
+            return auth_index === "b" ? { status: 429, body: {} } : { status: 200, body: {} };
+          const body = profiles[auth_index];
+          return body ? { status: 200, body } : { status: 403, body: { token: "do-not-publish" } };
+        },
+      });
+      const lookups = () =>
+        test.requests.flatMap(({ body }) =>
+          body?.url?.endsWith("/profile") ? [body.auth_index] : [],
+        );
+      const api = yield* test.api;
+      const { accounts: result } = yield* api.readAccounts(config);
+      expect(result.map((account) => account.workspaceId)).toEqual([
+        "org-a",
+        "org-b",
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      ]);
+      expect(result[1]?.usageLimits.unavailable?.reason).toBe("probeFailed");
+      expect(encodeJson(result)).not.toMatch(/Private name|account-a|do-not-publish/);
+      expect(lookups().toSorted()).toEqual(["a", "b", "blank", "no-org", "refused"]);
+
+      // Signing in again rewrites the file, which may now hold another organization.
+      listed.splice(0, listed.length, claude("a", "2"), claude("b", "1"));
+      profiles.a = { organization: { uuid: "org-c" } };
+      const { accounts: next } = yield* api.readAccounts(config);
+      expect(next.map((account) => account.workspaceId)).toEqual(["org-c", "org-b"]);
+      expect(lookups().slice(5)).toEqual(["a"]);
+
+      // T3 Code would list the unidentified login separately, though it may repeat another one.
+      const codex = { ...accounts[0]!, email: "same@example.com" };
+      listed.push(claude("refused", "2", "Same@example.com"), codex);
+      const { accounts: partial } = yield* api.readAccounts(config);
+      expect(partial.map((account) => account.workspaceId)).toEqual([
+        undefined,
+        undefined,
+        undefined,
+        "account-a",
+      ]);
     }),
   );
 

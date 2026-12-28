@@ -29,6 +29,7 @@ const AuthFile = Schema.Struct({
   provider: Schema.String,
   email: Schema.optional(Schema.String),
   disabled: Schema.optional(Schema.Boolean),
+  modtime: Schema.optional(Schema.Unknown),
   id_token: Schema.optional(
     Schema.Struct({
       chatgpt_account_id: Schema.optional(Schema.String),
@@ -95,6 +96,9 @@ const ClaudeUsage = Schema.Struct({
     ),
   ),
 });
+const ClaudeProfile = Schema.Struct({
+  organization: Schema.Struct({ uuid: Schema.String }),
+});
 const CreditList = Schema.Struct({
   credits: Schema.Array(
     Schema.Struct({
@@ -112,6 +116,7 @@ const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 const decodeApiResponse = Schema.decodeUnknownEffect(ApiResponse);
 const decodeCreditList = Schema.decodeUnknownEffect(Schema.fromJsonString(CreditList));
 const decodeClaudeUsage = Schema.decodeUnknownEffect(Schema.fromJsonString(ClaudeUsage));
+const decodeClaudeProfile = Schema.decodeUnknownEffect(Schema.fromJsonString(ClaudeProfile));
 const decodeCodexUsage = Schema.decodeUnknownEffect(Schema.fromJsonString(CodexUsage));
 const GROK_USAGE_URL = "https://cli-chat-proxy.grok.com/v1/billing?format=credits";
 const GrokUsageResponse = Schema.Struct({
@@ -264,6 +269,10 @@ type HubReading = Omit<UsageLimitSourceAccount, "id" | "driver">;
 interface HubProvider {
   readonly driver: ProviderDriverKind;
   readonly header: (account: AuthFile) => Record<string, string>;
+  /** Finds the workspace of a login when the hub's account list omits it. */
+  readonly workspaceId?: (
+    call: HubCall,
+  ) => Effect.Effect<string, UsageLimitSourceError | Schema.SchemaError>;
   readonly read: (input: {
     readonly account: AuthFile;
     readonly call: HubCall;
@@ -271,6 +280,8 @@ interface HubProvider {
     readonly host: UsageLimitSourceHost;
   }) => Effect.Effect<HubReading, UsageLimitSourceError | Schema.SchemaError>;
 }
+
+const emailOf = ({ email }: { readonly email?: string | undefined }) => email?.trim().toLowerCase();
 
 const listedIdentity = (account: AuthFile) => ({
   ...(account.email ? { email: account.email } : {}),
@@ -378,6 +389,12 @@ const HUB_PROVIDERS = new Map<string, HubProvider>([
         // The OAuth usage endpoint can return 429 without a Claude Code user agent.
         "User-Agent": "claude-code/2.1.273",
       }),
+      // One email can belong to several organizations. T3 Code's own Claude login reports the same ID.
+      workspaceId: (call) =>
+        call("https://api.anthropic.com/api/oauth/profile").pipe(
+          Effect.flatMap(decodeClaudeProfile),
+          Effect.map(({ organization }) => organization.uuid.trim()),
+        ),
       read: Effect.fnUntraced(function* ({ account, call, checkedAt, host }) {
         const usage = yield* decodeClaudeUsage(
           yield* call("https://api.anthropic.com/api/oauth/usage"),
@@ -510,10 +527,33 @@ const make = Effect.fn("CliproxyApi.make")(function* (host: UsageLimitSourceHost
     return response.body;
   });
 
+  const workspaces = new Map<string, { readonly modtime: string; readonly id: string }>();
+  // The hub rewrites an auth file on every sign-in, so an unchanged file keeps its workspace.
+  const findWorkspace = Effect.fn("CliproxyApi.findWorkspace")(function* (
+    hub: UsageLimitSourceHub,
+    account: AuthFile,
+    provider: HubProvider,
+    call: HubCall,
+  ) {
+    if (!provider.workspaceId) return undefined;
+    const key = `${hub.url}\0${account.id}`;
+    const modtime = typeof account.modtime === "string" ? account.modtime : undefined;
+    const known = workspaces.get(key);
+    if (known && known.modtime === modtime) return known.id;
+    const id = yield* provider.workspaceId(call).pipe(
+      Effect.timeoutOption(OPTIONAL_HUB_CALL_TIMEOUT),
+      Effect.map(Option.getOrUndefined),
+      Effect.orElseSucceed(() => undefined),
+    );
+    if (id && modtime) workspaces.set(key, { modtime, id });
+    return id || undefined;
+  });
+
   const readAccount = Effect.fn("CliproxyApi.readAccount")(function* (
     hub: UsageLimitSourceHub,
     account: AuthFile,
     provider: HubProvider,
+    ambiguous: boolean,
   ) {
     const checkedAt = DateTime.formatIso(yield* DateTime.now);
     const call: HubCall = (url, data) =>
@@ -525,21 +565,32 @@ const make = Effect.fn("CliproxyApi.make")(function* (host: UsageLimitSourceHost
         "The provider is rate-limiting usage checks for this account. T3 Code retries on the next refresh.",
         data,
       );
-    const reading = yield* provider.read({ account, call, checkedAt, host }).pipe(
-      Effect.catch((error) =>
-        Effect.succeed({
-          ...listedIdentity(account),
-          usageLimits: host.unreadableUsageLimits({
-            checkedAt,
-            // Source-error details are already credential-free (status codes only).
-            message: isUsageLimitSourceError(error)
-              ? error.detail
-              : "The hub could not read this account's usage.",
-          }),
-        }),
-      ),
+    const [reading, workspaceId] = yield* Effect.all(
+      [
+        provider.read({ account, call, checkedAt, host }).pipe(
+          Effect.catch((error) =>
+            Effect.succeed({
+              ...listedIdentity(account),
+              usageLimits: host.unreadableUsageLimits({
+                checkedAt,
+                // Source-error details are already credential-free (status codes only).
+                message: isUsageLimitSourceError(error)
+                  ? error.detail
+                  : "The hub could not read this account's usage.",
+              }),
+            }),
+          ),
+        ),
+        ambiguous ? findWorkspace(hub, account, provider, call) : Effect.undefined,
+      ],
+      { concurrency: 2 },
     );
-    return { id: account.id, driver: provider.driver, ...reading };
+    return {
+      id: account.id,
+      driver: provider.driver,
+      ...reading,
+      ...(workspaceId ? { workspaceId } : {}),
+    };
   });
 
   const readAccounts = Effect.fn("CliproxyApi.readAccounts")(function* (
@@ -562,6 +613,13 @@ const make = Effect.fn("CliproxyApi.make")(function* (host: UsageLimitSourceHost
       const provider = HUB_PROVIDERS.get(account.provider);
       return provider && !account.disabled ? [{ account, provider }] : [];
     });
+    // T3 Code matches accounts by email, so only logins that share one need their workspace.
+    const emails = readable.flatMap(({ account, provider }) =>
+      provider.workspaceId ? [emailOf(account)] : [],
+    );
+    const shared = new Set(emails.filter((email, index) => email && emails.indexOf(email) !== index));
+    const isAmbiguous = ({ account, provider }: (typeof readable)[number]) =>
+      provider.workspaceId !== undefined && shared.has(emailOf(account));
     const unreadProviders = [
       ...new Set(
         accounts.flatMap((account) =>
@@ -575,9 +633,11 @@ const make = Effect.fn("CliproxyApi.make")(function* (host: UsageLimitSourceHost
     // short deadline; a slow lookup must not push a refresh past its budget.
     const [readings, models] = yield* Effect.all(
       [
-        Effect.forEach(readable, ({ account, provider }) => readAccount(hub, account, provider), {
-          concurrency: 16,
-        }),
+        Effect.forEach(
+          readable,
+          (entry) => readAccount(hub, entry.account, entry.provider, isAmbiguous(entry)),
+          { concurrency: 16 },
+        ),
         Effect.forEach(
           readable,
           ({ account }) =>
@@ -590,8 +650,21 @@ const make = Effect.fn("CliproxyApi.make")(function* (host: UsageLimitSourceHost
       ],
       { concurrency: 2 },
     );
+    // T3 Code lists a login it cannot place among several workspaces separately, which could count
+    // it twice. Until every login of an email is identified, leave them all to match by email.
+    const unidentified = new Set(
+      readings.flatMap((reading, index) =>
+        isAmbiguous(readable[index]!) && !reading.workspaceId && !reading.usageLimits.unavailable
+          ? [emailOf(reading)]
+          : [],
+      ),
+    );
     return {
-      accounts: readings.map((reading, index) => {
+      accounts: readings.map(({ workspaceId, ...account }, index) => {
+        const reading =
+          workspaceId && !(isAmbiguous(readable[index]!) && unidentified.has(emailOf(account)))
+            ? { ...account, workspaceId }
+            : account;
         const listed = models[index];
         return listed && Option.isSome(listed) ? { ...reading, models: listed.value } : reading;
       }),
