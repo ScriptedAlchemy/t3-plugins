@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { extractFacts } from "../content/skills/statechart/scripts/lean/run.ts";
 
@@ -176,51 +176,80 @@ test("lean CLI enforces --out safety for non-empty dir, existing file, broken li
   }
 });
 
+async function connectedExtractor(dir: string) {
+  const server = net.createServer().listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const { port } = server.address() as net.AddressInfo;
+  const command = path.join(dir, "slow-extract.mjs");
+  fs.writeFileSync(
+    command,
+    `import net from "node:net";\nconst socket = net.connect(${port}, "127.0.0.1");\nsocket.on("data", () => socket.write("alive"));\n`,
+  );
+  let socket: net.Socket | undefined;
+  const started = once(server, "connection").then(([connection]) => {
+    socket = connection;
+    // The kernel may reset the connection when it kills the extractor.
+    connection.on("error", () => {});
+  });
+  return {
+    command,
+    started,
+    // An orphan keeps its process ID until init reaps it, so ask the process itself.
+    // One with a pending SIGKILL cannot answer.
+    async survived() {
+      assert.ok(socket);
+      if (socket.closed) return false;
+      const outcome = Promise.race([
+        once(socket, "data").then(() => true),
+        new Promise<boolean>((resolve) => socket?.once("close", () => resolve(false))),
+      ]);
+      socket.write("ping");
+      return outcome;
+    },
+    close() {
+      socket?.destroy();
+      server.close();
+    },
+  };
+}
+
 for (const [sig, expectedCode] of [
   ["SIGINT", 130],
   ["SIGTERM", 143],
 ] as const) {
   test(`lean CLI cleans up child group and writes nothing on ${sig} (exit ${expectedCode})`, async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "statechart-lean-sig-"));
+    const extractor = await connectedExtractor(tmp);
     try {
       const leanPath = path.join(tmp, "Slow.lean");
       fs.writeFileSync(leanPath, "theorem t : True := trivial\n");
-      const marker = path.join(tmp, "started.pid");
-      const fakeExtractor = path.join(tmp, "slow-extract.mjs");
-      fs.writeFileSync(
-        fakeExtractor,
-        `import fs from "node:fs";\nfs.writeFileSync(${JSON.stringify(marker)}, String(process.pid));\nsetInterval(() => {}, 1000);\n`,
-      );
       const out = path.join(tmp, "out");
       const child = spawn(process.execPath, [entryTs, leanPath, "t", "--out", out], {
         stdio: ["ignore", "pipe", "pipe"],
-        env: { ...process.env, STATECHART_LEAN_EXTRACT_CMD: fakeExtractor },
+        env: { ...process.env, STATECHART_LEAN_EXTRACT_CMD: extractor.command },
       });
 
       const stderrChunks: string[] = [];
       child.stderr.setEncoding("utf8");
       child.stderr.on("data", (chunk: string) => stderrChunks.push(chunk));
 
-      for (let i = 0; i < 100 && !fs.existsSync(marker); i++) await sleep(50);
-      assert.ok(fs.existsSync(marker), "extractor did not start in time");
-      const childPid = Number(read(marker).trim());
+      const closed = once(child, "close");
+      await Promise.race([
+        extractor.started,
+        closed.then(() => assert.fail(`extractor did not start: ${stderrChunks.join("")}`)),
+      ]);
 
       child.kill(sig);
-      const [code] = await once(child, "exit");
+      const [code] = await closed;
       assert.equal(code, expectedCode);
       assert.match(stderrChunks.join(""), new RegExp(`${sig} stopped the check`));
       assert.equal(fs.existsSync(out), false);
       const leftovers = fs.readdirSync(tmp).filter((f) => f.includes(".statechart-"));
       assert.deepEqual(leftovers, []);
 
-      let alive = true;
-      try {
-        process.kill(childPid, 0);
-      } catch {
-        alive = false;
-      }
-      assert.equal(alive, false, "extractor process survived signal cleanup");
+      assert.equal(await extractor.survived(), false, "extractor process survived signal cleanup");
     } finally {
+      extractor.close();
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
@@ -255,36 +284,26 @@ test("LEAN_SYSROOT rejects mismatched Lean versions before running Extract.lean"
 
 test("extractFacts AbortSignal kills spawned child process", async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "statechart-lean-abort-"));
+  const extractor = await connectedExtractor(tmp);
   const prevCmd = process.env.STATECHART_LEAN_EXTRACT_CMD;
   const prevReplay = process.env.STATECHART_LEAN_REPLAY;
   try {
     const leanPath = path.join(tmp, "Slow.lean");
     fs.writeFileSync(leanPath, "theorem t : True := trivial\n");
-    const marker = path.join(tmp, "pid");
-    const fakeExtractor = path.join(tmp, "slow.mjs");
-    fs.writeFileSync(
-      fakeExtractor,
-      `import fs from "node:fs";\nfs.writeFileSync(${JSON.stringify(marker)}, String(process.pid));\nsetInterval(() => {}, 1000);\n`,
-    );
-    process.env.STATECHART_LEAN_EXTRACT_CMD = fakeExtractor;
+    process.env.STATECHART_LEAN_EXTRACT_CMD = extractor.command;
     delete process.env.STATECHART_LEAN_REPLAY;
 
     const ac = new AbortController();
     const pending = extractFacts({ file: leanPath, theorem: "t", signal: ac.signal });
-    for (let i = 0; i < 100 && !fs.existsSync(marker); i++) await sleep(50);
-    assert.ok(fs.existsSync(marker), "child did not start");
-    const pid = Number(read(marker).trim());
+    await Promise.race([
+      extractor.started,
+      pending.then(() => assert.fail("extraction ended before the abort")),
+    ]);
     ac.abort();
     await assert.rejects(pending);
-
-    let alive = true;
-    try {
-      process.kill(pid, 0);
-    } catch {
-      alive = false;
-    }
-    assert.equal(alive, false, "aborted child survived");
+    assert.equal(await extractor.survived(), false, "aborted child survived");
   } finally {
+    extractor.close();
     if (prevCmd === undefined) delete process.env.STATECHART_LEAN_EXTRACT_CMD;
     else process.env.STATECHART_LEAN_EXTRACT_CMD = prevCmd;
     if (prevReplay === undefined) delete process.env.STATECHART_LEAN_REPLAY;
