@@ -20,7 +20,7 @@
       "api": ""
     },
     "globalName": "t3_peekaboo_node",
-    "pluginVersion": "2.9.4",
+    "pluginVersion": "2.9.7",
     "publicPath": ""
   },
   "shared": [
@@ -40,7 +40,8 @@
           "sync": []
         }
       },
-      "fallback": ""
+      "fallback": "",
+      "shareScope": "default"
     },
     {
       "id": "t3_peekaboo_node:effect/Effect",
@@ -58,7 +59,8 @@
           "sync": []
         }
       },
-      "fallback": ""
+      "fallback": "",
+      "shareScope": "default"
     },
     {
       "id": "t3_peekaboo_node:effect/DateTime",
@@ -76,7 +78,8 @@
           "sync": []
         }
       },
-      "fallback": ""
+      "fallback": "",
+      "shareScope": "default"
     },
     {
       "id": "t3_peekaboo_node:effect/Schema",
@@ -94,7 +97,8 @@
           "sync": []
         }
       },
-      "fallback": ""
+      "fallback": "",
+      "shareScope": "default"
     }
   ],
   "remotes": [
