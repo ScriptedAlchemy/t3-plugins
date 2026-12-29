@@ -1,37 +1,34 @@
 # CLIProxyAPI for T3 Code
 
-This Module Federation remote prepares an existing Codex or Claude Code instance to use a CLIProxyAPI (CPA) server. The Node remote selects the endpoint and configures the driver. The web remote adds settings to the provider card. You can install it independently of TraceDecay.
+This Module Federation remote prepares an existing Codex or Claude Code instance to use an existing [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) server. The Node remote selects the endpoint and configures the driver. The web remote adds settings to the provider card. You can install it independently of TraceDecay.
 
 The provider instance retains its identity in T3. Give a dedicated instance a recognizable name, such as **Office proxy**, so you can keep using a direct account in another instance. A proxy selection applies to the whole instance, including chat and provider-backed generation. Check the proxy operator's data handling and charges before sending prompts.
 
 ## Install
 
-CPA 3.1 requires a T3 server with support for provider usage sources. Keep CPA 3.0 on servers that support profile settings only. To install or update an account that already uses CPA, register the versioned descriptor on the T3 server and restart the desktop app or server. Reload any web clients. Keep the existing server profiles and provider selections.
+Install or update CPA in **Settings → Plugins** or run this command on the machine that runs your agents. Restart the desktop app or server and reload any web clients. Updates preserve your server profiles and account selections. Prepared accounts start new CLI sessions after an update.
 
 ```sh
-t3 plugins add <provider.json URL>
-t3 plugins status
+t3 plugins get scriptedalchemy/cpa
 ```
 
-Copy the current URL from the [plugin list](https://scriptedalchemy.github.io/t3-plugins/). T3 loads the remote code from that location at startup. Use a trusted publisher and keep earlier versions available for rollback. Catalog labels require a T3 build with support for `catalog.displayNames`.
+Only allow a plugin you trust to use your accounts. Catalog labels require a T3 build with support for `catalog.displayNames`.
 
 To build it from source, follow the [build steps](../../README.md#build).
 
 Serve `provider.json`, `node/` and `web/` from the build together under a versioned URL. Serve JSON and JavaScript directly with their correct content types and allow cross-origin requests for the browser files. Keep private profiles outside this directory. T3 also accepts loopback HTTP for local tests.
 
-## Read usage from a hub
+## Read hub usage in T3 Code
 
-T3 Code has no hub reader of its own, so hubs need CPA 3.1.3 or later. After an update by URL, allow CPA under **Settings → Plugins**, or its hubs stay held.
+CPA 3.2 leaves hub usage and Codex reset credits to T3 Code's built-in CLIProxyAPI reader. If you use hub limits, upgrade T3 Code to nightly .600 or later before upgrading from CPA 3.1. Older readers can group Claude organizations that share an email address. T3 Code keeps your saved hubs and management keys.
 
-After restart, the Node remote reads configured CLIProxyAPI hubs. Use **Settings → Providers → Usage providers** to add a hub and its management key. The key belongs to the usage hub and is separate from an account's API key. Only install a build you trust to read that key and redeem reset credits.
-
-Keep the plugin enabled to read existing hubs. If readings stop after an update, restore the previous compatible plugin release and restart T3. The hub settings stay in T3. Select Direct for affected accounts before removing CPA because removal also disables account preparation.
+To see limits without routing any accounts, open **Settings → Providers → Usage sources → Add source → CLIProxyAPI hub**. Enter the hub URL and management key there. You can do this without installing CPA. The plugin uses a separate API key for routing.
 
 ## Configure the server
 
 1. Open **Settings → Plugins → CLIProxyAPI** on the environment that runs your accounts.
 2. Add a server name, its URL and an API key or secret reference. Only add backup URLs you trust with the same key. Save and test the connection.
-3. In **Settings → Providers**, choose that server under **Provider preparation** on an unmanaged Codex or Claude Code account. Enable the account and check its status before sending a request.
+3. In **Settings → Providers**, choose that server under **Connection** on an unmanaged Codex or Claude Code account. Enable the account and check its status before sending a request.
 
 ## Choose and recover a route
 
@@ -40,7 +37,7 @@ CPA tries the primary URL and up to three backups in order. A connection test ch
 On upgrade, CPA imports a private `cpa/profiles.json` once, including a separate server for each alternate order. Keep Unix file permissions at 0600 for import. After import manage servers in Settings. Changes to the file are ignored, even after removing all servers. Keep a private backup if you plan to roll back.
 
 - If a catalog is temporarily unavailable, disable and re-enable the instance to probe again.
-- If a selected profile or plugin disappears, the instance stays unavailable. Restore it or explicitly choose another route. Choose **Off** to return to the original account. Disable automated work before changing an instance's destination.
+- If a selected profile or plugin disappears, the instance stays unavailable. Restore it or explicitly choose another route. Choose **Direct** to return to the original account. Disable automated work before changing an instance's destination.
 - A v1 development selection needs explicit reselection in v2. Old plain profile or URL variables are ignored and can be removed from the environment. The plugin does not migrate the fork's native proxy settings.
 
 Use HTTPS. HTTP is allowed for loopback. A profile can explicitly set `allowInsecureHttp` to true for a trusted private HTTP deployment, which sends the key and traffic without TLS. An optional /v1 suffix is normalized. Credentials in URLs, other paths, query strings, fragments, redirects, and addresses outside the selected profile are rejected.
@@ -65,7 +62,7 @@ Disable summaries and stop pending reviews before repurposing an instance, turni
 
 ## Verify locally
 
-`pnpm test cpa` in the repository root checks routing. The other tests call T3 server code, so they need a T3 checkout with its dependencies installed. Build CPA first, then run them here:
+`pnpm exec rstest run plugins/cpa/test/routing.test.ts` in the repository root checks routing. The other tests call T3 server code, so they need a T3 checkout with its dependencies installed. Build CPA first, then run them here:
 
 ```sh
 T3_ROOT="$T3_ROOT" node --import ./test/checkout.mjs --test test/*.test.mjs

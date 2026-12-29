@@ -3,7 +3,7 @@ import type { ProviderPreparationDeclaration } from 't3_api/provider-preparation
 
 export const identity = {
   pluginId: 'scriptedalchemy/cpa',
-  releaseId: 'cpa-v3.1.5',
+  releaseId: 'cpa-v3.2.0',
   hostApiVersion: '1',
 } as const;
 

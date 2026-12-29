@@ -6,9 +6,6 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished, test } from '@rstest/core';
-import * as NodeCrypto from '@effect/platform-node/NodeCrypto';
-import * as FetchHttpClient from 'effect/http/FetchHttpClient';
-import { release } from '../src/release.ts';
 import * as NodeServices from '@effect/platform-node/NodeServices';
 import { ProviderHost } from 't3_api/provider-host';
 import { ProviderPreparationPatch } from 't3_api/provider-preparation';
@@ -256,56 +253,3 @@ test(
   },
   10_000,
 );
-
-test('the published hub reader binds a reset to the displayed credit and clears the cooldown only on success', async () => {
-  const credits: string[] = [];
-  const hub = await endpoint(async (req, res) => {
-    if (req.url?.endsWith('/auth-files'))
-      return res.end(JSON.stringify({ files: [{ id: 'codex.json', auth_index: 'seat', provider: 'codex' }] }));
-    if (req.url?.endsWith('/reset-quota')) return res.end('{}');
-    let raw = '';
-    for await (const chunk of req) raw += chunk;
-    const body = JSON.parse(raw);
-    credits.push(JSON.parse(body.data).credit_id);
-    const code = credits.length === 1 ? 'no_credit' : 'reset';
-    res.end(JSON.stringify({ status_code: 200, body: JSON.stringify({ code }) }));
-  });
-  assert.deepEqual(release.usageLimitSources, providerPlugin.usageLimitSources.map((source) => source.kind));
-  const unused = (): never => { throw Error('Reset should not convert a usage reading.'); };
-  const reader = await Effect.runPromise(providerPlugin.usageLimitSources[0]!.make({
-    usageLimits: unused, unreadableUsageLimits: unused, codexPlanLabel: unused, codexLimits: unused, claudeLimits: unused,
-  }).pipe(Effect.provide(NodeCrypto.layerDigest), Effect.provide(FetchHttpClient.layer)));
-  const redeem = (id: string) => Effect.runPromise(reader.consumeResetCredit!(
-    { url: hub.url + '/management.html', managementKey: key }, 'codex.json', id,
-  ));
-  assert.deepEqual(await redeem('expired'), { outcome: 'noCredit' });
-  assert.deepEqual(await redeem('shown'), { outcome: 'reset' });
-  assert.deepEqual(credits, ['expired', 'shown']);
-  const auth = 'Bearer ' + key;
-  assert.deepEqual(hub.hits, [
-    ['GET', '/v0/management/auth-files', auth], ['POST', '/v0/management/api-call', auth],
-    ['GET', '/v0/management/auth-files', auth], ['POST', '/v0/management/api-call', auth],
-    ['POST', '/v0/management/reset-quota', auth],
-  ]);
-});
-
-test('a hub distinguishes rate limits on usage checks and reset-credit redemption', async () => {
-  const hub = await endpoint((req, res) => {
-    if (req.url?.endsWith('/auth-files'))
-      return res.end(JSON.stringify({ files: [{ id: 'codex.json', auth_index: 'seat', provider: 'codex' }] }));
-    res.end(JSON.stringify({ status_code: 429, body: 'private account details' }));
-  });
-  const unused = (): never => { throw Error('A refused request has no usage windows.'); };
-  const reader = await Effect.runPromise(providerPlugin.usageLimitSources[0]!.make({
-    usageLimits: unused, codexPlanLabel: unused, codexLimits: unused, claudeLimits: unused,
-    unreadableUsageLimits: ({ checkedAt, message }) => ({
-      checkedAt, windows: [], unavailable: { reason: 'probeFailed', message },
-    }),
-  }).pipe(Effect.provide(NodeCrypto.layerDigest), Effect.provide(FetchHttpClient.layer)));
-  const target = { url: hub.url, managementKey: key };
-  const { accounts } = await Effect.runPromise(reader.read(target));
-  assert.equal(accounts[0]?.usageLimits.unavailable?.message,
-    'The provider is rate-limiting usage checks for this account. T3 Code retries on the next refresh.');
-  const error = await Effect.runPromise(Effect.flip(reader.consumeResetCredit!(target, 'codex.json', 'shown')));
-  assert.equal(error.detail, 'The provider is rate-limiting reset-credit redemptions for this account. Try again later.');
-});
