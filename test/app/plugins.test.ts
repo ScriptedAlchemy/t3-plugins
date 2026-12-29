@@ -358,3 +358,42 @@ export function inc() { if (n < 2) n++; }
 export function small() { return n < 2; }`,
     },
   ));
+
+test("Tool output search finds a command's output that no message repeats", () =>
+  withT3("tool-output-search", async (thread) => {
+    const { page, scope } = thread;
+    const { featurePlugins } = await rpc(thread, "server.getConfig", {});
+    const { pluginId, generation, releaseId } = featurePlugins.find(
+      (plugin: { pluginId: string }) => plugin.pluginId === "t3/tool-output-search",
+    );
+    const { environmentId, projectId, threadId } = scope;
+    const search = async (query: string) => {
+      const result = await rpc(thread, "plugins.invoke", {
+        pluginId, generation, releaseId,
+        operationId: "search-tool-output",
+        operationVersion: "1",
+        scope: { type: "project", environmentId, projectId },
+        requestId: randomUUID(),
+        input: { query },
+      });
+      return result.value;
+    };
+    await expect.poll(async () => (await search("captured orders")).matches.length, { timeout: 30_000 }).toBe(1);
+    expect(await search("captured orders")).toMatchObject({
+      complete: true,
+      matches: [{ threadId, toolType: "command_execution", snippet: expect.stringContaining("FAIL settles") }],
+    });
+    // The agent's message is not tool output.
+    expect((await search("fixture replied")).matches).toEqual([]);
+
+    await page.goto("/settings/plugins/t3/tool-output-search");
+    // The picker is a menu, or a searchable list once there are many projects.
+    await page.getByLabel(/^Project scope/).click();
+    const project = { name: "tool-output-search" };
+    await page.getByRole("menuitemradio", project).or(page.getByRole("option", project)).click();
+    await page.getByRole("button", { name: "Open Search tool output" }).click();
+    await page.getByRole("textbox", { name: "Text" }).fill("captured orders");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await page.getByText(/FAIL settles captured orders/).first().click();
+    await page.getByText("expected 'pending' to be 'settled'", { exact: false }).waitFor();
+  }));
