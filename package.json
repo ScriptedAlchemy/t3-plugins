@@ -17,7 +17,7 @@
     "@module-federation/runtime": "catalog:",
     "@rsbuild/core": "2.3.10",
     "@rslib/core": "catalog:",
-    "@rstest/core": "1.0.0",
+    "@rstest/core": "1.0.1",
     "@types/node": "catalog:",
     "effect": "catalog:",
     "playwright": "1.66.1",
