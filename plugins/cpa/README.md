@@ -20,7 +20,7 @@ Serve `provider.json`, `node/` and `web/` from the build together under a versio
 
 ## Read hub usage in T3 Code
 
-CPA 3.2 leaves hub usage and Codex reset credits to T3 Code's built-in CLIProxyAPI reader. If you use hub limits, upgrade T3 Code to nightly .600 or later before upgrading from CPA 3.1. Older readers can group Claude organizations that share an email address. T3 Code keeps your saved hubs and management keys.
+CPA 3.2 leaves hub usage and Codex reset credits to T3 Code's built-in CLIProxyAPI reader. Hub limits require T3 Code nightly .600 or later. If you use several Claude organizations with the same email, stay on CPA 3.1.5 until your T3 Code build distinguishes those organizations in its built-in reader. Earlier readers can combine their limits. T3 Code keeps your saved hubs and management keys.
 
 To see limits without routing any accounts, open **Settings → Providers → Usage sources → Add source → CLIProxyAPI hub**. Enter the hub URL and management key there. You can do this without installing CPA. The plugin uses a separate API key for routing.
 

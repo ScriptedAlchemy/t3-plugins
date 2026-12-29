@@ -9,7 +9,6 @@ const selection = pluginId + "#office";
 const candidate = JSON.parse(await fs.readFile("out/registry.json", "utf8")).plugins.find(
   (plugin: { pluginId: string }) => plugin.pluginId === pluginId,
 );
-// Upgrade from a release that claimed the hub, then roll back to it.
 const previous = {
   releaseId: "cpa-v3.1.5",
   hostApiVersion: "1",
