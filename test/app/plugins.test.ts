@@ -97,6 +97,22 @@ test("Composer layout counts edits in the host editor", () =>
       .waitFor();
   }));
 
+test("Context meter shows the usage the agent reported", () =>
+  withT3("context-meter", async ({ page }) => {
+    await page.getByRole("button", { name: "Context window 25% used" }).click();
+    await page
+      .getByRole("group", { name: "Context Window" })
+      .filter({ hasText: "50k/200k" })
+      .waitFor();
+  }));
+
+test("Plan follow-ups loads and stays out of a thread without a plan", () =>
+  withT3("plan-follow-ups", async ({ page }) => {
+    await page.waitForFunction(() => "t3_plan_follow_ups_web" in globalThis);
+    await page.getByTestId("composer-editor").waitFor();
+    expect(await page.getByRole("group", { name: "Plan ready" }).count()).toBe(0);
+  }));
+
 test("Follow pauses on the agent's file read and resumes", () =>
   withT3(
     "follow",
@@ -111,6 +127,45 @@ test("Follow pauses on the agent's file read and resumes", () =>
     },
     { "notes.ts": "export const note = 22;" },
   ));
+
+test("Managed GitHub CLI answers an agent's gh reads and refuses to poll", () =>
+  withT3("managed-gh", async ({ page }) => {
+    await page.getByText('Call pull_request_read with {"number":12,"include":["checks"]}').first().waitFor();
+    await page.getByText("Do not poll GitHub from a shell.").first().waitFor();
+  }));
+
+test("Linked items searches, filters and keeps a saved order", () =>
+  withT3("linked-items", async (thread) => {
+    const { page, scope } = thread;
+    for (const [repository, number] of [["demo/zebra", 2], ["demo/app", 12], ["demo/app", 14]] as const)
+      await rpc(thread, "orchestration.dispatchCommand", {
+        type: "thread.pull-request.link",
+        commandId: randomUUID(),
+        threadId: scope.threadId,
+        host: "github.com",
+        repository,
+        number,
+        url: `https://github.com/${repository}/pull/${number}`,
+        source: "manual",
+      });
+    await page.evaluate(() => localStorage.setItem("t3code.linkedPullRequestsSort", '"repository"'));
+    await page.reload();
+    await page.getByRole("button", { name: "Toggle right panel" }).click();
+    await page.getByRole("button", { name: /^Linked items/ }).click();
+    const panel = page.getByTestId("linked-items-plugin");
+    const numbers = async () =>
+      (await panel.locator('a[href*="/pull/"]').allInnerTexts()).map((text) => /#(\d+)/.exec(text)?.[1]);
+    await expect.poll(async () => (await numbers()).at(-1)).toBe("2");
+    await panel.getByRole("button", { name: "Sort and filter linked items" }).click();
+    expect(await panel.getByRole("radio", { name: "Repository" }).isChecked()).toBe(true);
+    await panel.getByRole("searchbox").fill("pr 1");
+    await expect.poll(async () => (await numbers()).toSorted()).toEqual(["12", "14"]);
+    await panel.getByText("2 of 3 linked").waitFor();
+    await panel.getByRole("searchbox").fill("nothing");
+    await panel.getByText("No matching linked items").waitFor();
+    await panel.getByRole("button", { name: "Clear filters" }).click();
+    await expect.poll(numbers).toHaveLength(3);
+  }));
 
 test("PR Lens opens the selected file's diff from its map", () =>
   withT3("pr-lens", async ({ page, scope, workspaceRoot }) => {
@@ -161,6 +216,14 @@ test("External history searches a configured home and verifies the original text
       input: { screenId: "search", parameters: { source: source.id, query: "history fixture" } },
     });
     expect(JSON.stringify(value)).toContain("History fixture 🐦");
+  }));
+
+test("Approve each secret use runs without any setup", () =>
+  withT3("secret-approval", async (thread) => {
+    const config = await rpc(thread, "server.getConfig", {});
+    expect(config.featurePlugins).toContainEqual(
+      expect.objectContaining({ pluginId: "t3/secret-approval", available: true }),
+    );
   }));
 
 test("Find symbol says that it needs TraceDecay", () =>
@@ -303,3 +366,42 @@ export function inc() { if (n < 2) n++; }
 export function small() { return n < 2; }`,
     },
   ));
+
+test("Tool output search finds a command's output that no message repeats", () =>
+  withT3("tool-output-search", async (thread) => {
+    const { page, scope } = thread;
+    const { featurePlugins } = await rpc(thread, "server.getConfig", {});
+    const { pluginId, generation, releaseId } = featurePlugins.find(
+      (plugin: { pluginId: string }) => plugin.pluginId === "t3/tool-output-search",
+    );
+    const { environmentId, projectId, threadId } = scope;
+    const search = async (query: string) => {
+      const result = await rpc(thread, "plugins.invoke", {
+        pluginId, generation, releaseId,
+        operationId: "search-tool-output",
+        operationVersion: "1",
+        scope: { type: "project", environmentId, projectId },
+        requestId: randomUUID(),
+        input: { query },
+      });
+      return result.value;
+    };
+    await expect.poll(async () => (await search("captured orders")).matches.length, { timeout: 30_000 }).toBe(1);
+    expect(await search("captured orders")).toMatchObject({
+      complete: true,
+      matches: [{ threadId, toolType: "command_execution", snippet: expect.stringContaining("FAIL settles") }],
+    });
+    // The agent's message is not tool output.
+    expect((await search("fixture replied")).matches).toEqual([]);
+
+    await page.goto("/settings/plugins/t3/tool-output-search");
+    // The picker is a menu, or a searchable list once there are many projects.
+    await page.getByLabel(/^Project scope/).click();
+    const project = { name: "tool-output-search" };
+    await page.getByRole("menuitemradio", project).or(page.getByRole("option", project)).click();
+    await page.getByRole("button", { name: "Open Search tool output" }).click();
+    await page.getByRole("textbox", { name: "Text" }).fill("captured orders");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await page.getByText(/FAIL settles captured orders/).first().click();
+    await page.getByText("expected 'pending' to be 'settled'", { exact: false }).waitFor();
+  }));

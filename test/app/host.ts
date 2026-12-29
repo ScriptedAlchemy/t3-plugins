@@ -133,8 +133,8 @@ export async function start() {
         try {
           await cli("plugins", "feature", "enable", dirname(path), "--manifest-sha256", sha256);
         } catch (error) {
-          if (slug !== "peekaboo" || process.platform !== "linux") throw error;
-          peekabooError = String(error);
+          if (process.platform !== "linux" || !["peekaboo", "codex-computer-use"].includes(slug)) throw error;
+          if (slug === "peekaboo") peekabooError = String(error);
         }
         continue;
       }

@@ -62,6 +62,7 @@ Open **Settings → Plugins → pstack** in the environment that runs your threa
 
 T3 Code used to include pstack. After you update from such a release, install the plugin once in each environment to get the skills back.
 
+- **If you turned the built-in pstack off,** a plugin you already have starts turned off too, also after a rollback. A plugin you install later starts on. To turn it back on, see [Turn it off or on](#turn-it-off-or-on).
 - **Model choices saved in Settings** are kept.
 - **Model choices in `pstack/models.md`** are no longer read. The file stays in T3 Code's data folder, by default `~/.t3/userdata/pstack/models.md`. An earlier release may have imported it already, so check **Settings → Plugins → pstack** first, then enter any choice that is missing.
 - **Project notes** are copied when you ask `$pstack:setup-pstack` to copy your older notes. Run it in the environment that has them. The originals stay in place and nothing is replaced. If a project already has new notes, its older ones go into `previous-notes` inside that project's folder.

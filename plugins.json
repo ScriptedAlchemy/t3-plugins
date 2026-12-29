@@ -6,6 +6,12 @@
     "description": "Search Claude Code, Pi, OpenCode and Codex conversations on the selected server after opting in."
   },
   {
+    "slug": "tool-output-search",
+    "kind": "feature",
+    "title": "Tool output search",
+    "description": "Finds text in what tools returned in a project's past threads, for you and for agents."
+  },
+  {
     "slug": "model-evaluations",
     "kind": "feature",
     "title": "Blind model evaluations",
@@ -18,10 +24,22 @@
     "description": "Share skills across provider accounts on this machine. Turn sharing off in Settings before uninstalling to restore separate folders."
   },
   {
+    "slug": "secret-approval",
+    "kind": "feature",
+    "title": "Approve each secret use",
+    "description": "Asks for approval each time an agent uses a vault secret, and lets it fill one browser field you approve."
+  },
+  {
     "slug": "cpa",
     "kind": "provider",
     "title": "CLIProxyAPI",
     "description": "Run a Codex or Claude Code account through your own CLIProxyAPI server."
+  },
+  {
+    "slug": "codex-computer-use",
+    "kind": "feature",
+    "title": "Codex Computer Use",
+    "description": "Lets Codex accounts with their own home use the native Computer Use that is set up in ~/.codex on this Mac."
   },
   {
     "slug": "pstack",
@@ -40,6 +58,30 @@
     "kind": "feature",
     "title": "Follow",
     "description": "Adds a panel that shows the file, browser tab, device, or pull request the agent is working on."
+  },
+  {
+    "slug": "context-meter",
+    "kind": "feature",
+    "title": "Context meter",
+    "description": "Shows how full the agent's context is beside the send button, and compacts it on request."
+  },
+  {
+    "slug": "plan-follow-ups",
+    "kind": "feature",
+    "title": "Plan follow-ups",
+    "description": "Implements a proposed plan in its thread or in a new one. Needs plan mode, in Settings → Labs."
+  },
+  {
+    "slug": "linked-items",
+    "kind": "feature",
+    "title": "Linked items",
+    "description": "Search a thread's linked pull requests and issues, hide pull requests by status, and sort by title or repository."
+  },
+  {
+    "slug": "managed-gh",
+    "kind": "feature",
+    "title": "Managed GitHub CLI",
+    "description": "Sends agents' gh reads to T3 Code's pull request tools, which share cached data and save GitHub quota."
   },
   {
     "slug": "composer-layout",
