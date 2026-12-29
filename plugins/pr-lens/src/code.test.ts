@@ -227,6 +227,30 @@ it("refuses generation, checkout, digest and release mixing instead of reusing a
   ).toBe("stale");
 });
 
+it("explains an unsupported file without blaming another selection", async () => {
+  const graph = result("symbols");
+  const message = "TraceDecay cannot read code in this type of file: src/document.xyz.";
+  const reader = {
+    ...provider(),
+    client: client(() => ({
+      ...graph,
+      index: { ...graph.index, state: "unindexed" },
+      coverage: {
+        ...graph.coverage,
+        state: "unavailable",
+        filesUnsupported: 1,
+        limitations: ["Only a sample was indexed.", message],
+      },
+    })),
+  };
+  const select = (filePath: string) =>
+    readSelectedCode(reader, { operation: "symbols", filePath }, {
+      signal: new AbortController().signal,
+    });
+  expect(await select("src/document.xyz")).toEqual({ status: "unindexed", message });
+  expect(await select("src/document.xy")).toEqual({ status: "unindexed" });
+});
+
 it("invalidates stale and unindexed reads and discards a response cancelled in flight", async () => {
   const selected = provider();
   const graph = result("freshness");

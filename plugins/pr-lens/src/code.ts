@@ -331,6 +331,13 @@ export async function readCode(
       };
     const result = decodeCodeResult(reply.value);
     if (!result || result.operation !== query.operation) return { status: "invalid" };
+    if (result.index.state === "unindexed" && result.coverage.filesUnsupported > 0) {
+      // Counts cover the whole checkout. Only surface a limitation for the selected file.
+      const filePath = "filePath" in query && query.filePath;
+      const message =
+        filePath && result.coverage.limitations.find((reason) => reason.endsWith(`: ${filePath}.`));
+      if (message) return { status: "unindexed", message };
+    }
     if (result.index.state === "unindexed" || result.index.state === "indexing")
       return { status: "unindexed" };
     if (!isCurrentIndex(result) || (baseline && !sameCodeGeneration(baseline.result, result)))
