@@ -24,6 +24,12 @@
     "description": "Share skills across provider accounts on this machine. Turn sharing off in Settings before uninstalling to restore separate folders."
   },
   {
+    "slug": "secret-approval",
+    "kind": "feature",
+    "title": "Approve each secret use",
+    "description": "Asks for approval each time an agent uses a vault secret, and lets it fill one browser field you approve."
+  },
+  {
     "slug": "cpa",
     "kind": "provider",
     "title": "CLIProxyAPI",

@@ -218,6 +218,14 @@ test("External history searches a configured home and verifies the original text
     expect(JSON.stringify(value)).toContain("History fixture 🐦");
   }));
 
+test("Approve each secret use runs without any setup", () =>
+  withT3("secret-approval", async (thread) => {
+    const config = await rpc(thread, "server.getConfig", {});
+    expect(config.featurePlugins).toContainEqual(
+      expect.objectContaining({ pluginId: "t3/secret-approval", available: true }),
+    );
+  }));
+
 test("Find symbol says that it needs TraceDecay", () =>
   withT3("tracedecay-search", async (thread) => {
     const config = await rpc(thread, "server.getConfig", {});
