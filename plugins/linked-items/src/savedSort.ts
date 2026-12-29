@@ -4,8 +4,6 @@ const KEY = "t3-linked-items:sort";
 /** Where T3 Code saves its own order. It once offered Title and Repository there too. */
 export const HOST_KEY = "t3code.linkedPullRequestsSort";
 
-type Store = Pick<Storage, "getItem" | "setItem">;
-
 const parse = (text: string | null): unknown => {
   try {
     return JSON.parse(text ?? "null");
@@ -13,24 +11,20 @@ const parse = (text: string | null): unknown => {
     return null;
   }
 };
-const known = (value: unknown) => SORTS.find((sort) => sort === value);
 
-/** Takes over an order T3 Code no longer reads, once. Later choices here always win. */
-export function readSort(store: Store): Sort {
+export function readSort(store: Pick<Storage, "getItem">): Sort {
   try {
-    const saved = known(parse(store.getItem(KEY)));
-    if (saved !== undefined) return saved;
-    const former = known(parse(store.getItem(HOST_KEY)));
-    if (former === undefined) return "panel";
-    store.setItem(KEY, JSON.stringify(former));
-    store.setItem(HOST_KEY, JSON.stringify("updated"));
-    return former;
+    const saved = parse(store.getItem(KEY));
+    const sort = SORTS.find((option) => option === saved);
+    if (sort !== undefined) return sort;
+    const legacy = parse(store.getItem(HOST_KEY));
+    return legacy === "title" || legacy === "repository" ? legacy : "panel";
   } catch {
     return "panel";
   }
 }
 
-export function saveSort(store: Store, sort: Sort) {
+export function saveSort(store: Pick<Storage, "setItem">, sort: Sort) {
   try {
     store.setItem(KEY, JSON.stringify(sort));
   } catch {

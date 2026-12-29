@@ -59,6 +59,12 @@ Follow the [pstack versioning instructions](plugins/pstack/README.md#change-the-
 
 ## Write a plugin
 
+Start with the action in T3 Code that the user wants to improve. Check its current upstream implementation and history first. A renamed or removed upstream feature alone is no reason to publish a plugin. Follow the [authoring skill](https://github.com/ScriptedAlchemy/t3code/blob/main/.agents/skills/author-t3-plugin/SKILL.md) to choose a host hook.
+
+Reuse the existing action, permissions and data. For example, Linked Items arranges rows the thread already displays. CPA prepares a selected account while T3 reads hub usage. If you need a new hook, add a typed contract that other publishers can use. The host should discover your plugin through a configured registry or a selected remote without adding its ID to T3.
+
+Verify the same action with the plugin absent, enabled and disabled. Check that refreshing a registry picks up a new release without rebuilding T3, and that a failed remote leaves the native action usable when it is safe to do so.
+
 Import T3 Code's modules as `t3_api/<name>`, for example `t3_api/ui`. T3 Code supplies them when it loads the plugin, together with React and Effect.
 
 Each plugin has an `rslib.config.ts` that passes its release and its remotes to [`definePlugin`](rslib.shared.ts). That uses the standard Module Federation plugin with the options from `t3_api/build`. Keep `src/release.ts` plain data, with only type imports from `t3_api`, because the build reads it outside T3 Code.
