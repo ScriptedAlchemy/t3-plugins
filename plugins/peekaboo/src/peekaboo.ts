@@ -289,10 +289,14 @@ export function makePeekaboo(host: PeekabooHost) {
   const execute = (args: string[], failure: Failure) =>
     Effect.tryPromise({
       try: (signal) => host.execute(args, signal),
-      catch: (error): Failure =>
-        error instanceof Error && "code" in error && error.code === "ENOENT"
-          ? "peekaboo-not-installed"
-          : failure,
+      catch: (error): Failure => {
+        if (!(error instanceof Error && "code" in error)) return failure;
+        if (error.code === "ENOENT") return "peekaboo-not-installed";
+        // A timed-out click may have reached the app before the Bridge stopped answering.
+        if (error.code === "ETIMEDOUT" && failure !== "input-unconfirmed")
+          return "peekaboo-bridge-unavailable";
+        return failure;
+      },
     }).pipe(Effect.flatMap((output) => json(output).pipe(Effect.mapError(() => failure))));
   const command = <A>(
     args: string[],
