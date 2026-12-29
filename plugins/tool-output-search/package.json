@@ -1,0 +1,17 @@
+{
+  "name": "@scriptedalchemy/t3-tool-output-search",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "rslib build",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@module-federation/rsbuild-plugin": "catalog:",
+    "@rslib/core": "catalog:",
+    "@types/node": "catalog:",
+    "effect": "catalog:",
+    "tla": "0.0.35",
+    "typescript": "catalog:"
+  }
+}

@@ -32,6 +32,31 @@ for await (const line of createInterface({ input: process.stdin })) {
         },
       });
     }
+    if (process.cwd().endsWith("/tool-output-search")) {
+      send({
+        method: "session/update",
+        params: {
+          sessionId: params.sessionId,
+          update: {
+            sessionUpdate: "tool_call",
+            toolCallId: "check",
+            title: "make check",
+            kind: "execute",
+            status: "completed",
+            rawInput: { command: "make check" },
+            content: [
+              {
+                type: "content",
+                content: {
+                  type: "text",
+                  text: "FAIL settles captured orders\nexpected 'pending' to be 'settled'",
+                },
+              },
+            ],
+          },
+        },
+      });
+    }
     send({
       method: "session/update",
       params: {

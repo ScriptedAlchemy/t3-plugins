@@ -6,6 +6,12 @@
     "description": "Search Claude Code, Pi, OpenCode and Codex conversations on the selected server after opting in."
   },
   {
+    "slug": "tool-output-search",
+    "kind": "feature",
+    "title": "Tool output search",
+    "description": "Finds text in what tools returned in a project's past threads, for you and for agents."
+  },
+  {
     "slug": "model-evaluations",
     "kind": "feature",
     "title": "Blind model evaluations",
