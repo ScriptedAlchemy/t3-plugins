@@ -99,29 +99,6 @@
       "url": "skills-library/skills-library-v1/dbef16087033/federation-artifacts.json"
     },
     {
-      "slug": "secret-approval",
-      "kind": "feature",
-      "title": "Approve each secret use",
-      "description": "Asks for approval each time an agent uses a vault secret, and lets it fill one browser field you approve.",
-      "publisher": "ScriptedAlchemy",
-      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/secret-approval",
-      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iI0E4NzQwMCIgZD0iTTAgMGg0OHY0OEgweiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjggMTAuOCkgc2NhbGUoMS4xKSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTIuNTg2IDE3LjQxNEEyIDIgMCAwIDAgMiAxOC44MjhWMjFhMSAxIDAgMCAwIDEgMWgzYTEgMSAwIDAgMCAxLTF2LTFhMSAxIDAgMCAxIDEtMWgxYTEgMSAwIDAgMCAxLTF2LTFhMSAxIDAgMCAxIDEtMWguMTcyYTIgMiAwIDAgMCAxLjQxNC0uNTg2bC44MTQtLjgxNGE2LjUgNi41IDAgMSAwLTQtNHoiLz48Y2lyY2xlIGN4PSIxNi41IiBjeT0iNy41IiByPSIuNSIgZmlsbD0iI2ZmZiIvPjwvZz48L3N2Zz4K",
-      "sha256": "10cf8dede88c2c10169d4dd61e84060e9e6ca9dc69f908c9c74ec4f5bdcd2775",
-      "pluginId": "t3/secret-approval",
-      "releaseId": "secret-approval-v1",
-      "hostApiVersion": "1",
-      "effectVersion": "4.2.0",
-      "platforms": [
-        "darwin-arm64",
-        "linux-arm64",
-        "win32-arm64",
-        "darwin-x64",
-        "linux-x64",
-        "win32-x64"
-      ],
-      "url": "secret-approval/secret-approval-v1/10cf8dede88c/federation-artifacts.json"
-    },
-    {
       "slug": "cpa",
       "kind": "provider",
       "title": "CLIProxyAPI",
