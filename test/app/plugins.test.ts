@@ -128,6 +128,45 @@ test("Follow pauses on the agent's file read and resumes", () =>
     { "notes.ts": "export const note = 22;" },
   ));
 
+test("Managed GitHub CLI answers an agent's gh reads and refuses to poll", () =>
+  withT3("managed-gh", async ({ page }) => {
+    await page.getByText('Call pull_request_read with {"number":12,"include":["checks"]}').first().waitFor();
+    await page.getByText("Do not poll GitHub from a shell.").first().waitFor();
+  }));
+
+test("Linked items searches, filters and keeps a saved order", () =>
+  withT3("linked-items", async (thread) => {
+    const { page, scope } = thread;
+    for (const [repository, number] of [["demo/zebra", 2], ["demo/app", 12], ["demo/app", 14]] as const)
+      await rpc(thread, "orchestration.dispatchCommand", {
+        type: "thread.pull-request.link",
+        commandId: randomUUID(),
+        threadId: scope.threadId,
+        host: "github.com",
+        repository,
+        number,
+        url: `https://github.com/${repository}/pull/${number}`,
+        source: "manual",
+      });
+    await page.evaluate(() => localStorage.setItem("t3code.linkedPullRequestsSort", '"repository"'));
+    await page.reload();
+    await page.getByRole("button", { name: "Toggle right panel" }).click();
+    await page.getByRole("button", { name: /^Linked items/ }).click();
+    const panel = page.getByTestId("linked-items-plugin");
+    const numbers = async () =>
+      (await panel.locator('a[href*="/pull/"]').allInnerTexts()).map((text) => /#(\d+)/.exec(text)?.[1]);
+    await expect.poll(async () => (await numbers()).at(-1)).toBe("2");
+    await panel.getByRole("button", { name: "Sort and filter linked items" }).click();
+    expect(await panel.getByRole("radio", { name: "Repository" }).isChecked()).toBe(true);
+    await panel.getByRole("searchbox").fill("pr 1");
+    await expect.poll(async () => (await numbers()).toSorted()).toEqual(["12", "14"]);
+    await panel.getByText("2 of 3 linked").waitFor();
+    await panel.getByRole("searchbox").fill("nothing");
+    await panel.getByText("No matching linked items").waitFor();
+    await panel.getByRole("button", { name: "Clear filters" }).click();
+    await expect.poll(numbers).toHaveLength(3);
+  }));
+
 test("PR Lens opens the selected file's diff from its map", () =>
   withT3("pr-lens", async ({ page, scope, workspaceRoot }) => {
     await review(page, scope.projectId, workspaceRoot);

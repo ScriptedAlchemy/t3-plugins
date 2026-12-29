@@ -54,6 +54,18 @@
     "description": "Implements a proposed plan in its thread or in a new one. Needs plan mode, in Settings → Labs."
   },
   {
+    "slug": "linked-items",
+    "kind": "feature",
+    "title": "Linked items",
+    "description": "Search a thread's linked pull requests and issues, hide pull requests by status, and sort by title or repository."
+  },
+  {
+    "slug": "managed-gh",
+    "kind": "feature",
+    "title": "Managed GitHub CLI",
+    "description": "Sends agents' gh reads to T3 Code's pull request tools, which share cached data and save GitHub quota."
+  },
+  {
     "slug": "composer-layout",
     "kind": "feature",
     "title": "Composer layout",

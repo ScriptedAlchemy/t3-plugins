@@ -1,0 +1,17 @@
+{
+  "name": "@t3tools/plugin-managed-gh",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "rslib build",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@module-federation/rsbuild-plugin": "catalog:",
+    "@rslib/core": "catalog:",
+    "@types/node": "catalog:",
+    "effect": "catalog:",
+    "esbuild": "0.28.2",
+    "typescript": "catalog:"
+  }
+}
