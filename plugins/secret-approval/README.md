@@ -18,6 +18,6 @@ If you used T3 Code before this became a plugin, approvals stay on after the upd
 
 ## Turn it off
 
-Disable the plugin and restart. New requests then keep the secret for up to 24 hours again. The same happens if the plugin cannot start, for example after an update to a T3 Code version it was not built for. **Settings → Plugins** says so under **Needs attention**. A card that was already open keeps its approval.
+Disable the plugin and restart. New requests then keep the secret for up to 24 hours again. The same happens if the plugin cannot start, for example after an update to a T3 Code version it was not built for. Each new card and **Settings → Plugins** then say that approval is off. A card that was already open keeps its approval.
 
 The plugin can only make access stricter. T3 Code enforces the approval, and the plugin never sees a secret.
