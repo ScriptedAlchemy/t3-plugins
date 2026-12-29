@@ -37,11 +37,11 @@ const release = (slug: string, version: number, entry: string) => {
   write(`site/${directory}/release.json`, JSON.stringify({ ...listed, publishedAt: `2026-01-0${version}` }));
   return directory;
 };
-const publish = () => {
+const publish = (icon?: string) => {
   const { directory: _, ...listed } = plugin("companion", 4, "federation-artifacts.json");
   write(`out/${listed.url}`, "{}");
   write("out/T3CODE-LICENSE.txt", "License");
-  write("out/registry.json", JSON.stringify({ t3code: { ref: "v1" }, plugins: [listed] }));
+  write("out/registry.json", JSON.stringify({ t3code: { ref: "v1" }, plugins: [{ ...listed, icon }] }));
   return spawnSync(process.execPath, ["scripts/publish.mjs", join(temp, "out"), join(temp, "site")], {
     encoding: "utf8",
     env: { ...process.env, SITE_URL: "https://example.test/" },
@@ -78,6 +78,15 @@ test("accepts a site of exactly the limit and refuses one byte more", () => {
   expect(status).toBe(1);
   expect(stderr).toContain("The site is 1,000,000,001 bytes, over the 1,000,000,000 bytes that GitHub Pages allows.");
   expect(stderr).toContain("Largest: provider 999,99");
+});
+
+test("refuses a registry that T3 Code would not read, and keeps the published one", () => {
+  expect(publish("x".repeat(1_000_000)).status).toBe(0);
+  const before = readFileSync(join(temp, "site/registry.json"), "utf8");
+  const { status, stderr } = publish("x".repeat(1024 * 1024));
+  expect(status).toBe(1);
+  expect(stderr).toContain("over the 1,048,576 bytes that T3 Code reads. Make icons smaller. Largest: companion 1,048,576.");
+  expect(readFileSync(join(temp, "site/registry.json"), "utf8")).toBe(before);
 });
 
 test("refuses to replace a TraceDecay release with an older one", () => {

@@ -13,6 +13,8 @@ if (!build || !site || !base?.endsWith("/")) throw new Error("Set SITE_URL and p
 const KEEP_COMPANION_BUILDS = 2;
 // Decimal: a deployment of 1,056,359,028 bytes failed, and that is less than 1 GiB.
 const MAX_SITE_BYTES = 1_000_000_000;
+// T3 Code refuses a longer registry as a whole, so it would list no plugins. Icons are in it.
+const MAX_REGISTRY_BYTES = 1024 * 1024;
 
 const isCompanion = ({ url }) => url.endsWith("/federation-artifacts.json");
 const exists = (path) => stat(path).then(() => true, () => false);
@@ -77,6 +79,15 @@ for (const [index, built] of registry.plugins.entries()) {
   for (const { path } of builds.slice(KEEP_COMPANION_BUILDS - 1)) await rm(path, { recursive: true });
 }
 
+const listing = JSON.stringify(registry, null, 2) + "\n";
+if (Buffer.byteLength(listing) > MAX_REGISTRY_BYTES) {
+  const largest = registry.plugins.toSorted((a, b) => (b.icon?.length ?? 0) - (a.icon?.length ?? 0)).slice(0, 3);
+  throw new Error(
+    `registry.json is ${Buffer.byteLength(listing).toLocaleString("en")} bytes, over the ${MAX_REGISTRY_BYTES.toLocaleString("en")} bytes that T3 Code reads. ` +
+      `Make icons smaller. Largest: ${largest.map(({ slug, icon }) => `${slug} ${(icon?.length ?? 0).toLocaleString("en")}`).join(", ")}.`,
+  );
+}
+
 for (const { slug, url } of registry.plugins)
   if (!(await exists(join(site, url)))) throw new Error(`${slug} would be listed at a missing file: ${url}`);
 
@@ -121,7 +132,7 @@ ${sections.join("\n")}
 `,
 );
 await cp(join(build, "T3CODE-LICENSE.txt"), join(site, "T3CODE-LICENSE.txt"));
-await writeFile(join(site, "registry.json"), JSON.stringify(registry, null, 2) + "\n");
+await writeFile(join(site, "registry.json"), listing);
 
 // Checked before the workflow pushes, because Pages reports only "Deployment failed, try again later".
 const sizes = new Map();
