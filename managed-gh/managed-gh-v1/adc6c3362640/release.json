@@ -1,0 +1,27 @@
+{
+  "slug": "managed-gh",
+  "kind": "feature",
+  "title": "Managed GitHub CLI",
+  "description": "Sends agents' gh reads to T3 Code's pull request tools, which share cached data and save GitHub quota.",
+  "publisher": "ScriptedAlchemy",
+  "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/managed-gh",
+  "sha256": "adc6c33626403f652786ce69ba00a8089e7bcabe6e4a24a364b9d792442d22bb",
+  "pluginId": "t3/managed-gh",
+  "releaseId": "managed-gh-v1",
+  "hostApiVersion": "1",
+  "effectVersion": "4.2.0",
+  "platforms": [
+    "darwin-arm64",
+    "linux-arm64",
+    "win32-arm64",
+    "darwin-x64",
+    "linux-x64",
+    "win32-x64"
+  ],
+  "url": "managed-gh/managed-gh-v1/adc6c3362640/federation-artifacts.json",
+  "t3code": {
+    "ref": "v0.1.19-nightly.20261229.643",
+    "apiDigest": "e92aff88b993263d4d88662d55d64a45afd7171f62b8b329fc69846170ac98cb"
+  },
+  "publishedAt": "2026-12-29T06:03:06.686Z"
+}

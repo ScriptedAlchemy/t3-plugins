@@ -1,0 +1,23 @@
+{
+  "slug": "codex-computer-use",
+  "kind": "feature",
+  "title": "Codex Computer Use",
+  "description": "Lets Codex accounts with their own home use the native Computer Use that is set up in ~/.codex on this Mac.",
+  "publisher": "ScriptedAlchemy",
+  "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/codex-computer-use",
+  "sha256": "9f8d3d68e7d2cfe20a8220acffbaf99ef3ae88d06fdc3327bad467105adedf8d",
+  "pluginId": "t3/codex-computer-use",
+  "releaseId": "codex-computer-use-v1",
+  "hostApiVersion": "1",
+  "effectVersion": "4.2.0",
+  "platforms": [
+    "darwin-arm64",
+    "darwin-x64"
+  ],
+  "url": "codex-computer-use/codex-computer-use-v1/9f8d3d68e7d2/federation-artifacts.json",
+  "t3code": {
+    "ref": "v0.1.19-nightly.20261229.643",
+    "apiDigest": "e92aff88b993263d4d88662d55d64a45afd7171f62b8b329fc69846170ac98cb"
+  },
+  "publishedAt": "2026-12-29T06:03:06.673Z"
+}

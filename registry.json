@@ -2,8 +2,8 @@
   "format": 1,
   "name": "T3 Code plugins",
   "t3code": {
-    "ref": "v0.1.19-nightly.20261229.628",
-    "apiDigest": "cb5770398a8413673dcb88b92524ddf3c461badec958c0b52729d321bd527f0f"
+    "ref": "v0.1.19-nightly.20261229.643",
+    "apiDigest": "e92aff88b993263d4d88662d55d64a45afd7171f62b8b329fc69846170ac98cb"
   },
   "plugins": [
     {
@@ -27,6 +27,28 @@
         "win32-x64"
       ],
       "url": "external-history/history-v6/9a96b695f312/federation-artifacts.json"
+    },
+    {
+      "slug": "tool-output-search",
+      "kind": "feature",
+      "title": "Tool output search",
+      "description": "Finds text in what tools returned in a project's past threads, for you and for agents.",
+      "publisher": "ScriptedAlchemy",
+      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/tool-output-search",
+      "sha256": "28ee5d87b6ea7c5598886c525082f2cc4b981e2315eac60267427c560eb4ea57",
+      "pluginId": "t3/tool-output-search",
+      "releaseId": "tool-output-search-v1",
+      "hostApiVersion": "1",
+      "effectVersion": "4.2.0",
+      "platforms": [
+        "darwin-arm64",
+        "linux-arm64",
+        "win32-arm64",
+        "darwin-x64",
+        "linux-x64",
+        "win32-x64"
+      ],
+      "url": "tool-output-search/tool-output-search-v1/28ee5d87b6ea/federation-artifacts.json"
     },
     {
       "slug": "model-evaluations",
@@ -73,6 +95,28 @@
       "url": "skills-library/skills-library-v1/dbef16087033/federation-artifacts.json"
     },
     {
+      "slug": "secret-approval",
+      "kind": "feature",
+      "title": "Approve each secret use",
+      "description": "Asks for approval each time an agent uses a vault secret, and lets it fill one browser field you approve.",
+      "publisher": "ScriptedAlchemy",
+      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/secret-approval",
+      "sha256": "10cf8dede88c2c10169d4dd61e84060e9e6ca9dc69f908c9c74ec4f5bdcd2775",
+      "pluginId": "t3/secret-approval",
+      "releaseId": "secret-approval-v1",
+      "hostApiVersion": "1",
+      "effectVersion": "4.2.0",
+      "platforms": [
+        "darwin-arm64",
+        "linux-arm64",
+        "win32-arm64",
+        "darwin-x64",
+        "linux-x64",
+        "win32-x64"
+      ],
+      "url": "secret-approval/secret-approval-v1/10cf8dede88c/federation-artifacts.json"
+    },
+    {
       "slug": "cpa",
       "kind": "provider",
       "title": "CLIProxyAPI",
@@ -80,10 +124,10 @@
       "publisher": "ScriptedAlchemy",
       "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/cpa",
       "pluginId": "scriptedalchemy/cpa",
-      "releaseId": "cpa-v3.1.4",
+      "releaseId": "cpa-v3.1.5",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
-      "sha256": "01d0ddf55b4efe4b7c1cec51cc7f62280b584dfeb0936e745ae32192a72701ae",
+      "sha256": "32535d07a33fc7f338071f5cfd2353f579a319865f096883fc501c7aaeaeb9cf",
       "platforms": [
         "darwin-arm64",
         "darwin-x64",
@@ -92,7 +136,25 @@
         "win32-arm64",
         "win32-x64"
       ],
-      "url": "cpa/cpa-v3.1.4/01d0ddf55b4e/package/lock.json"
+      "url": "cpa/cpa-v3.1.5/32535d07a33f/package/lock.json"
+    },
+    {
+      "slug": "codex-computer-use",
+      "kind": "feature",
+      "title": "Codex Computer Use",
+      "description": "Lets Codex accounts with their own home use the native Computer Use that is set up in ~/.codex on this Mac.",
+      "publisher": "ScriptedAlchemy",
+      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/codex-computer-use",
+      "sha256": "9f8d3d68e7d2cfe20a8220acffbaf99ef3ae88d06fdc3327bad467105adedf8d",
+      "pluginId": "t3/codex-computer-use",
+      "releaseId": "codex-computer-use-v1",
+      "hostApiVersion": "1",
+      "effectVersion": "4.2.0",
+      "platforms": [
+        "darwin-arm64",
+        "darwin-x64"
+      ],
+      "url": "codex-computer-use/codex-computer-use-v1/9f8d3d68e7d2/federation-artifacts.json"
     },
     {
       "slug": "pstack",
@@ -159,6 +221,94 @@
         "win32-x64"
       ],
       "url": "follow/follow-v2/66a239ec8b01/package/lock.json"
+    },
+    {
+      "slug": "context-meter",
+      "kind": "feature",
+      "title": "Context meter",
+      "description": "Shows how full the agent's context is beside the send button, and compacts it on request.",
+      "publisher": "ScriptedAlchemy",
+      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/context-meter",
+      "pluginId": "t3/context-meter",
+      "releaseId": "context-meter-v1",
+      "hostApiVersion": "1",
+      "effectVersion": "4.2.0",
+      "sha256": "5d01718b5f6ff4e6fb90bb4445b43da37fe6610d45ecba94cc3522dc43cc1280",
+      "platforms": [
+        "darwin-arm64",
+        "darwin-x64",
+        "linux-arm64",
+        "linux-x64",
+        "win32-arm64",
+        "win32-x64"
+      ],
+      "url": "context-meter/context-meter-v1/5d01718b5f6f/package/lock.json"
+    },
+    {
+      "slug": "plan-follow-ups",
+      "kind": "feature",
+      "title": "Plan follow-ups",
+      "description": "Implements a proposed plan in its thread or in a new one. Needs plan mode, in Settings → Labs.",
+      "publisher": "ScriptedAlchemy",
+      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/plan-follow-ups",
+      "pluginId": "t3/plan-follow-ups",
+      "releaseId": "plan-follow-ups-v1",
+      "hostApiVersion": "1",
+      "effectVersion": "4.2.0",
+      "sha256": "386fe94a6ebe266053b42d32134aa9cb404666d098d317a2e259940d731a2a07",
+      "platforms": [
+        "darwin-arm64",
+        "darwin-x64",
+        "linux-arm64",
+        "linux-x64",
+        "win32-arm64",
+        "win32-x64"
+      ],
+      "url": "plan-follow-ups/plan-follow-ups-v1/386fe94a6ebe/package/lock.json"
+    },
+    {
+      "slug": "linked-items",
+      "kind": "feature",
+      "title": "Linked items",
+      "description": "Search a thread's linked pull requests and issues, hide pull requests by status, and sort by title or repository.",
+      "publisher": "ScriptedAlchemy",
+      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/linked-items",
+      "sha256": "8b4d0f5f094ca32fd726196d5ce2ce741507d2acfc9e114c8d1150db769ae445",
+      "pluginId": "t3/linked-items",
+      "releaseId": "linked-items-v1",
+      "hostApiVersion": "1",
+      "effectVersion": "4.2.0",
+      "platforms": [
+        "darwin-arm64",
+        "linux-arm64",
+        "win32-arm64",
+        "darwin-x64",
+        "linux-x64",
+        "win32-x64"
+      ],
+      "url": "linked-items/linked-items-v1/8b4d0f5f094c/federation-artifacts.json"
+    },
+    {
+      "slug": "managed-gh",
+      "kind": "feature",
+      "title": "Managed GitHub CLI",
+      "description": "Sends agents' gh reads to T3 Code's pull request tools, which share cached data and save GitHub quota.",
+      "publisher": "ScriptedAlchemy",
+      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/managed-gh",
+      "sha256": "adc6c33626403f652786ce69ba00a8089e7bcabe6e4a24a364b9d792442d22bb",
+      "pluginId": "t3/managed-gh",
+      "releaseId": "managed-gh-v1",
+      "hostApiVersion": "1",
+      "effectVersion": "4.2.0",
+      "platforms": [
+        "darwin-arm64",
+        "linux-arm64",
+        "win32-arm64",
+        "darwin-x64",
+        "linux-x64",
+        "win32-x64"
+      ],
+      "url": "managed-gh/managed-gh-v1/adc6c3362640/federation-artifacts.json"
     },
     {
       "slug": "composer-layout",

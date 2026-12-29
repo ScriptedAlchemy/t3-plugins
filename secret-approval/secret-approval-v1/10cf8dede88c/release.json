@@ -1,0 +1,27 @@
+{
+  "slug": "secret-approval",
+  "kind": "feature",
+  "title": "Approve each secret use",
+  "description": "Asks for approval each time an agent uses a vault secret, and lets it fill one browser field you approve.",
+  "publisher": "ScriptedAlchemy",
+  "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/secret-approval",
+  "sha256": "10cf8dede88c2c10169d4dd61e84060e9e6ca9dc69f908c9c74ec4f5bdcd2775",
+  "pluginId": "t3/secret-approval",
+  "releaseId": "secret-approval-v1",
+  "hostApiVersion": "1",
+  "effectVersion": "4.2.0",
+  "platforms": [
+    "darwin-arm64",
+    "linux-arm64",
+    "win32-arm64",
+    "darwin-x64",
+    "linux-x64",
+    "win32-x64"
+  ],
+  "url": "secret-approval/secret-approval-v1/10cf8dede88c/federation-artifacts.json",
+  "t3code": {
+    "ref": "v0.1.19-nightly.20261229.643",
+    "apiDigest": "e92aff88b993263d4d88662d55d64a45afd7171f62b8b329fc69846170ac98cb"
+  },
+  "publishedAt": "2026-12-29T06:03:06.669Z"
+}

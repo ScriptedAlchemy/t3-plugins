@@ -9,13 +9,19 @@ body { font: 16px/1.5 system-ui; max-width: 48rem; margin: 3rem auto; padding: 0
 pre { overflow-x: auto; padding: 0.75rem; border: 1px solid #8886; border-radius: 6px; font-size: 13px; }
 </style>
 <h1>T3 Code plugins</h1>
-<p>Built for <strong>v0.1.19-nightly.20261229.628</strong>. In T3 Code, open <strong>Settings → Plugins</strong>. If your version doesn't have that page, run the commands below on the machine that runs T3 Code, then restart it. Plugins run with full access to that machine.</p>
+<p>Built for <strong>v0.1.19-nightly.20261229.643</strong>. In T3 Code, open <strong>Settings → Plugins</strong>. If your version doesn't have that page, run the commands below on the machine that runs T3 Code, then restart it. Plugins run with full access to that machine.</p>
 <p>Machine-readable list: <a href="registry.json">registry.json</a></p>
 <section>
 <h2>External history</h2>
 <p>Search Claude Code, Pi, OpenCode and Codex conversations on the selected server after opting in.</p>
 <p><small>t3/external-history · history-v6 · darwin-arm64, linux-arm64, win32-arm64, darwin-x64, linux-x64, win32-x64</small></p>
 <pre>t3 plugins feature enable https://scriptedalchemy.github.io/t3-plugins/external-history/history-v6/9a96b695f312/federation-artifacts.json --manifest-sha256 9a96b695f3128546da80a723a8548f662ef624cce96a2e6dfca1d8cd33c509d5</pre>
+</section>
+<section>
+<h2>Tool output search</h2>
+<p>Finds text in what tools returned in a project's past threads, for you and for agents.</p>
+<p><small>t3/tool-output-search · tool-output-search-v1 · darwin-arm64, linux-arm64, win32-arm64, darwin-x64, linux-x64, win32-x64</small></p>
+<pre>t3 plugins feature enable https://scriptedalchemy.github.io/t3-plugins/tool-output-search/tool-output-search-v1/28ee5d87b6ea/federation-artifacts.json --manifest-sha256 28ee5d87b6ea7c5598886c525082f2cc4b981e2315eac60267427c560eb4ea57</pre>
 </section>
 <section>
 <h2>Blind model evaluations</h2>
@@ -30,10 +36,22 @@ pre { overflow-x: auto; padding: 0.75rem; border: 1px solid #8886; border-radius
 <pre>t3 plugins feature enable https://scriptedalchemy.github.io/t3-plugins/skills-library/skills-library-v1/dbef16087033/federation-artifacts.json --manifest-sha256 dbef160870331cdf3c38f6858c30d15bed4884c7cf9e1db8346d1e348d9a6bf1</pre>
 </section>
 <section>
+<h2>Approve each secret use</h2>
+<p>Asks for approval each time an agent uses a vault secret, and lets it fill one browser field you approve.</p>
+<p><small>t3/secret-approval · secret-approval-v1 · darwin-arm64, linux-arm64, win32-arm64, darwin-x64, linux-x64, win32-x64</small></p>
+<pre>t3 plugins feature enable https://scriptedalchemy.github.io/t3-plugins/secret-approval/secret-approval-v1/10cf8dede88c/federation-artifacts.json --manifest-sha256 10cf8dede88c2c10169d4dd61e84060e9e6ca9dc69f908c9c74ec4f5bdcd2775</pre>
+</section>
+<section>
 <h2>CLIProxyAPI</h2>
 <p>Run a Codex or Claude Code account through your own CLIProxyAPI server.</p>
-<p><small>scriptedalchemy/cpa · cpa-v3.1.4 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
-<pre>t3 plugins add https://scriptedalchemy.github.io/t3-plugins/cpa/cpa-v3.1.4/01d0ddf55b4e/provider.json</pre>
+<p><small>scriptedalchemy/cpa · cpa-v3.1.5 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
+<pre>t3 plugins add https://scriptedalchemy.github.io/t3-plugins/cpa/cpa-v3.1.5/32535d07a33f/provider.json</pre>
+</section>
+<section>
+<h2>Codex Computer Use</h2>
+<p>Lets Codex accounts with their own home use the native Computer Use that is set up in ~/.codex on this Mac.</p>
+<p><small>t3/codex-computer-use · codex-computer-use-v1 · darwin-arm64, darwin-x64</small></p>
+<pre>t3 plugins feature enable https://scriptedalchemy.github.io/t3-plugins/codex-computer-use/codex-computer-use-v1/9f8d3d68e7d2/federation-artifacts.json --manifest-sha256 9f8d3d68e7d2cfe20a8220acffbaf99ef3ae88d06fdc3327bad467105adedf8d</pre>
 </section>
 <section>
 <h2>pstack</h2>
@@ -54,6 +72,32 @@ t3 plugins feature add ./pr-lens --lock-sha256 6f9a385b7a6c57e0b8ce43c3c1e21bd3e
 <p><small>t3/follow · follow-v2 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
 <pre>curl -fsSL https://scriptedalchemy.github.io/t3-plugins/follow/follow-v2/66a239ec8b01/follow.tar.gz | tar -xz
 t3 plugins feature add ./follow --lock-sha256 66a239ec8b01833a22cdee5d399b02b2ede54d399903a450968533b89259392b</pre>
+</section>
+<section>
+<h2>Context meter</h2>
+<p>Shows how full the agent's context is beside the send button, and compacts it on request.</p>
+<p><small>t3/context-meter · context-meter-v1 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
+<pre>curl -fsSL https://scriptedalchemy.github.io/t3-plugins/context-meter/context-meter-v1/5d01718b5f6f/context-meter.tar.gz | tar -xz
+t3 plugins feature add ./context-meter --lock-sha256 5d01718b5f6ff4e6fb90bb4445b43da37fe6610d45ecba94cc3522dc43cc1280</pre>
+</section>
+<section>
+<h2>Plan follow-ups</h2>
+<p>Implements a proposed plan in its thread or in a new one. Needs plan mode, in Settings → Labs.</p>
+<p><small>t3/plan-follow-ups · plan-follow-ups-v1 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
+<pre>curl -fsSL https://scriptedalchemy.github.io/t3-plugins/plan-follow-ups/plan-follow-ups-v1/386fe94a6ebe/plan-follow-ups.tar.gz | tar -xz
+t3 plugins feature add ./plan-follow-ups --lock-sha256 386fe94a6ebe266053b42d32134aa9cb404666d098d317a2e259940d731a2a07</pre>
+</section>
+<section>
+<h2>Linked items</h2>
+<p>Search a thread's linked pull requests and issues, hide pull requests by status, and sort by title or repository.</p>
+<p><small>t3/linked-items · linked-items-v1 · darwin-arm64, linux-arm64, win32-arm64, darwin-x64, linux-x64, win32-x64</small></p>
+<pre>t3 plugins feature enable https://scriptedalchemy.github.io/t3-plugins/linked-items/linked-items-v1/8b4d0f5f094c/federation-artifacts.json --manifest-sha256 8b4d0f5f094ca32fd726196d5ce2ce741507d2acfc9e114c8d1150db769ae445</pre>
+</section>
+<section>
+<h2>Managed GitHub CLI</h2>
+<p>Sends agents' gh reads to T3 Code's pull request tools, which share cached data and save GitHub quota.</p>
+<p><small>t3/managed-gh · managed-gh-v1 · darwin-arm64, linux-arm64, win32-arm64, darwin-x64, linux-x64, win32-x64</small></p>
+<pre>t3 plugins feature enable https://scriptedalchemy.github.io/t3-plugins/managed-gh/managed-gh-v1/adc6c3362640/federation-artifacts.json --manifest-sha256 adc6c33626403f652786ce69ba00a8089e7bcabe6e4a24a364b9d792442d22bb</pre>
 </section>
 <section>
 <h2>Composer layout</h2>

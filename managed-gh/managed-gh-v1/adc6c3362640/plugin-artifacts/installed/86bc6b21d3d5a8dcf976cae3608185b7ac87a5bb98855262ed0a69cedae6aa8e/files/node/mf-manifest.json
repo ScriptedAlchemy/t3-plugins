@@ -1,0 +1,74 @@
+{
+  "id": "t3_managed_gh_node",
+  "name": "t3_managed_gh_node",
+  "metaData": {
+    "name": "t3_managed_gh_node",
+    "type": "app",
+    "buildInfo": {
+      "buildVersion": "local",
+      "buildName": "@t3tools/plugin-managed-gh"
+    },
+    "remoteEntry": {
+      "name": "remoteEntry.js",
+      "path": "",
+      "type": "commonjs-module"
+    },
+    "types": {
+      "path": "",
+      "name": "",
+      "zip": "",
+      "api": ""
+    },
+    "globalName": "t3_managed_gh_node",
+    "pluginVersion": "2.9.7",
+    "publicPath": ""
+  },
+  "shared": [
+    {
+      "id": "t3_managed_gh_node:effect/Effect",
+      "name": "effect/Effect",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": "",
+      "shareScope": "default"
+    }
+  ],
+  "remotes": [
+    {
+      "federationContainerName": "t3_api",
+      "moduleName": "UNKNOWN",
+      "alias": "t3_api",
+      "entry": "t3:plugin-api"
+    }
+  ],
+  "exposes": [
+    {
+      "id": "t3_managed_gh_node:feature",
+      "name": "feature",
+      "assets": {
+        "js": {
+          "sync": [
+            "__federation_expose_featuret3_managed_gh_node.js"
+          ],
+          "async": []
+        },
+        "css": {
+          "sync": [],
+          "async": []
+        }
+      },
+      "path": "./feature"
+    }
+  ]
+}

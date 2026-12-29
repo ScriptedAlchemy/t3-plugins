@@ -1,0 +1,27 @@
+{
+  "slug": "plan-follow-ups",
+  "kind": "feature",
+  "title": "Plan follow-ups",
+  "description": "Implements a proposed plan in its thread or in a new one. Needs plan mode, in Settings → Labs.",
+  "publisher": "ScriptedAlchemy",
+  "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/plan-follow-ups",
+  "pluginId": "t3/plan-follow-ups",
+  "releaseId": "plan-follow-ups-v1",
+  "hostApiVersion": "1",
+  "effectVersion": "4.2.0",
+  "sha256": "386fe94a6ebe266053b42d32134aa9cb404666d098d317a2e259940d731a2a07",
+  "platforms": [
+    "darwin-arm64",
+    "darwin-x64",
+    "linux-arm64",
+    "linux-x64",
+    "win32-arm64",
+    "win32-x64"
+  ],
+  "url": "plan-follow-ups/plan-follow-ups-v1/386fe94a6ebe/package/lock.json",
+  "t3code": {
+    "ref": "v0.1.19-nightly.20261229.643",
+    "apiDigest": "e92aff88b993263d4d88662d55d64a45afd7171f62b8b329fc69846170ac98cb"
+  },
+  "publishedAt": "2026-12-29T06:03:06.680Z"
+}

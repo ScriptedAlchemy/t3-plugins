@@ -1,0 +1,1 @@
+"use strict";exports.ids=[0],exports.modules={82(e,t,s){s.N(t),s.d(t,{featurePlugin:()=>r});var i=s.r(83);let d={pluginId:"t3/linked-items",releaseId:"linked-items-v1",hostApiVersion:"1"};({...d});let r={...d,target:"node",activate:i.succeed([])}}};
