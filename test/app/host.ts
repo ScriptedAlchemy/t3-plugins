@@ -90,7 +90,6 @@ export async function start() {
     await fs.writeFile(
       home + "/userdata/settings.json",
       JSON.stringify({
-        externalHistory: { enabled: true },
         providerInstances: {
           history: { driver: "claudeAgent", enabled: false, config: { homePath: history } },
           fixture: {

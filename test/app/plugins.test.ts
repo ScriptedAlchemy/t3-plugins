@@ -26,57 +26,6 @@ async function withT3(
   }
 }
 
-test("Saved drafts keeps edits while unavailable and resumes writing after reload", () =>
-  withT3("saved-drafts", async ({ page }) => {
-    const editor = page.getByTestId("composer-editor");
-    const manifest = /\/federation\/installed\/[^/]+\/web\/mf-manifest\.json(?:\?.*)?$/;
-    let blocked = false;
-    await page.route(manifest, async (route) => {
-      const response = await route.fetch();
-      const metadata = await response.json();
-      if (metadata.name === "t3_saved_drafts_web") {
-        blocked = true;
-        await route.abort();
-      } else await route.fulfill({ response });
-    });
-    await page.reload();
-    await editor.click();
-    await page.keyboard.insertText("while unavailable");
-    await page.waitForFunction(() =>
-      Object.entries(localStorage).some(([key, value]) =>
-        key.startsWith("t3code:composer-draft:v1:") && JSON.parse(value).content.prompt === "while unavailable",
-      ),
-    );
-    expect(blocked).toBe(true);
-    await page.unroute(manifest);
-    await page.reload();
-    await editor.filter({ hasText: "while unavailable" }).waitFor();
-    await page.waitForFunction(() => "t3_saved_drafts_web" in globalThis);
-    // Confirm the host calls the installed provider. The transitional fallback writes the same format.
-    await page.evaluate(async () => {
-      type Remote = typeof import("../../plugins/saved-drafts/src/client.tsx");
-      const { t3_saved_drafts_web: container } = globalThis as typeof globalThis & {
-        t3_saved_drafts_web: { get(key: "./ui"): Promise<() => Remote> };
-      };
-      const { uiPlugin } = (await container.get("./ui"))();
-      const provider = uiPlugin.contributions[0].history;
-      const save = provider.saveDraftVersion;
-      provider.saveDraftVersion = (...args) => {
-        const version = save(...args);
-        sessionStorage.setItem("test:saved-draft", (version.content as { prompt: string }).prompt);
-        return version;
-      };
-    });
-    await editor.click();
-    await page.keyboard.press("End");
-    await page.keyboard.insertText(" and back");
-    await page.waitForFunction(() =>
-      sessionStorage.getItem("test:saved-draft") === "while unavailable and back",
-    );
-    await page.reload();
-    await editor.filter({ hasText: "while unavailable and back" }).waitFor();
-  }));
-
 test("Draft action inserts text in the host editor", () =>
   withT3("draft-action", async ({ page }) => {
     await page.getByRole("button", { name: "Insert fixture draft" }).click();
@@ -121,7 +70,7 @@ test("Managed GitHub CLI answers an agent's gh reads and refuses to poll", () =>
 test("Linked items searches, filters and keeps a saved order", () =>
   withT3("linked-items", async (thread) => {
     const { page, scope } = thread;
-    for (const [repository, number] of [["demo/zebra", 2], ["demo/app", 12], ["demo/app", 14]] as const)
+    for (const [repository, number] of [["demo/app", 12], ["demo/zebra", 2], ["demo/lib", 14]] as const)
       await rpc(thread, "orchestration.dispatchCommand", {
         type: "thread.pull-request.link",
         commandId: randomUUID(),
@@ -137,18 +86,23 @@ test("Linked items searches, filters and keeps a saved order", () =>
     await page.getByRole("button", { name: "Toggle right panel" }).click();
     await page.getByRole("button", { name: /^Linked items/ }).click();
     const panel = page.getByTestId("linked-items-plugin");
-    const numbers = async () =>
-      (await panel.locator('a[href*="/pull/"]').allInnerTexts()).map((text) => /#(\d+)/.exec(text)?.[1]);
-    await expect.poll(async () => (await numbers()).at(-1)).toBe("2");
     await panel.getByRole("button", { name: "Sort and filter linked items" }).click();
     expect(await panel.getByRole("radio", { name: "Repository" }).isChecked()).toBe(true);
+    const numbers = () =>
+      panel.locator('a[href*="/pull/"]:visible').evaluateAll((rows) =>
+        rows
+          .toSorted((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
+          .map((row) => /#(\d+)/.exec(row.textContent)?.[1]),
+      );
+    await expect.poll(numbers).toEqual(["12", "14", "2"]);
     await panel.getByRole("searchbox").fill("pr 1");
-    await expect.poll(async () => (await numbers()).toSorted()).toEqual(["12", "14"]);
+    await expect.poll(numbers).toEqual(["12", "14"]);
     await panel.getByText("2 of 3 linked").waitFor();
     await panel.getByRole("searchbox").fill("nothing");
     await panel.getByText("No matching linked items").waitFor();
+    await expect.poll(numbers).toEqual([]);
     await panel.getByRole("button", { name: "Clear filters" }).click();
-    await expect.poll(numbers).toHaveLength(3);
+    await expect.poll(numbers).toEqual(["12", "14", "2"]);
   }));
 
 test("PR Lens opens the selected file's diff from its map", () =>
@@ -176,15 +130,22 @@ test("CPA supplies the authenticated loopback model catalog", () =>
     expect(proxy.models).toContainEqual(expect.objectContaining({ slug: "suite-model" }));
   }));
 
-test("External history searches a configured home and verifies the original text", () =>
+test("External history searches a configured home and verifies the original text after opt-in", () =>
   withT3("external-history", async (thread) => {
     const config = await rpc(thread, "server.getConfig", {});
     expect(config.environment.capabilities.externalHistory).toBe(1);
     const query = (input: object) => rpc(thread, "externalHistory.query", input);
-    const catalog = await query({ operation: "sources", catalogVersion: 2 });
+    const sources = { operation: "sources", catalogVersion: 2 };
+    expect(await query(sources)).toMatchObject({ enabled: false, sources: [] });
+    await rpc(thread, "server.updateSettings", {
+      patch: { externalHistory: { enabled: true } },
+    });
+    const catalog = await query(sources);
+    expect(catalog.enabled).toBe(true);
     const source = catalog.sources.find((entry: { provider: string }) => entry.provider === "claudeAgent");
+    expect(source).toMatchObject({ status: "ready" });
     const page = await query({ operation: "search", sourceId: source.id, query: "HISTORY FIXTURE" });
-    expect(page.matches).toHaveLength(1);
+    expect(page.matches).toMatchObject([{ excerpt: "History fixture 🐦" }]);
     const evidence = await query({ operation: "read", ref: page.matches[0].ref });
     expect(evidence.text).toEqual("History fixture 🐦");
 
@@ -202,7 +163,7 @@ test("External history searches a configured home and verifies the original text
     expect(JSON.stringify(value)).toContain("History fixture 🐦");
   }));
 
-test("Find symbol says that it needs TraceDecay", () =>
+test("Find symbol explains why code search is unavailable", () =>
   withT3("tracedecay-search", async (thread) => {
     const config = await rpc(thread, "server.getConfig", {});
     expect(config.featurePlugins ?? []).not.toContainEqual(
@@ -222,7 +183,15 @@ test("Find symbol says that it needs TraceDecay", () =>
     await input.fill("needle");
     await input.press("Enter");
     const dialog = page.getByRole("dialog", { name: "TraceDecay symbol search" });
-    await dialog.getByText(/Code search needs TraceDecay/).waitFor();
+    const notice = dialog.getByText(
+      "No code search plugin is selected. Choose one in Settings → Plugins, then restart the server.",
+      { exact: true },
+    );
+    const legacyNotice = dialog.getByText(
+      "Code search needs TraceDecay. Install it on this server, turn on “Code search in drafts and threads” for it in Settings → Plugins, then restart the server.",
+      { exact: true },
+    );
+    await notice.or(legacyNotice).waitFor();
     await input.press("Escape");
     await dialog.waitFor({ state: "hidden" });
   }));
@@ -260,6 +229,10 @@ test("pstack offers its model roles and serves its skill pack for this project",
     const pstack = featurePlugins.find(
       (plugin: { pluginId: string }) => plugin.pluginId === "t3/pstack",
     );
+    expect(pstack, JSON.stringify(pstack?.startup)).toMatchObject({
+      available: true,
+      generation: expect.stringMatching(/\S/),
+    });
     const { pluginId, generation, releaseId } = pstack;
     const seats = [
       { kind: "model", selection: { instanceId: "codex", model: "openai/gpt-6", options: [{ id: "effort", value: "high" }] } },

@@ -49,6 +49,7 @@ let host: ReturnType<typeof createInstance> | undefined;
 interface Api {
   readonly build: typeof import("t3_api/build");
   readonly "feature-resources": typeof import("t3_api/feature-resources");
+  readonly "feature-skill-pack": typeof import("t3_api/feature-skill-pack");
 }
 /** Loads a module of t3_api into this process. */
 export async function loadApi<Name extends keyof Api>(name: Name): Promise<Api[Name]> {
