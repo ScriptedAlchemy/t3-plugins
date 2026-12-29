@@ -24,6 +24,12 @@
     "description": "Run a Codex or Claude Code account through your own CLIProxyAPI server."
   },
   {
+    "slug": "codex-computer-use",
+    "kind": "feature",
+    "title": "Codex Computer Use",
+    "description": "Lets Codex accounts with their own home use the native Computer Use that is set up in ~/.codex on this Mac."
+  },
+  {
     "slug": "pstack",
     "kind": "feature",
     "title": "pstack",
