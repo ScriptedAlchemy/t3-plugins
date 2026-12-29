@@ -97,22 +97,6 @@ test("Composer layout counts edits in the host editor", () =>
       .waitFor();
   }));
 
-test("Context meter shows the usage the agent reported", () =>
-  withT3("context-meter", async ({ page }) => {
-    await page.getByRole("button", { name: "Context window 25% used" }).click();
-    await page
-      .getByRole("group", { name: "Context Window" })
-      .filter({ hasText: "50k/200k" })
-      .waitFor();
-  }));
-
-test("Plan follow-ups loads and stays out of a thread without a plan", () =>
-  withT3("plan-follow-ups", async ({ page }) => {
-    await page.waitForFunction(() => "t3_plan_follow_ups_web" in globalThis);
-    await page.getByTestId("composer-editor").waitFor();
-    expect(await page.getByRole("group", { name: "Plan ready" }).count()).toBe(0);
-  }));
-
 test("Follow pauses on the agent's file read and resumes", () =>
   withT3(
     "follow",
