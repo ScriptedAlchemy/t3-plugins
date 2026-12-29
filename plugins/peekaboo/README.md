@@ -33,6 +33,8 @@ Ask explicitly for a Mac app UI task in a full-access thread in default interact
 
 Stop cancels pending work and invalidates every outstanding choice and observation, including those for work already queued. Finishing a run also ends its session.
 
+A window list or capture that times out reports `peekaboo-bridge-unavailable`. The Bridge may be busy. Check that it is running before selecting the window again. A click that times out reports `input-unconfirmed` because the app may already have received it. Observe the window to check the result.
+
 To use Peekaboo again after Stop, wait for the current run to finish, then send a new message from web or mobile in this thread. Steering or restarting the current run cannot restore access. A resumed provider session, agent message or scheduled task cannot reopen it either. In the new turn, select the window and observe it again.
 
 ## Integration and verification

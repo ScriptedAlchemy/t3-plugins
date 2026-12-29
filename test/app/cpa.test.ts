@@ -73,11 +73,13 @@ async function useHub(client: Client, creditId: string) {
   expect((await refreshHub(client)).accounts).toEqual([
     reading(40, { availableCount: 1, nextCreditId: creditId }),
   ]);
-  app.hub.take();
+  const requests = app.hub.take();
   expect(await redeem(client, creditId)).toEqual({ outcome: "reset" });
   expect(app.hub.redeemed).toEqual([...redeemed, creditId]);
-  expect(app.hub.take()).toContain("/v0/management/reset-quota");
+  const reset = app.hub.take();
+  expect(reset).toContain("/v0/management/reset-quota");
   expect((await readHub(client)).accounts).toEqual([reading(0, { availableCount: 0 })]);
+  return [...requests, ...reset, ...app.hub.take()];
 }
 
 // A release built for another plugin API or Effect version cannot start here, so it cannot be upgraded.
@@ -89,11 +91,16 @@ test.skipIf(!loads)("CPA keeps its account and hub through its installed lifecyc
   const { boot, hub, offer, plugins, state } = app;
   let saved: Awaited<ReturnType<typeof read>>["saved"];
 
-  // CPA 3.0 and an uninstalled CPA both leave the hub to the host. Older hosts have a reader.
+  // CPA 3.0 leaves the hub to the host. Use that result as the baseline for disable and uninstall.
+  let hostReadsHub: boolean | undefined;
   const withoutReader = async (client: Client, creditId: string) => {
     hub.take();
     const source = await refreshHub(client);
-    if (!source.error) return useHub(client, creditId);
+    hostReadsHub ??= !source.error;
+    if (hostReadsHub) {
+      expect(source.error).toBeUndefined();
+      return useHub(client, creditId);
+    }
     const guidance = "Install or enable a CLIProxyAPI usage plugin and restart T3 Code.";
     expect(source).toMatchObject({ accounts: [], error: guidance });
     await expect(redeem(client, creditId)).rejects.toThrow(guidance);
@@ -165,12 +172,16 @@ test.skipIf(!loads)("CPA keeps its account and hub through its installed lifecyc
     expect(now.plugin).toMatchObject({ releaseId: candidate.releaseId, available: false });
     expect(now.saved).toEqual(saved);
     expect(now.account.availability).toBe("unavailable");
+    if (hostReadsHub) {
+      expect(await useHub(client, "disabled")).not.toContain("/v1/models");
+      return;
+    }
     const source = await refreshHub(client);
     expect(source).toMatchObject({ accounts: [], error: expect.stringContaining(pluginId) });
     await expect(redeem(client, "disabled")).rejects.toThrow(pluginId);
+    expect(hub.redeemed).not.toContain("disabled");
   });
-  expect(hub.take()).toEqual([]);
-  expect(hub.redeemed).not.toContain("disabled");
+  if (!hostReadsHub) expect(hub.take()).toEqual([]);
 
   await plugins("enable", pluginId);
   await boot((client) => expectWorking(client, candidate.releaseId, "enabled"));

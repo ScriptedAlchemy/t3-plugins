@@ -86,6 +86,7 @@ const fixture = (scale: number, fraction = 0, width = 64 + fraction, height = 48
     id: 45,
     selected: 45,
     denied: "",
+    timeoutAt: "",
     preflights: 0,
     captures: 0,
     clicks: 0,
@@ -107,6 +108,8 @@ const fixture = (scale: number, fraction = 0, width = 64 + fraction, height = 48
   const host: PeekabooHost = {
     platform: "darwin",
     execute: async (args) => {
+      if (args[0] === state.timeoutAt)
+        throw Object.assign(new Error("Command timed out."), { code: "ETIMEDOUT" });
       const flag = (name: string) => args[args.indexOf(name) + 1];
       const data = (value: unknown) => JSON.stringify({ success: true, data: value });
       switch (args[0]) {
@@ -198,6 +201,22 @@ const fixture = (scale: number, fraction = 0, width = 64 + fraction, height = 48
   ) => Effect.scoped(implementation.click({ target, receipt: token, x, y, authorize }));
   return { state, capture, click, host, response };
 };
+
+it.effect("distinguishes a slow Bridge from a lost window and an uncertain click", () =>
+  Effect.gen(function* () {
+    const { state, capture, click } = fixture(1);
+    for (const step of ["window", "see"]) {
+      state.timeoutAt = step;
+      expect(yield* Effect.flip(capture())).toMatchObject({ reason: "peekaboo-bridge-unavailable" });
+    }
+    state.timeoutAt = "click";
+    const frame = yield* capture();
+    expect(yield* Effect.flip(click(frame.receipt!))).toMatchObject({
+      code: "input-uncertain",
+      reason: "input-unconfirmed",
+    });
+  }),
+);
 
 it.effect.each([1, 2])("delivers the same window-local point from a %ix image", (scale) =>
   Effect.gen(function* () {

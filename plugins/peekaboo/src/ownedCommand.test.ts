@@ -61,7 +61,7 @@ it.skipIf(windows)("rejects an abort and a timeout only after the command is gon
   const second = await hangingCommand((_socket, args) =>
     runOwnedCommand(process.execPath, args, { ...options, timeoutMs: 1_500 }),
   );
-  await expect(second.running).rejects.toThrow("timed out");
+  await expect(second.running).rejects.toMatchObject({ code: "ETIMEDOUT" });
   await second.gone;
   for (const { directory } of [first, second]) await NodeFSP.rm(directory, { recursive: true });
 });

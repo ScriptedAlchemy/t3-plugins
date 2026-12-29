@@ -31,7 +31,7 @@ export function runOwnedCommand(
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(new Error("Command aborted."));
-    let stopped: string | undefined;
+    let stopped: Error | undefined;
     let result: { readonly error: Error | null; readonly stdout: string } | undefined;
     const child = NodeChildProcess.execFile(
       "/bin/sh",
@@ -41,18 +41,21 @@ export function runOwnedCommand(
         result = { error, stdout };
       },
     );
-    const stop = (reason: string) => {
+    const stop = (reason: Error) => {
       stopped ??= reason;
       child.stdin?.destroy();
     };
-    const abort = () => stop("Command aborted.");
+    const abort = () => stop(new Error("Command aborted."));
     // oxlint-disable-next-line effecttsgo/global-timers -- The caller is a plain Promise adapter.
-    const timer = setTimeout(() => stop("Command timed out."), timeoutMs);
+    const timer = setTimeout(
+      () => stop(Object.assign(new Error("Command timed out."), { code: "ETIMEDOUT" })),
+      timeoutMs,
+    );
     signal?.addEventListener("abort", abort, { once: true });
     child.once("close", () => {
       clearTimeout(timer);
       signal?.removeEventListener("abort", abort);
-      if (stopped !== undefined) return reject(new Error(stopped));
+      if (stopped !== undefined) return reject(stopped);
       if (result === undefined) return reject(new Error("Command failed."));
       if (result.error === null) return resolve(result.stdout);
       reject(
