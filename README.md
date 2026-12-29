@@ -63,7 +63,7 @@ Import T3 Code's modules as `t3_api/<name>`, for example `t3_api/ui`. T3 Code su
 
 Each plugin has an `rslib.config.ts` that passes its release and its remotes to [`definePlugin`](rslib.shared.ts). That uses the standard Module Federation plugin with the options from `t3_api/build`. Keep `src/release.ts` plain data, with only type imports from `t3_api`, because the build reads it outside T3 Code.
 
-Then add the plugin to [`plugins.json`](plugins.json), which lists what gets built.
+Then add the plugin to [`plugins.json`](plugins.json), which lists what gets built, and its icon to [`icons`](icons) as `<slug>.svg` or `<slug>.png`. Fill the whole square: T3 Code rounds the corners. The registry carries the icon as a data URL of at most 32 KB, so make a PNG 132 pixels wide. T3 Code versions without icons ignore it. A new icon needs no new `releaseId`.
 
 ## List a plugin from npm
 

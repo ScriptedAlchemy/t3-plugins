@@ -47,6 +47,18 @@ const summary = ({ pluginId, releaseId, hostApiVersion, effectVersion }: Release
   effectVersion: effectVersion ?? t3code.effectVersion,
 });
 
+/** T3 Code shows a square SVG or PNG from the registry itself, at most 32 KB as a data URL. */
+async function readIcon(slug: string) {
+  for (const [extension, type] of [["svg", "image/svg+xml"], ["png", "image/png"]]) {
+    const file = await readFile(join(root, "icons", `${slug}.${extension}`)).catch(() => undefined);
+    if (!file) continue;
+    const icon = `data:${type};base64,${file.toString("base64")}`;
+    if (icon.length > 32 * 1024) throw new Error(`The icon of ${slug} is larger than 32 KB.`);
+    return icon;
+  }
+  throw new Error(`Add icons/${slug}.svg or icons/${slug}.png.`);
+}
+
 /** Packages dist and returns the hash that `t3 plugins pack` reports. */
 async function pack(t3: string, dist: string, target: string) {
   const { stdout } = await run(t3, ["plugins", "pack", dist, target], { cwd: home, env });
@@ -103,6 +115,7 @@ try {
   const settled = await Promise.allSettled(
     plugins.map(async (plugin) => {
       const { slug, kind, title, description, publisher = "ScriptedAlchemy" } = plugin;
+      const icon = await readIcon(slug);
       const stage = join(out, slug, "stage");
       await mkdir(stage, { recursive: true });
       const { entry, ...release } = plugin.npm
@@ -113,7 +126,7 @@ try {
       await cp(stage, join(out, directory), { recursive: true });
       await rm(stage, { recursive: true });
       const { homepage = `https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/${slug}` } = plugin;
-      return { slug, kind, title, description, publisher, homepage, ...release, url: directory + entry };
+      return { slug, kind, title, description, publisher, homepage, icon, ...release, url: directory + entry };
     }),
   );
   const built = [];
