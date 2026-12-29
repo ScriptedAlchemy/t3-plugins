@@ -3,7 +3,7 @@ import type { ProviderPreparationDeclaration } from 't3_api/provider-preparation
 
 export const identity = {
   pluginId: 'scriptedalchemy/cpa',
-  releaseId: 'cpa-v3.1.4',
+  releaseId: 'cpa-v3.1.5',
   hostApiVersion: '1',
 } as const;
 
@@ -62,7 +62,7 @@ export const declaration = {
     },
   ],
   driverKinds: ['codex' as ProviderDriverKind, 'claudeAgent' as ProviderDriverKind],
-  configFields: ['setupMode', 'launchArgs', 'customModels'],
+  configFields: ['setupMode', 'launchArgs', 'customModels', 'homePath'],
   environmentNames: [
     codexKey,
     'ANTHROPIC_BASE_URL',

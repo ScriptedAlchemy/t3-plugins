@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer, type RequestListener } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -82,6 +82,20 @@ test('Codex probes in order, preserves quoted arguments and routes the catalog a
     result.environment.filter((item) => item.sensitive),
     [{ name: 'T3_CLI_PROXY_API_KEY', value: key, sensitive: true }],
   );
+});
+
+test('Codex gets its configured home before the first launch', async () => {
+  const server = await endpoint(reply([{ id: 'my/model' }]));
+  const run = await profile({ default: { addresses: [server.url], apiKey: key } });
+  const root = await mkdtemp(join(tmpdir(), 'cpa-home-'));
+  onTestFinished(() => rm(root, { recursive: true, force: true }));
+  const homePath = join(root, 'nested', 'home');
+  const patch = await run('codex', { homePath });
+  assert.ok((await stat(homePath)).isDirectory());
+  assert.equal(patch.config.homePath, undefined);
+  await writeFile(join(homePath, 'config.toml'), 'model = "mine"');
+  await run('codex', { homePath });
+  assert.equal(await readFile(join(homePath, 'config.toml'), 'utf8'), 'model = "mine"');
 });
 
 test('display names never change the exact endpoint IDs or the driver configuration', async () => {

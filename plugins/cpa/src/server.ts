@@ -6,9 +6,10 @@ import {
 import type { ServerProviderPlugin } from 't3_api/server';
 import type { ProviderHost } from 't3_api/provider-host';
 import { tokenizeCliArgs } from 't3_api/cli-args';
+import { homedir } from 'node:os';
 import * as Effect from 'effect/Effect';
 import * as Schema from 'effect/Schema';
-import type * as FileSystem from 'effect/FileSystem';
+import * as FileSystem from 'effect/FileSystem';
 import type * as Path from 'effect/Path';
 import { claudeOverrides, codexKey, codexOverrides, declaration, identity } from './metadata.ts';
 import { cliproxyUsageLimitSource } from './usage.ts';
@@ -57,6 +58,13 @@ const prepare = Effect.fn('CPA.prepare')(function* (request: ProviderPreparation
     )
   )
     return yield* Effect.fail('Remove conflicting launch settings.');
+  // Codex refuses a home that does not exist, and a CPA account never runs the login that creates it.
+  if (codex && typeof config.homePath === 'string' && config.homePath.trim()) {
+    const fs = yield* FileSystem.FileSystem;
+    yield* fs
+      .makeDirectory(config.homePath.trim().replace(/^~(?=$|[/\\])/u, homedir()), { recursive: true })
+      .pipe(Effect.mapError(() => 'The Codex home folder could not be created.'));
+  }
   const profile = yield* request.settings ? configuredProfile(request.settings) : readProfile(name);
   // A catalog can fit the HTTP limit yet exceed the host's launch budget.
   // Try the next configured address only during discovery, never for generation.
