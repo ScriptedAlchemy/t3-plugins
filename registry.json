@@ -383,9 +383,9 @@
       "description": "Answers agents' questions about your code (callers, references, impact and tests) and remembers decisions that you tie to files.",
       "publisher": "ScriptedAlchemy",
       "homepage": "https://github.com/ScriptedAlchemy/tracedecay/blob/master/plugin/t3/README.md",
-      "sha256": "12dc1b55031bf353ae3fbe783b4c1352dfc13e5e4cb413e3811f46debd238684",
+      "sha256": "79175e9ad60ae386adaf31d687412c131519d1a356840708367f8b4920ec7379",
       "pluginId": "tracedecay/workspace",
-      "releaseId": "tracedecay-v1.0.0-beta.159",
+      "releaseId": "tracedecay-v1.0.0-beta.160",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
       "platforms": [
@@ -395,12 +395,12 @@
         "win32-x64"
       ],
       "archives": {
-        "darwin-arm64": "https://registry.npmjs.org/@tracedecay/t3-companion-darwin-arm64/-/t3-companion-darwin-arm64-1.0.0-beta.159.tgz",
-        "linux-arm64": "https://registry.npmjs.org/@tracedecay/t3-companion-linux-arm64-glibc/-/t3-companion-linux-arm64-glibc-1.0.0-beta.159.tgz",
-        "linux-x64": "https://registry.npmjs.org/@tracedecay/t3-companion-linux-x64-glibc/-/t3-companion-linux-x64-glibc-1.0.0-beta.159.tgz",
-        "win32-x64": "https://registry.npmjs.org/@tracedecay/t3-companion-win32-x64/-/t3-companion-win32-x64-1.0.0-beta.159.tgz"
+        "darwin-arm64": "https://registry.npmjs.org/@tracedecay/t3-companion-darwin-arm64/-/t3-companion-darwin-arm64-1.0.0-beta.160.tgz",
+        "linux-arm64": "https://registry.npmjs.org/@tracedecay/t3-companion-linux-arm64-glibc/-/t3-companion-linux-arm64-glibc-1.0.0-beta.160.tgz",
+        "linux-x64": "https://registry.npmjs.org/@tracedecay/t3-companion-linux-x64-glibc/-/t3-companion-linux-x64-glibc-1.0.0-beta.160.tgz",
+        "win32-x64": "https://registry.npmjs.org/@tracedecay/t3-companion-win32-x64/-/t3-companion-win32-x64-1.0.0-beta.160.tgz"
       },
-      "url": "tracedecay/tracedecay-v1.0.0-beta.159/12dc1b55031b/federation-artifacts.json"
+      "url": "tracedecay/tracedecay-v1.0.0-beta.160/79175e9ad60a/federation-artifacts.json"
     },
     {
       "slug": "tracedecay-search",
