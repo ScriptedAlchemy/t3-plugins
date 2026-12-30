@@ -68,6 +68,8 @@ test("Linked items searches, filters and keeps a saved order", () =>
     const panel = page.getByTestId("linked-items-plugin");
     await panel.getByRole("button", { name: "Sort and filter linked items" }).click();
     expect(await panel.getByRole("radio", { name: "Repository" }).isChecked()).toBe(true);
+    await page.keyboard.press("Escape");
+    await panel.getByRole("radio", { name: "Repository" }).waitFor({ state: "hidden" });
     const numbers = () =>
       panel.locator('a[href*="/pull/"]:visible').evaluateAll((rows) =>
         rows
@@ -78,6 +80,17 @@ test("Linked items searches, filters and keeps a saved order", () =>
     await panel.getByRole("searchbox").fill("pr 1");
     await expect.poll(numbers).toEqual(["12", "14"]);
     await panel.getByText("2 of 3 linked").waitFor();
+    await panel.getByRole("button", { name: "Sort and filter linked items" }).click();
+    await panel.getByRole("radio", { name: "Default" }).check();
+    await panel.getByRole("checkbox", { name: "Merged" }).check();
+    await page.reload();
+    await panel.getByText("2 of 3 linked").waitFor();
+    expect(await panel.getByRole("searchbox").inputValue()).toBe("pr 1");
+    await panel.getByRole("button", { name: "Sort and filter linked items" }).click();
+    expect(await panel.getByRole("radio", { name: "Default" }).isChecked()).toBe(true);
+    expect(await panel.getByRole("checkbox", { name: "Merged" }).isChecked()).toBe(true);
+    await panel.getByRole("radio", { name: "Repository" }).check();
+    await page.keyboard.press("Escape");
     await panel.getByRole("searchbox").fill("nothing");
     await panel.getByText("No matching linked items").waitFor();
     await expect.poll(numbers).toEqual([]);

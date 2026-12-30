@@ -78,7 +78,7 @@
 }
 
 .iconButton:hover,
-.iconButton[aria-expanded="true"],
+.controls:has(+ :popover-open) > .iconButton,
 .iconButton[data-active="true"] {
   background: var(--accent, color-mix(in srgb, currentColor 8%, transparent));
 }
@@ -96,33 +96,49 @@
 }
 
 .options {
-  display: grid;
-  gap: 0.5rem;
-  flex: none;
-  padding: 0.5rem;
-  border-block-end: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+  position: fixed;
+  inset: var(--top, 0) var(--right, 0) auto auto;
+  min-width: 10rem;
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100dvh - var(--top, 0px) - 0.5rem);
+  margin: 0;
+  padding: 0.25rem;
+  overflow-y: auto;
+  border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  border-radius: var(--radius, 0.5rem);
+  background: var(--popover, Canvas);
+  color: var(--popover-foreground, CanvasText);
+  font-size: 0.75rem;
+  box-shadow: 0 16px 40px -18px rgb(0 0 0 / 55%);
+  /* Electron's window drag area ignores the top layer. */
+  -webkit-app-region: no-drag;
 }
 
-.options[hidden],
 .summary[hidden] {
   display: none;
 }
 
 .options fieldset {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.125rem;
+  flex-direction: column;
   min-width: 0;
 }
 
+.options fieldset + fieldset {
+  margin-block-start: 0.25rem;
+  padding-block-start: 0.25rem;
+  border-block-start: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+}
+
 .options legend {
-  padding: 0 0.375rem 0.125rem;
+  float: inline-start;
+  padding: 0.25rem 0.375rem;
   color: var(--muted-foreground, currentColor);
   font-weight: 500;
 }
 
 .choice {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 0.375rem;
   min-height: 1.75rem;

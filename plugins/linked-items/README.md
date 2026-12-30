@@ -2,11 +2,13 @@
 
 Adds search, status filters, and sorting by title or repository to a thread's **Linked items** panel. Earlier versions of T3 Code had these controls built in.
 
-Install **Linked items** from **Settings → Plugins**, restart the server and reload the browser or desktop app. Open **Linked items** in a thread with links. Search by title, repository, URL or number, such as `#12` or `PR 12`. The button beside the search box sets the order and hides pull requests by status.
+Install **Linked items** from **Settings → Plugins**, restart the server and reload the browser or desktop app. Open **Linked items** in a thread with links. Search by title, repository, URL or number, such as `#12` or `PR 12`. The button beside the search box opens a menu that sets the order and hides pull requests by status.
 
-Choose **Default** to use the panel's own **Sort** menu. The plugin saves your choice separately on this device and leaves T3 Code's preference unchanged. If you haven't chosen an order in the plugin, it honors **Title** or **Repository** saved by earlier versions of T3 Code.
+Choose **Default** to use the panel's own **Sort** menu. The plugin leaves T3 Code's preference unchanged. If you haven't chosen an order in the plugin, it honors **Title** or **Repository** saved by earlier versions of T3 Code.
 
-A stack stays together in every order. Search and filters last until you reload.
+Each thread keeps its search, order and filters on this device, also after a restart. A thread where you haven't chosen an order uses the one you chose last. The plugin remembers the 200 threads you changed most recently.
+
+A stack stays together in every order.
 
 To unlink an issue, open it from the panel and use its linked threads menu. A pull request has **Unlink** in its row menu.
 

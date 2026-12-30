@@ -1,16 +1,13 @@
 import type { UiPlugin, UiViewCompositionProps } from "t3_api/ui";
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState, type ToggleEvent } from "react";
 
 import { arrange, SORTS, STATUSES, type Status, type View } from "./arrange.ts";
 import { labelsFor } from "./labels.ts";
 import styles from "./linkedItems.module.css";
 import { identity } from "./release.ts";
-import { readSort, saveSort } from "./savedSort.ts";
+import { readView, saveView } from "./savedView.ts";
 
-type Filters = Pick<View, "query" | "hiddenStatuses">;
-const NO_FILTERS: Filters = { query: "", hiddenStatuses: new Set() };
-/** The panel unmounts while another tab is open, so each thread's filters outlive it here. */
-const filtersByThread = new Map<string, Filters>();
+const NO_FILTERS = { query: "", hiddenStatuses: new Set<Status>() };
 
 const SearchIcon = () => (
   <svg viewBox="0 0 24 24" aria-hidden className={styles.icon}>
@@ -29,6 +26,15 @@ const FilterIcon = () => (
   </svg>
 );
 
+/** The dropdown is in the top layer, so nothing ties it to its button. Firefox has no CSS anchors. */
+function placeUnder(button: HTMLElement | null, event: ToggleEvent<HTMLElement>) {
+  if (button === null || event.newState !== "open") return;
+  const { bottom, right } = button.getBoundingClientRect();
+  const { style } = event.currentTarget;
+  style.setProperty("--top", `${bottom + 4}px`);
+  style.setProperty("--right", `${document.documentElement.clientWidth - right}px`);
+}
+
 function LinkedItems({
   scope,
   data,
@@ -37,25 +43,24 @@ function LinkedItems({
 }: UiViewCompositionProps<"thread.linked-items">) {
   const labels = labelsFor(locale);
   const thread = JSON.stringify([scope.environmentId, scope.threadId]);
-  const [filters, setFilters] = useState(() => filtersByThread.get(thread) ?? NO_FILTERS);
-  const [sort, setSort] = useState(() => readSort(localStorage));
-  const [open, setOpen] = useState(false);
+  const [view, setView] = useState(() => readView(localStorage, thread));
   const input = useRef<HTMLInputElement>(null);
+  const optionsButton = useRef<HTMLButtonElement>(null);
   const optionsId = useId();
   const { items } = data;
-  const { query, hiddenStatuses } = filters;
+  const { query, hiddenStatuses, sort } = view;
   const { arrangement, shown } = useMemo(
-    () => arrange(items, { query, hiddenStatuses, sort }),
-    [items, query, hiddenStatuses, sort],
+    () => arrange(items, view),
+    [items, view],
   );
-  const change = (next: Filters) => {
-    filtersByThread.set(thread, next);
-    setFilters(next);
+  const change = (next: Partial<View>) => {
+    saveView(localStorage, thread, next);
+    setView({ ...view, ...next });
   };
   const toggle = (status: Status) => {
     const next = new Set(hiddenStatuses);
     if (!next.delete(status)) next.add(status);
-    change({ query, hiddenStatuses: next });
+    change({ hiddenStatuses: next });
   };
   if (items.length === 0) return <Original />;
   const filtered = query.trim() !== "" || hiddenStatuses.size > 0;
@@ -73,7 +78,7 @@ function LinkedItems({
             aria-label={labels.search}
             placeholder={labels.search}
             value={query}
-            onChange={(event) => change({ query: event.currentTarget.value, hiddenStatuses })}
+            onChange={(event) => change({ query: event.currentTarget.value })}
           />
           {query === "" ? null : (
             <button
@@ -81,7 +86,7 @@ function LinkedItems({
               className={styles.iconButton}
               aria-label={labels.clearSearch}
               onClick={() => {
-                change({ query: "", hiddenStatuses });
+                change({ query: "" });
                 input.current?.focus();
               }}
             >
@@ -90,19 +95,25 @@ function LinkedItems({
           )}
         </div>
         <button
+          ref={optionsButton}
           type="button"
           className={styles.iconButton}
           aria-label={labels.view}
           title={labels.view}
-          aria-expanded={open}
-          aria-controls={optionsId}
+          popoverTarget={optionsId}
           data-active={hiddenStatuses.size > 0 || sort !== "panel"}
-          onClick={() => setOpen(!open)}
         >
           <FilterIcon />
         </button>
       </div>
-      <div id={optionsId} className={styles.options} hidden={!open}>
+      <div
+        id={optionsId}
+        popover="auto"
+        role="group"
+        aria-label={labels.view}
+        className={styles.options}
+        onBeforeToggle={(event) => placeUnder(optionsButton.current, event)}
+      >
         <fieldset>
           <legend>{labels.sortBy}</legend>
           {SORTS.map((option) => (
@@ -111,10 +122,7 @@ function LinkedItems({
                 type="radio"
                 name={optionsId}
                 checked={sort === option}
-                onChange={() => {
-                  saveSort(localStorage, option);
-                  setSort(option);
-                }}
+                onChange={() => change({ sort: option })}
               />
               {option === "panel" ? labels.default : labels[option]}
             </label>
@@ -151,7 +159,7 @@ function LinkedItems({
   );
 }
 
-/** Filters belong to one thread, and the panel can switch threads without unmounting. */
+/** The view belongs to one thread, and the panel can switch threads without unmounting. */
 const LinkedItemsOfThread = (props: UiViewCompositionProps<"thread.linked-items">) => (
   <LinkedItems key={`${props.scope.environmentId}:${props.scope.threadId}`} {...props} />
 );
