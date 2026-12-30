@@ -82,12 +82,6 @@
     }
   },
   {
-    "slug": "tracedecay-search",
-    "kind": "feature",
-    "title": "Find symbol",
-    "description": "Search the current checkout for a symbol from the composer. Uses the server’s TraceDecay index."
-  },
-  {
     "slug": "peekaboo",
     "kind": "feature",
     "title": "Peekaboo",
