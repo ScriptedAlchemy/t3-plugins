@@ -234,6 +234,46 @@ const refused = Schema.decodeUnknownOption(
 
 // Older T3 hosts load this companion with their own, narrower failure schema.
 const isFailure = Schema.is(NativePreviewFailure);
+const readError = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({
+      success: Schema.Literal(false),
+      error: Schema.Struct({ code: Schema.String, message: Schema.optionalKey(Schema.String) }),
+    }),
+  ),
+);
+const readFailure = (output: unknown, fallback: Failure): Failure => {
+  const response = readError(output);
+  if (response._tag === "None") return fallback;
+  const { code, message } = response.value.error;
+  switch (code) {
+    case "WINDOW_NOT_FOUND":
+    case "APP_NOT_FOUND":
+    case "APPLICATION_NOT_FOUND":
+      return "window-lost";
+    case "PERMISSION_ERROR_SCREEN_RECORDING":
+      return "screen-recording-denied";
+    case "PERMISSION_ERROR_ACCESSIBILITY":
+      return "accessibility-denied";
+    case "PERMISSION_ERROR_EVENT_SYNTHESIZING":
+      return "event-synthesizing-denied";
+    case "BRIDGE_UNAVAILABLE":
+    case "TIMEOUT":
+      return "peekaboo-bridge-unavailable";
+    case "CAPTURE_FAILED":
+    case "CAPTURE_NO_VALID_FRAMES": {
+      // 4.9.12 has no separate lock code. Never forward arbitrary CLI text or window titles.
+      const reason =
+        code === "CAPTURE_FAILED" &&
+        message?.includes("Screen capture is unavailable while the macOS GUI session is locked.")
+          ? "screen-locked"
+          : "capture-failed";
+      return isFailure(reason) ? reason : "peekaboo-bridge-unavailable";
+    }
+    default:
+      return fallback;
+  }
+};
 const clickFailure = (
   reason: Failure | "background-click-refused" | "input-timeout" | "input-dispatched-unverified",
 ) =>
@@ -340,21 +380,18 @@ const readPng = async (file: string, width: number, height: number) => {
 };
 
 export function makePeekaboo(host: PeekabooHost) {
-  const execute = (args: string[], failure: Failure) =>
+  const execute = (args: string[], failure: Failure = "peekaboo-incompatible") =>
     Effect.tryPromise({
       try: (signal) => host.execute(args, signal),
       catch: (error): Failure => {
         if (!(error instanceof Error && "code" in error)) return failure;
         if (error.code === "ENOENT") return "peekaboo-not-installed";
         if (error.code === "ETIMEDOUT") return "peekaboo-bridge-unavailable";
+        if (error.code === 1 && "stdout" in error) return readFailure(error.stdout, failure);
         return failure;
       },
     }).pipe(Effect.flatMap((output) => json(output).pipe(Effect.mapError(() => failure))));
-  const command = <A>(
-    args: string[],
-    schema: Schema.Codec<A, unknown>,
-    failure: Failure = "peekaboo-incompatible",
-  ) =>
+  const command = <A>(args: string[], schema: Schema.Codec<A, unknown>, failure?: Failure) =>
     execute(args, failure).pipe(
       Effect.flatMap(({ data }) =>
         Schema.decodeUnknownEffect(schema)(data).pipe(Effect.mapError(unrecognized)),
@@ -392,11 +429,7 @@ export function makePeekaboo(host: PeekabooHost) {
   const windows = Effect.fn("Peekaboo.windows")(function* (appId: string) {
     const app = (yield* apps).find((a) => a.appId === appId);
     if (!app) return yield* failed("window-lost");
-    const result = yield* command(
-      ["window", "list", "--pid", String(app.pid)],
-      windowList,
-      "window-lost",
-    );
+    const result = yield* command(["window", "list", "--pid", String(app.pid)], windowList);
     if (result.target_application_info.pid !== app.pid) return yield* failed("window-lost");
     return result.windows.flatMap((w) =>
       w.window_id && w.bounds
@@ -433,10 +466,16 @@ export function makePeekaboo(host: PeekabooHost) {
     const file = NodePath.join(directory, "window.png");
     yield* authorize;
     const captured = yield* Clock.currentTimeMillis;
-    const response = yield* execute(
-      ["see", ...selected.args, "--no-elements", "--format", "png", "--path", file],
-      "window-lost",
-    );
+    const response = yield* execute([
+      "see",
+      ...selected.args,
+      "--no-elements",
+      "--format",
+      "png",
+      "--path",
+      file,
+    ]);
+    if (!response.target_receipt) return yield* failed("peekaboo-incompatible");
     if (!matchesTarget(response, target, "see")) return yield* failed("window-lost");
     if (response.outcome !== undefined || response.effect !== undefined) {
       const { effect, outcome } = response;
@@ -452,9 +491,9 @@ export function makePeekaboo(host: PeekabooHost) {
     );
     const saved = result.files[0];
     const { coordinates, target: observed } = result.observations[0];
+    if (saved.path !== file) return yield* failed("peekaboo-incompatible");
     if (
       String(saved.window_id) !== target.targetId ||
-      saved.path !== file ||
       (observed?.resolved_kind !== undefined && observed.resolved_kind !== "window-id") ||
       (observed?.window_id !== undefined && observed.window_id !== saved.window_id)
     )
