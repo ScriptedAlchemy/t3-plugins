@@ -1,0 +1,28 @@
+{
+  "slug": "tool-output-search",
+  "kind": "feature",
+  "title": "Tool output search",
+  "description": "Finds text in what tools returned in a project's past threads, for you and for agents.",
+  "publisher": "ScriptedAlchemy",
+  "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/tool-output-search",
+  "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iIzBFN0M4NiIgZD0iTTAgMGg0OHY0OEgweiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjggMTAuOCkgc2NhbGUoMS4xKSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTIxIDVIMyIvPjxwYXRoIGQ9Ik0xMCAxMkgzIi8+PHBhdGggZD0iTTEwIDE5SDMiLz48Y2lyY2xlIGN4PSIxNyIgY3k9IjE1IiByPSIzIi8+PHBhdGggZD0ibTIxIDE5LTEuOS0xLjkiLz48L2c+PC9zdmc+Cg==",
+  "sha256": "5dc5e81f33a6e88a5583bc4e390cea1aeac450ab77dca940c2391dc1a7472574",
+  "pluginId": "t3/tool-output-search",
+  "releaseId": "tool-output-search-v2",
+  "hostApiVersion": "1",
+  "effectVersion": "4.2.0",
+  "platforms": [
+    "darwin-arm64",
+    "linux-arm64",
+    "win32-arm64",
+    "darwin-x64",
+    "linux-x64",
+    "win32-x64"
+  ],
+  "url": "tool-output-search/tool-output-search-v2/5dc5e81f33a6/federation-artifacts.json",
+  "t3code": {
+    "ref": "v0.1.19-nightly.20261230.663",
+    "apiDigest": "56b7e75c96e3177af9fee4ffae6faed58f88fd1b531b2e4e24503a059f310353"
+  },
+  "publishedAt": "2026-12-30T16:44:30.994Z"
+}

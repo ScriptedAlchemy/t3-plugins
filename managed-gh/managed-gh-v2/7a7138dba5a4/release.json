@@ -1,0 +1,28 @@
+{
+  "slug": "managed-gh",
+  "kind": "feature",
+  "title": "Managed GitHub CLI",
+  "description": "Sends agents' gh reads to T3 Code's pull request tools, which share cached data and save GitHub quota.",
+  "publisher": "ScriptedAlchemy",
+  "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/managed-gh",
+  "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iIzMwMzYzRCIgZD0iTTAgMGg0OHY0OEgweiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjggMTAuOCkgc2NhbGUoMS4xKSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTEyIDE5aDgiLz48cGF0aCBkPSJtNCAxNyA2LTYtNi02Ii8+PC9nPjwvc3ZnPgo=",
+  "sha256": "7a7138dba5a42604ab36703c837d359dca7e13f3939c5980a9bd7bc515717219",
+  "pluginId": "t3/managed-gh",
+  "releaseId": "managed-gh-v2",
+  "hostApiVersion": "1",
+  "effectVersion": "4.2.0",
+  "platforms": [
+    "darwin-arm64",
+    "linux-arm64",
+    "win32-arm64",
+    "darwin-x64",
+    "linux-x64",
+    "win32-x64"
+  ],
+  "url": "managed-gh/managed-gh-v2/7a7138dba5a4/federation-artifacts.json",
+  "t3code": {
+    "ref": "v0.1.19-nightly.20261230.663",
+    "apiDigest": "56b7e75c96e3177af9fee4ffae6faed58f88fd1b531b2e4e24503a059f310353"
+  },
+  "publishedAt": "2026-12-30T16:44:31.004Z"
+}
