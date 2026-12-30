@@ -2,7 +2,7 @@ import type { FeaturePluginRelease } from "t3_api/feature-release";
 
 export const identity = {
   pluginId: "t3/peekaboo",
-  releaseId: "peekaboo-v4",
+  releaseId: "peekaboo-v5",
   hostApiVersion: "1",
 } as const;
 export const preview = { localId: "window", version: "1", title: "Peekaboo" };

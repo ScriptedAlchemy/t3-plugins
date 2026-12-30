@@ -103,8 +103,8 @@ it.skipIf(windows)(
     const echo = ["-e", "console.log(JSON.stringify(process.argv.slice(1)))", ...args];
     expect(JSON.parse(await runOwnedCommand(process.execPath, echo, options))).toEqual(args);
     await expect(
-      runOwnedCommand(process.execPath, ["-e", "process.exit(3)"], options),
-    ).rejects.toMatchObject({ code: 3 });
+      runOwnedCommand(process.execPath, ["-e", "process.stdout.write('refused'); process.exitCode=1"], options),
+    ).rejects.toMatchObject({ code: 1, stdout: "refused" });
     await expect(runOwnedCommand("/missing/peekaboo", [], options)).rejects.toMatchObject({
       code: "ENOENT",
     });

@@ -61,7 +61,7 @@ export function runOwnedCommand(
       reject(
         "code" in result.error && result.error.code === 127
           ? Object.assign(new Error("Command not found."), { code: "ENOENT" })
-          : result.error,
+          : Object.defineProperty(result.error, "stdout", { value: result.stdout }),
       );
     });
   });
