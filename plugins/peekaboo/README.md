@@ -33,6 +33,8 @@ Ask explicitly for a Mac app UI task in a full-access thread in default interact
 
 On hosts that support mirrored previews, the floating player shows the selected window as the agent last saw it. The pointer marks the requested click. Background clicks use macOS accessibility without bringing the app forward or moving your mouse. Only a new observation shows the result. Closing the player hides it. Use **Stop** to end access for this request.
 
+The Mac can list windows while locked. If observation reports `screen-locked`, unlock the Mac, list windows again and select the window. `capture-failed` means Peekaboo could not capture an image. Older T3 hosts report both as `peekaboo-bridge-unavailable`. If you see `window-lost`, check whether the window closed or the selection expired before selecting it again.
+
 Stop cancels pending work and invalidates every outstanding choice and observation, including those for work already queued. Finishing a run also ends its session.
 
 A window list or capture that times out reports `peekaboo-bridge-unavailable`. The Bridge may be busy. Check that it is running before selecting the window again. A stale observation cannot authorize a click. With updated T3 hosts, `background-click-refused` means Peekaboo reported no dispatch. A control may lack a background accessibility action. `input-dispatched-unverified` means the app accepted delivery without confirming a change. A timed-out click reports `input-timeout`. Older hosts and incomplete evidence can still report `input-unconfirmed`. Observe the window to check uncertain results and never repeat the click automatically.

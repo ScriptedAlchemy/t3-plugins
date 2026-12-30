@@ -96,6 +96,7 @@ const fixture = (scale: number, fraction = 0, width = 64 + fraction, height = 48
     selected: 45,
     denied: "",
     timeoutAt: "",
+    readFailure: undefined as { command: string; stdout: string } | undefined,
     exitCode: 0,
     preflights: 0,
     captures: 0,
@@ -120,6 +121,8 @@ const fixture = (scale: number, fraction = 0, width = 64 + fraction, height = 48
     execute: async (args) => {
       if (args[0] === state.timeoutAt)
         throw Object.assign(new Error("Command timed out."), { code: "ETIMEDOUT" });
+      if (state.readFailure && args[0] === state.readFailure.command)
+        throw Object.assign(new Error("private"), { code: 1, stdout: state.readFailure.stdout });
       const flag = (name: string) => args[args.indexOf(name) + 1];
       const data = (value: unknown) => JSON.stringify({ success: true, data: value });
       switch (args[0]) {
@@ -244,6 +247,38 @@ it.effect("distinguishes a slow Bridge from a lost window and an uncertain click
       code: "input-uncertain",
       reason: diagnostic("input-timeout"),
     });
+  }),
+);
+
+it.effect("keeps a locked Mac and other read failures distinct from a lost target", () =>
+  Effect.gen(function* () {
+    const { state, capture } = fixture(1);
+    const locked =
+      "Capture failed: Screen capture is unavailable while the macOS GUI session is locked.";
+    for (const [command, code, message, reason] of [
+      ["see", "CAPTURE_FAILED", locked, "screen-locked"],
+      ["see", "CAPTURE_FAILED", "private", "capture-failed"],
+      ["see", "PERMISSION_ERROR_SCREEN_RECORDING", "private", "screen-recording-denied"],
+      ["see", "WINDOW_NOT_FOUND", locked, "window-lost"],
+      ["window", "TIMEOUT", "private", "peekaboo-bridge-unavailable"],
+      ["window", "UNKNOWN_ERROR", "private", "peekaboo-incompatible"],
+    ] as const) {
+      state.readFailure = {
+        command,
+        stdout: JSON.stringify({ success: false, error: { code, message, details: "private" } }),
+      };
+      const error = yield* Effect.flip(capture());
+      expect(error).toMatchObject({
+        code: "capture",
+        reason: Schema.is(NativePreviewFailure)(reason) ? reason : "peekaboo-bridge-unavailable",
+      });
+      expect(JSON.stringify(error)).not.toContain("private");
+    }
+    state.readFailure = { command: "see", stdout: "private" };
+    expect(yield* Effect.flip(capture())).toMatchObject({ reason: "peekaboo-incompatible" });
+    expect(state.clicks).toBe(0);
+    state.readFailure = undefined;
+    expect((yield* capture()).receipt).toBeDefined();
   }),
 );
 
@@ -538,9 +573,11 @@ it.effect(
       state.selected = 41;
       expect(yield* Effect.flip(capture())).toMatchObject({ reason: "window-lost" });
       state.selected = 45;
+      for (const target_identity of [undefined, { kind: "window", ...identity }]) {
+        state.captureEvidence = { target_receipt: undefined, target_identity };
+        expect(yield* Effect.flip(capture())).toMatchObject({ reason: "peekaboo-incompatible" });
+      }
       for (const evidence of [
-        { target_receipt: undefined },
-        { target_receipt: undefined, target_identity: { kind: "window", ...identity } },
         { target_receipt: { ...targetReceipt, pid: 38 } },
         { target_receipt: { ...targetReceipt, window_id: 46 } },
         { target_receipt: { ...targetReceipt, process_start_identity: 9007199254740992 } },
