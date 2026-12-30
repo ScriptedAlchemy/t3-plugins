@@ -428,16 +428,16 @@
       "publisher": "ScriptedAlchemy",
       "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/peekaboo",
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iIzZENEJDNCIgZD0iTTAgMGg0OHY0OEgweiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjggMTAuOCkgc2NhbGUoMS4xKSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTkgMTBoLjAxIi8+PHBhdGggZD0iTTE1IDEwaC4wMSIvPjxwYXRoIGQ9Ik0xMiAyYTggOCAwIDAgMC04IDh2MTJsMy0zIDIuNSAyLjVMMTIgMTlsMi41IDIuNUwxNyAxOWwzIDNWMTBhOCA4IDAgMCAwLTgtOHoiLz48L2c+PC9zdmc+Cg==",
-      "sha256": "51bb302f3d37a8938d275debf83e7f93551c0f6362e60ae9460874d198c84dae",
+      "sha256": "09abe5eb5a02ada93eade085baf19e08d75316f136f794cb5419cb3030f601e7",
       "pluginId": "t3/peekaboo",
-      "releaseId": "peekaboo-v4",
+      "releaseId": "peekaboo-v5",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
       "platforms": [
         "darwin-arm64",
         "darwin-x64"
       ],
-      "url": "peekaboo/peekaboo-v4/51bb302f3d37/federation-artifacts.json"
+      "url": "peekaboo/peekaboo-v5/09abe5eb5a02/federation-artifacts.json"
     },
     {
       "slug": "tla-ts",

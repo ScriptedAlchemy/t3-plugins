@@ -1,0 +1,24 @@
+{
+  "slug": "peekaboo",
+  "kind": "feature",
+  "title": "Peekaboo",
+  "description": "Lets an agent see a Mac window you select and click in it. Needs the Peekaboo app.",
+  "publisher": "ScriptedAlchemy",
+  "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/peekaboo",
+  "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iIzZENEJDNCIgZD0iTTAgMGg0OHY0OEgweiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjggMTAuOCkgc2NhbGUoMS4xKSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTkgMTBoLjAxIi8+PHBhdGggZD0iTTE1IDEwaC4wMSIvPjxwYXRoIGQ9Ik0xMiAyYTggOCAwIDAgMC04IDh2MTJsMy0zIDIuNSAyLjVMMTIgMTlsMi41IDIuNUwxNyAxOWwzIDNWMTBhOCA4IDAgMCAwLTgtOHoiLz48L2c+PC9zdmc+Cg==",
+  "sha256": "09abe5eb5a02ada93eade085baf19e08d75316f136f794cb5419cb3030f601e7",
+  "pluginId": "t3/peekaboo",
+  "releaseId": "peekaboo-v5",
+  "hostApiVersion": "1",
+  "effectVersion": "4.2.0",
+  "platforms": [
+    "darwin-arm64",
+    "darwin-x64"
+  ],
+  "url": "peekaboo/peekaboo-v5/09abe5eb5a02/federation-artifacts.json",
+  "t3code": {
+    "ref": "v0.1.19-nightly.20261229.655",
+    "apiDigest": "9cdc6557cd870fc23bf8ba9f9907928ab4b490d3ef3a01ae5a4887ef011a4f6e"
+  },
+  "publishedAt": "2026-12-30T00:38:14.352Z"
+}
