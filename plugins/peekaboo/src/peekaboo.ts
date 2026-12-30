@@ -6,7 +6,7 @@ import * as NodePath from "node:path";
 import {
   PLUGIN_PREVIEW_MAX_FRAME_BYTES,
   PluginPreviewError,
-  type NativePreviewFailure,
+  NativePreviewFailure,
   type PluginPreviewTarget,
 } from "t3_api/contracts";
 import type { FeaturePreviewImplementation } from "t3_api/feature-preview";
@@ -160,36 +160,90 @@ const isClick = Schema.is(
     }),
   }),
 );
-// Peekaboo 4.9.12 also reports success for dispatched_unverified. Only the
-// projected action outcome can confirm an exact-window background click.
+// Peekaboo 4.9.12 returns success for an accepted AXPress without verifying its effect.
+const dispatched = Schema.Struct({
+  route: Schema.Literal("bridge"),
+  delivery_mode: Schema.Literal("background"),
+  delivery_mechanism: Schema.Literals([
+    "accessibility_action",
+    "accessibility_value",
+    "window_targeted_events",
+  ]),
+  dispatch_state: Schema.Literal("dispatched"),
+  dispatched_unit_count: positive,
+  mutation_dispatched: Schema.Literal(true),
+  retry_safe: Schema.Literal(false),
+  refusal_reason: Schema.optionalKey(Schema.Never),
+}).check(
+  Schema.makeFilter(
+    (outcome) =>
+      outcome.dispatched_unit_count ===
+      (outcome.delivery_mechanism === "window_targeted_events" ? 3 : 1),
+  ),
+);
 const isConfirmedChange = Schema.is(
   Schema.Struct({
     state: Schema.Literal("confirmed_change"),
     effect: Schema.Literal("confirmed"),
-    route: Schema.Literal("bridge"),
     evidence: Schema.Literal("verified_change"),
-    delivery_mode: Schema.Literal("background"),
-    delivery_mechanism: Schema.Literals([
-      "accessibility_action",
-      "accessibility_value",
-      "window_targeted_events",
-    ]),
-    dispatch_state: Schema.Literal("dispatched"),
-    dispatched_unit_count: positive,
-    mutation_dispatched: Schema.Literal(true),
     retry_safety: Schema.Literal("not_applicable"),
-    retry_safe: Schema.Literal(false),
     requires_fresh_observation: Schema.Literal(false),
     escalation: Schema.Literal("none"),
-    refusal_reason: Schema.optionalKey(Schema.Never),
-  }).check(
-    Schema.makeFilter(
-      (outcome) =>
-        outcome.dispatched_unit_count ===
-        (outcome.delivery_mechanism === "window_targeted_events" ? 3 : 1),
-    ),
+  }),
+);
+const isAccepted = Schema.is(
+  Schema.Struct({
+    state: Schema.Literal("dispatched_unverified"),
+    effect: Schema.Literal("unverifiable"),
+    evidence: Schema.Literal("delivery_accepted"),
+    retry_safety: Schema.Literal("unsafe"),
+    requires_fresh_observation: Schema.Literal(true),
+    escalation: Schema.Literal("observe_before_retry"),
+  }),
+);
+const isDispatched = Schema.is(dispatched);
+const refused = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({
+      success: Schema.Literal(false),
+      effect: Schema.Literal("refused"),
+      data: Schema.optionalKey(Schema.Null),
+      outcome: Schema.Struct({
+        state: Schema.Literal("refused"),
+        route: Schema.Literals(["bridge", "local"]),
+        effect: Schema.Literal("refused"),
+        evidence: Schema.Literal("request_refused"),
+        dispatch_state: Schema.Literal("none"),
+        dispatched_unit_count: Schema.optionalKey(Schema.Never),
+        delivery_mode: Schema.optionalKey(Schema.Never),
+        delivery_mechanism: Schema.optionalKey(Schema.Never),
+        mutation_dispatched: Schema.Literal(false),
+        retry_safety: Schema.Literal("safe"),
+        retry_safe: Schema.Literal(true),
+        requires_fresh_observation: Schema.Literal(false),
+        refusal_reason: Schema.String,
+      }),
+      error: Schema.Struct({
+        code: Schema.String,
+        mutation_dispatched: Schema.Literal(false),
+        retry_safe: Schema.Literal(true),
+      }),
+    }),
   ),
 );
+
+// Older T3 hosts load this companion with their own, narrower failure schema.
+const isFailure = Schema.is(NativePreviewFailure);
+const clickFailure = (
+  reason: Failure | "background-click-refused" | "input-timeout" | "input-dispatched-unverified",
+) =>
+  new PluginPreviewError({
+    code:
+      reason === "stale-observation" || reason === "background-click-refused"
+        ? "unavailable"
+        : "input-uncertain",
+    reason: isFailure(reason) ? reason : "input-unconfirmed",
+  });
 
 export interface PeekabooHost {
   readonly platform: string;
@@ -292,9 +346,7 @@ export function makePeekaboo(host: PeekabooHost) {
       catch: (error): Failure => {
         if (!(error instanceof Error && "code" in error)) return failure;
         if (error.code === "ENOENT") return "peekaboo-not-installed";
-        // A timed-out click may have reached the app before the Bridge stopped answering.
-        if (error.code === "ETIMEDOUT" && failure !== "input-unconfirmed")
-          return "peekaboo-bridge-unavailable";
+        if (error.code === "ETIMEDOUT") return "peekaboo-bridge-unavailable";
         return failure;
       },
     }).pipe(Effect.flatMap((output) => json(output).pipe(Effect.mapError(() => failure))));
@@ -379,8 +431,8 @@ export function makePeekaboo(host: PeekabooHost) {
       (dir) => Effect.promise(() => NodeFSP.rm(dir, { recursive: true, force: true })),
     );
     const file = NodePath.join(directory, "window.png");
-    const captured = yield* Clock.currentTimeMillis;
     yield* authorize;
+    const captured = yield* Clock.currentTimeMillis;
     const response = yield* execute(
       ["see", ...selected.args, "--no-elements", "--format", "png", "--path", file],
       "window-lost",
@@ -422,8 +474,8 @@ export function makePeekaboo(host: PeekabooHost) {
       try: () => readPng(file, pixels.width, pixels.height),
       catch: () => "invalid-image" as const,
     });
-    const current = yield* resolve(target);
-    if (!matchesList(exact, current.bounds)) return yield* failed("window-changed");
+    // The snapshot attests the process, window and exact bounds. Resolve again at input,
+    // without spending the receipt's lifetime listing the same apps and windows here.
     return {
       ...pixels,
       bytes,
@@ -473,23 +525,33 @@ export function makePeekaboo(host: PeekabooHost) {
     yield* authorize;
     const age = (yield* Clock.currentTimeMillis) - frame.captured;
     if (age < 0 || age > 10_000) return yield* failed("stale-observation");
-    const response = yield* execute(
-      ["click", ...selected.args, "--snapshot", frame.snapshot, "--at", x + "," + y],
-      "input-unconfirmed",
-    ).pipe(
-      Effect.mapError((reason) => new PluginPreviewError({ code: "input-uncertain", reason })),
-    );
-    const { data, effect, outcome } = response;
-    const uncertain = new PluginPreviewError({
-      code: "input-uncertain",
-      reason: "input-unconfirmed",
+    const output = yield* Effect.tryPromise({
+      try: (signal) =>
+        host.execute(
+          ["click", ...selected.args, "--snapshot", frame.snapshot, "--at", x + "," + y],
+          signal,
+        ),
+      catch: (error) => {
+        if (error instanceof Error && "code" in error) {
+          if (error.code === "ETIMEDOUT") return clickFailure("input-timeout");
+          if (error.code === "ENOENT") return clickFailure("peekaboo-not-installed");
+          if (error.code === 1 && "stdout" in error) {
+            const refusal = refused(error.stdout);
+            if (refusal._tag === "Some")
+              return clickFailure(
+                refusal.value.error.code === "SNAPSHOT_STALE"
+                  ? "stale-observation"
+                  : "background-click-refused",
+              );
+          }
+        }
+        return clickFailure("input-unconfirmed");
+      },
     });
-    if (
-      effect !== "confirmed" ||
-      !isConfirmedChange(outcome) ||
-      !matchesTarget(response, target, "click") ||
-      !isClick(data)
-    )
+    const uncertain = clickFailure("input-unconfirmed");
+    const response = yield* json(output).pipe(Effect.mapError(() => uncertain));
+    const { data, effect, outcome } = response;
+    if (!isDispatched(outcome) || !matchesTarget(response, target, "click") || !isClick(data))
       return yield* uncertain;
     const { targetPoint } = data;
     const { coordinate } = targetPoint;
@@ -509,6 +571,9 @@ export function makePeekaboo(host: PeekabooHost) {
       ].every((p) => at(p, frame.bounds.x + x, frame.bounds.y + y))
     )
       return yield* uncertain;
+    if (effect === "unverifiable" && isAccepted(outcome))
+      return yield* clickFailure("input-dispatched-unverified");
+    if (effect !== "confirmed" || !isConfirmedChange(outcome)) return yield* uncertain;
   }, Effect.mapError(nativeError));
   return {
     apps,

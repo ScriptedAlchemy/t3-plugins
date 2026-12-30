@@ -45,6 +45,11 @@ jobs:
             sha=$(git ls-remote --exit-code https://github.com/ScriptedAlchemy/t3code.git refs/heads/gh-pages | cut -f1)
             base="https://raw.githubusercontent.com/ScriptedAlchemy/t3code/$sha/t3_api"
             version=$(curl -fsSL --retry 3 "$base/nightly.json" | jq -er .version)
+            # The .656 standalone CLI omits nested Module Federation chunks. .655 has the same API digest.
+            if [[ "$version" == "0.1.19-nightly.20261229.656" ]]; then
+              echo "::warning::T3 $version cannot load server plugins. Using the matching .655 API and CLI."
+              version=0.1.19-nightly.20261229.655
+            fi
             url="$base/v$version"
             echo "Using T3 API $version from $sha"
           fi

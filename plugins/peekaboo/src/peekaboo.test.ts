@@ -1,12 +1,21 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- The fake CLI must write bytes to the same temporary path as Peekaboo.
 import * as NodeFSP from "node:fs/promises";
 import { expect, it } from "#test/effect";
-import { EnvironmentId, ProjectId, ThreadId, PluginPreviewError } from "t3_api/contracts";
+import {
+  EnvironmentId,
+  ProjectId,
+  ThreadId,
+  NativePreviewFailure,
+  PluginPreviewError,
+} from "t3_api/contracts";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 import { PNG } from "pngjs";
 import { makePeekaboo, type PeekabooHost } from "./peekaboo.ts";
 
+const diagnostic = (reason: string) =>
+  Schema.is(NativePreviewFailure)(reason) ? reason : "input-unconfirmed";
 const scope = {
   environmentId: EnvironmentId.make("mac"),
   projectId: ProjectId.make("project"),
@@ -87,6 +96,7 @@ const fixture = (scale: number, fraction = 0, width = 64 + fraction, height = 48
     selected: 45,
     denied: "",
     timeoutAt: "",
+    exitCode: 0,
     preflights: 0,
     captures: 0,
     clicks: 0,
@@ -182,6 +192,11 @@ const fixture = (scale: number, fraction = 0, width = 64 + fraction, height = 48
             "--at",
             "23,12",
           ]);
+          if (state.exitCode)
+            throw Object.assign(new Error("private"), {
+              code: state.exitCode,
+              stdout: JSON.stringify(state.response),
+            });
           return JSON.stringify(state.response);
         default:
           throw new Error("Unexpected command");
@@ -202,18 +217,32 @@ const fixture = (scale: number, fraction = 0, width = 64 + fraction, height = 48
   return { state, capture, click, host, response };
 };
 
+it.effect("does not spend the click window repeating discovery after the snapshot", () =>
+  Effect.gen(function* () {
+    const { state, capture, click } = fixture(1);
+    const frame = yield* capture();
+    expect(state.preflights).toBe(1);
+    yield* TestClock.adjust(7_400);
+    yield* click(frame.receipt!);
+    expect(state.preflights).toBe(2);
+    expect(state.clicks).toBe(1);
+  }),
+);
+
 it.effect("distinguishes a slow Bridge from a lost window and an uncertain click", () =>
   Effect.gen(function* () {
     const { state, capture, click } = fixture(1);
     for (const step of ["window", "see"]) {
       state.timeoutAt = step;
-      expect(yield* Effect.flip(capture())).toMatchObject({ reason: "peekaboo-bridge-unavailable" });
+      expect(yield* Effect.flip(capture())).toMatchObject({
+        reason: "peekaboo-bridge-unavailable",
+      });
     }
     state.timeoutAt = "click";
     const frame = yield* capture();
     expect(yield* Effect.flip(click(frame.receipt!))).toMatchObject({
       code: "input-uncertain",
-      reason: "input-unconfirmed",
+      reason: diagnostic("input-timeout"),
     });
   }),
 );
@@ -311,6 +340,51 @@ it.effect.each(["target_identity", "target_receipt", "targetPID", "targetWindow"
     }),
 );
 
+it.effect("requires consistent no-dispatch evidence on a failed CLI exit", () =>
+  Effect.gen(function* () {
+    const { state, capture, click } = fixture(1);
+    const refused = {
+      state: "refused",
+      effect: "refused",
+      route: "bridge",
+      evidence: "request_refused",
+      dispatch_state: "none",
+      retry_safety: "safe",
+      escalation: "refresh_target",
+      refusal_reason: "target_unavailable",
+      mutation_dispatched: false,
+      retry_safe: true,
+      requires_fresh_observation: false,
+    };
+    state.exitCode = 1;
+    const error = {
+      code: "SNAPSHOT_STALE",
+      message: "private",
+      retry_safe: true,
+      mutation_dispatched: false,
+    };
+    const failure = { success: false, effect: "refused", outcome: refused, error };
+    state.response = { ...failure, outcome: { ...refused, route: "local" } };
+    const attempt = Effect.gen(function* () {
+      return yield* Effect.flip(click((yield* capture()).receipt!));
+    });
+    expect(yield* attempt).toMatchObject({ code: "unavailable", reason: "stale-observation" });
+    state.response = { ...failure, error: { ...error, code: "ACTION_FAILED" } };
+    const result = yield* attempt;
+    expect(result).toMatchObject({
+      code: "unavailable",
+      reason: diagnostic("background-click-refused"),
+    });
+    expect(JSON.stringify(result)).not.toContain("private");
+    state.response = { ...failure, outcome: { ...refused, mutation_dispatched: true } };
+    expect(yield* attempt).toMatchObject({ code: "input-uncertain", reason: "input-unconfirmed" });
+    state.exitCode = 2;
+    state.response = failure;
+    expect(yield* attempt).toMatchObject({ code: "input-uncertain", reason: "input-unconfirmed" });
+    expect(state.clicks).toBe(4);
+  }),
+);
+
 it.effect("never confirms contradictory or unverified background click evidence", () =>
   Effect.gen(function* () {
     const { state, capture, click, response } = fixture(2, 0.5);
@@ -328,37 +402,17 @@ it.effect("never confirms contradictory or unverified background click evidence"
       escalation: "observe_before_retry",
       requires_fresh_observation: true,
     };
-    const refused = {
-      state: "refused",
-      effect: "refused",
-      route: "bridge",
-      evidence: "request_refused",
-      dispatch_state: "none",
-      retry_safety: "safe",
-      escalation: "refresh_target",
-      refusal_reason: "target_unavailable",
-      mutation_dispatched: false,
-      retry_safe: true,
-      requires_fresh_observation: false,
-    };
+    state.response = { ...response, effect: "unverifiable", outcome: unverified };
+    expect(yield* Effect.flip(click((yield* capture()).receipt!))).toMatchObject({
+      code: "input-uncertain",
+      reason: diagnostic("input-dispatched-unverified"),
+    });
     const cases = [
-      { effect: "unverifiable", outcome: unverified },
+      { effect: "unverifiable", outcome: unverified, data: { ...data, targetWindowId: 46 } },
       { effect: undefined },
       { outcome: unverified },
       { outcome: undefined },
-      {
-        success: false,
-        effect: "refused",
-        outcome: refused,
-        data: null,
-        error: {
-          code: "SNAPSHOT_STALE",
-          message: "Run see again.",
-          retry_safe: true,
-          mutation_dispatched: false,
-        },
-      },
-      { outcome: refused },
+
       {
         outcome: {
           ...confirmed,
@@ -419,7 +473,7 @@ it.effect("never confirms contradictory or unverified background click evidence"
         code: "input-uncertain",
         reason: "input-unconfirmed",
       });
-      expect(state.clicks).toBe(index + 1);
+      expect(state.clicks).toBe(index + 2);
     }
   }),
 );
