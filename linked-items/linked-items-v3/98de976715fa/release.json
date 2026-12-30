@@ -1,0 +1,28 @@
+{
+  "slug": "linked-items",
+  "kind": "feature",
+  "title": "Linked items",
+  "description": "Search a thread's linked pull requests and issues, hide pull requests by status, and sort by title or repository.",
+  "publisher": "ScriptedAlchemy",
+  "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/linked-items",
+  "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iIzVCNUZDNyIgZD0iTTAgMGg0OHY0OEgweiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjggMTAuOCkgc2NhbGUoMS4xKSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTkgMTdIN0E1IDUgMCAwIDEgNyA3aDIiLz48cGF0aCBkPSJNMTUgN2gyYTUgNSAwIDEgMSAwIDEwaC0yIi8+PGxpbmUgeDE9IjgiIHgyPSIxNiIgeTE9IjEyIiB5Mj0iMTIiLz48L2c+PC9zdmc+Cg==",
+  "sha256": "98de976715fa4a43ea49de19ba9151e877d6450304f8ebe93b132cac053a0314",
+  "pluginId": "t3/linked-items",
+  "releaseId": "linked-items-v3",
+  "hostApiVersion": "1",
+  "effectVersion": "4.2.0",
+  "platforms": [
+    "darwin-arm64",
+    "linux-arm64",
+    "win32-arm64",
+    "darwin-x64",
+    "linux-x64",
+    "win32-x64"
+  ],
+  "url": "linked-items/linked-items-v3/98de976715fa/federation-artifacts.json",
+  "t3code": {
+    "ref": "v0.1.19-nightly.20261230.663",
+    "apiDigest": "56b7e75c96e3177af9fee4ffae6faed58f88fd1b531b2e4e24503a059f310353"
+  },
+  "publishedAt": "2026-12-30T16:51:29.111Z"
+}

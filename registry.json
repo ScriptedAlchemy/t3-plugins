@@ -217,9 +217,9 @@
       "publisher": "ScriptedAlchemy",
       "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/linked-items",
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iIzVCNUZDNyIgZD0iTTAgMGg0OHY0OEgweiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjggMTAuOCkgc2NhbGUoMS4xKSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTkgMTdIN0E1IDUgMCAwIDEgNyA3aDIiLz48cGF0aCBkPSJNMTUgN2gyYTUgNSAwIDEgMSAwIDEwaC0yIi8+PGxpbmUgeDE9IjgiIHgyPSIxNiIgeTE9IjEyIiB5Mj0iMTIiLz48L2c+PC9zdmc+Cg==",
-      "sha256": "a1408c44b8ba7a94f3db0d6791590a2158242743154d52883ac2ea4e89be43df",
+      "sha256": "98de976715fa4a43ea49de19ba9151e877d6450304f8ebe93b132cac053a0314",
       "pluginId": "t3/linked-items",
-      "releaseId": "linked-items-v2",
+      "releaseId": "linked-items-v3",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
       "platforms": [
@@ -230,7 +230,7 @@
         "linux-x64",
         "win32-x64"
       ],
-      "url": "linked-items/linked-items-v2/a1408c44b8ba/federation-artifacts.json"
+      "url": "linked-items/linked-items-v3/98de976715fa/federation-artifacts.json"
     },
     {
       "slug": "managed-gh",
