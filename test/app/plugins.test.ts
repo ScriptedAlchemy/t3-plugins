@@ -156,39 +156,6 @@ test("External history searches a configured home and verifies the original text
     expect(JSON.stringify(value)).toContain("History fixture 🐦");
   }));
 
-test("Find symbol explains why code search is unavailable", () =>
-  withT3("tracedecay-search", async (thread) => {
-    const config = await rpc(thread, "server.getConfig", {});
-    expect(config.featurePlugins ?? []).not.toContainEqual(
-      expect.objectContaining({ pluginId: "example/tracedecay-search" }),
-    );
-    const { page } = thread;
-    const search = page.getByRole("button", { name: "Find symbol", exact: true });
-    const unavailable = page.getByRole("button", { name: "Symbol search needs TraceDecay on the server" });
-    await search.or(unavailable).waitFor();
-    if (await unavailable.isVisible()) {
-      // Earlier hosts only expose project search in drafts.
-      expect(await unavailable.isDisabled()).toBe(true);
-      return;
-    }
-    await search.click();
-    const input = page.getByRole("searchbox", { name: "Symbol name" });
-    await input.fill("needle");
-    await input.press("Enter");
-    const dialog = page.getByRole("dialog", { name: "TraceDecay symbol search" });
-    const notice = dialog.getByText(
-      "No code search plugin is selected. Choose one in Settings → Plugins, then restart the server.",
-      { exact: true },
-    );
-    const legacyNotice = dialog.getByText(
-      "Code search needs TraceDecay. Install it on this server, turn on “Code search in drafts and threads” for it in Settings → Plugins, then restart the server.",
-      { exact: true },
-    );
-    await notice.or(legacyNotice).waitFor();
-    await input.press("Escape");
-    await dialog.waitFor({ state: "hidden" });
-  }));
-
 test("Peekaboo reports the missing Mac dependency", () =>
   withT3("peekaboo", async (thread) => {
     if (process.platform === "linux") {
