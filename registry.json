@@ -107,10 +107,10 @@
       "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/cpa",
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iIzI1NjNDOSIgZD0iTTAgMGg0OHY0OEgweiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjggMTAuOCkgc2NhbGUoMS4xKSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0ibTEwLjU4NiA1LjQxNC01LjE3MiA1LjE3MiIvPjxwYXRoIGQ9Im0xOC41ODYgMTMuNDE0LTUuMTcyIDUuMTcyIi8+PHBhdGggZD0iTTYgMTJoMTIiLz48Y2lyY2xlIGN4PSIxMiIgY3k9IjIwIiByPSIyIi8+PGNpcmNsZSBjeD0iMTIiIGN5PSI0IiByPSIyIi8+PGNpcmNsZSBjeD0iMjAiIGN5PSIxMiIgcj0iMiIvPjxjaXJjbGUgY3g9IjQiIGN5PSIxMiIgcj0iMiIvPjwvZz48L3N2Zz4K",
       "pluginId": "scriptedalchemy/cpa",
-      "releaseId": "cpa-v3.1.5",
+      "releaseId": "cpa-v3.2.0",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
-      "sha256": "32535d07a33fc7f338071f5cfd2353f579a319865f096883fc501c7aaeaeb9cf",
+      "sha256": "d29644bef2d012f26708755665d28a5b746b0fe31d21548f6ca57f383d3a1e84",
       "platforms": [
         "darwin-arm64",
         "darwin-x64",
@@ -119,7 +119,7 @@
         "win32-arm64",
         "win32-x64"
       ],
-      "url": "cpa/cpa-v3.1.5/32535d07a33f/package/lock.json"
+      "url": "cpa/cpa-v3.2.0/d29644bef2d0/package/lock.json"
     },
     {
       "slug": "codex-computer-use",
@@ -210,52 +210,6 @@
       "url": "follow/follow-v2/66a239ec8b01/package/lock.json"
     },
     {
-      "slug": "context-meter",
-      "kind": "feature",
-      "title": "Context meter",
-      "description": "Shows how full the agent's context is beside the send button, and compacts it on request.",
-      "publisher": "ScriptedAlchemy",
-      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/context-meter",
-      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iIzBCN0ZBOCIgZD0iTTAgMGg0OHY0OEgweiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjggMTAuOCkgc2NhbGUoMS4xKSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0ibTEyIDE0IDQtNCIvPjxwYXRoIGQ9Ik0zLjM0IDE5YTEwIDEwIDAgMSAxIDE3LjMyIDAiLz48L2c+PC9zdmc+Cg==",
-      "pluginId": "t3/context-meter",
-      "releaseId": "context-meter-v1",
-      "hostApiVersion": "1",
-      "effectVersion": "4.2.0",
-      "sha256": "5d01718b5f6ff4e6fb90bb4445b43da37fe6610d45ecba94cc3522dc43cc1280",
-      "platforms": [
-        "darwin-arm64",
-        "darwin-x64",
-        "linux-arm64",
-        "linux-x64",
-        "win32-arm64",
-        "win32-x64"
-      ],
-      "url": "context-meter/context-meter-v1/5d01718b5f6f/package/lock.json"
-    },
-    {
-      "slug": "plan-follow-ups",
-      "kind": "feature",
-      "title": "Plan follow-ups",
-      "description": "Implements a proposed plan in its thread or in a new one. Needs plan mode, in Settings → Labs.",
-      "publisher": "ScriptedAlchemy",
-      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/plan-follow-ups",
-      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iIzRCN0YxRSIgZD0iTTAgMGg0OHY0OEgweiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjggMTAuOCkgc2NhbGUoMS4xKSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTEzIDVoOCIvPjxwYXRoIGQ9Ik0xMyAxMmg4Ii8+PHBhdGggZD0iTTEzIDE5aDgiLz48cGF0aCBkPSJtMyAxNyAyIDIgNC00Ii8+PHBhdGggZD0ibTMgNyAyIDIgNC00Ii8+PC9nPjwvc3ZnPgo=",
-      "pluginId": "t3/plan-follow-ups",
-      "releaseId": "plan-follow-ups-v1",
-      "hostApiVersion": "1",
-      "effectVersion": "4.2.0",
-      "sha256": "386fe94a6ebe266053b42d32134aa9cb404666d098d317a2e259940d731a2a07",
-      "platforms": [
-        "darwin-arm64",
-        "darwin-x64",
-        "linux-arm64",
-        "linux-x64",
-        "win32-arm64",
-        "win32-x64"
-      ],
-      "url": "plan-follow-ups/plan-follow-ups-v1/386fe94a6ebe/package/lock.json"
-    },
-    {
       "slug": "linked-items",
       "kind": "feature",
       "title": "Linked items",
@@ -263,9 +217,9 @@
       "publisher": "ScriptedAlchemy",
       "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/linked-items",
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iIzVCNUZDNyIgZD0iTTAgMGg0OHY0OEgweiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjggMTAuOCkgc2NhbGUoMS4xKSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTkgMTdIN0E1IDUgMCAwIDEgNyA3aDIiLz48cGF0aCBkPSJNMTUgN2gyYTUgNSAwIDEgMSAwIDEwaC0yIi8+PGxpbmUgeDE9IjgiIHgyPSIxNiIgeTE9IjEyIiB5Mj0iMTIiLz48L2c+PC9zdmc+Cg==",
-      "sha256": "8b4d0f5f094ca32fd726196d5ce2ce741507d2acfc9e114c8d1150db769ae445",
+      "sha256": "a1408c44b8ba7a94f3db0d6791590a2158242743154d52883ac2ea4e89be43df",
       "pluginId": "t3/linked-items",
-      "releaseId": "linked-items-v1",
+      "releaseId": "linked-items-v2",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
       "platforms": [
@@ -276,7 +230,7 @@
         "linux-x64",
         "win32-x64"
       ],
-      "url": "linked-items/linked-items-v1/8b4d0f5f094c/federation-artifacts.json"
+      "url": "linked-items/linked-items-v2/a1408c44b8ba/federation-artifacts.json"
     },
     {
       "slug": "managed-gh",
@@ -323,29 +277,6 @@
         "win32-x64"
       ],
       "url": "composer-layout/composer-layout-v3/ed42f7ef82ed/package/lock.json"
-    },
-    {
-      "slug": "saved-drafts",
-      "kind": "feature",
-      "title": "Saved drafts",
-      "description": "Keeps drafts across tabs and recovers unconfirmed sends and messages from rewinds.",
-      "publisher": "ScriptedAlchemy",
-      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/saved-drafts",
-      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iI0I4NDgzQSIgZD0iTTAgMGg0OHY0OEgweiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjggMTAuOCkgc2NhbGUoMS4xKSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0ibTE4LjIyNiA1LjIyNi0yLjUyLTIuNTJBMi40IDIuNCAwIDAgMCAxNCAySDZhMiAyIDAgMCAwLTIgMnYxNmEyIDIgMCAwIDAgMiAyaDEyYTIgMiAwIDAgMCAyLTJ2LS4zNTEiLz48cGF0aCBkPSJNMjEuMzc4IDEyLjYyNmExIDEgMCAwIDAtMy4wMDQtMy4wMDRsLTQuMDEgNC4wMTJhMiAyIDAgMCAwLS41MDYuODU0bC0uODM3IDIuODdhLjUuNSAwIDAgMCAuNjIuNjJsMi44Ny0uODM3YTIgMiAwIDAgMCAuODU0LS41MDZ6Ii8+PHBhdGggZD0iTTggMThoMSIvPjwvZz48L3N2Zz4K",
-      "pluginId": "t3/saved-drafts",
-      "releaseId": "saved-drafts-v2",
-      "hostApiVersion": "1",
-      "effectVersion": "4.2.0",
-      "sha256": "6d93dd341b363e8c0a8e1153ab022468f041740cc637a919d23e39aabf12a767",
-      "platforms": [
-        "darwin-arm64",
-        "darwin-x64",
-        "linux-arm64",
-        "linux-x64",
-        "win32-arm64",
-        "win32-x64"
-      ],
-      "url": "saved-drafts/saved-drafts-v2/6d93dd341b36/package/lock.json"
     },
     {
       "slug": "draft-action",
