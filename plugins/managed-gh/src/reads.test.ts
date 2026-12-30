@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -130,6 +130,21 @@ test.skipIf(process.platform === "win32")(
           stdout: `${JSON.stringify([args, root, null])}\n`,
         });
       expect((await readFile(calls, "utf8")).trim().split("\n")).toHaveLength(passed.length);
+
+      const direct = { code: 23, stdout: `${JSON.stringify([["issue", "list"], root, null])}\n`, stderr: "" };
+      // A version manager's shim runs the next gh on PATH that is not itself.
+      const shims = join(root, "shims");
+      await mkdir(shims);
+      await writeFile(
+        join(shims, "gh"),
+        '#!/bin/sh\nIFS=:\nfor folder in $PATH; do\n  [ "$folder" = "${0%/*}" ] || exec "$folder/gh" "$@"\ndone\n',
+      );
+      await chmod(join(shims, "gh"), 0o755);
+      expect(await run(["issue", "list"], { PATH: `${launcher}:${shims}:${own}` })).toEqual(direct);
+
+      const linked = join(root, "linked");
+      await symlink(launcher, linked);
+      expect(await run(["issue", "list"], { PATH: `${linked}:${own}` })).toEqual(direct);
 
       expect(await run(["pr", "merge", "12"], { PATH: launcher })).toEqual({
         code: 127,
