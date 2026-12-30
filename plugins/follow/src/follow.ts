@@ -3,7 +3,7 @@ import type { ActivityEntry, ActivitySnapshot } from "t3_api/ui";
 export type FollowSelection =
   | { readonly mode: "following"; readonly actorId: string | null }
   | {
-      readonly mode: "paused" | "pinned";
+      readonly mode: "paused";
       readonly actorId: string;
       readonly captured: ActivityEntry;
       readonly targetIndex: number;
@@ -50,14 +50,13 @@ export function currentFollowEntry(snapshot: ActivitySnapshot, selection: Follow
 export function captureFollowEntry(
   selection: FollowSelection,
   entry: ActivityEntry | null,
-  mode: "paused" | "pinned",
   latestActivityId: string | undefined,
   targetIndex = selection.mode === "following" ? 0 : selection.targetIndex,
 ): FollowSelection {
   if (entry === null) return selection;
   return {
     actorId: entry.actorId,
-    mode,
+    mode: "paused",
     captured: entry,
     targetIndex,
     latestActivityId:
