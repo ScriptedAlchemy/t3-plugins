@@ -2,13 +2,18 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "#test/effect";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as Semaphore from "effect/Semaphore";
 import { make } from "./library.ts";
+import { linkSkill } from "./links.ts";
 
 const setup = Effect.fn("SkillsLibrary.test.setup")(function* (
   drivers: ReadonlyArray<string> = [],
   configuredRoot?: { readonly directory: string; readonly enabled: boolean },
+  install = linkSkill,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -34,7 +39,7 @@ const setup = Effect.fn("SkillsLibrary.test.setup")(function* (
                 driverKind,
                 ...(root && { sharedSkillsDirectory: root.directory }),
               })),
-      }),
+      }, install),
     );
   const service = yield* reopen(configuredRoot);
   const skill = (root: string, name: string, body: string, frontmatterName = name) =>
@@ -315,6 +320,49 @@ it.layer(NodeServices.layer)("SkillsLibrary", (it) => {
   });
 
   describe("detach", () => {
+    it.effect("keeps a pending link inside the service lock when sharing is cancelled", () =>
+      Effect.gen(function* () {
+        const lock = yield* Semaphore.make(1);
+        const started = Promise.withResolvers<void>();
+        const resume = Promise.withResolvers<void>();
+        const links: string[] = [];
+        const { service, claude, library, skill, read, link, path } = yield* setup(
+          ["claudeAgent"],
+          undefined,
+          async (source: string, target: string) => {
+            links.push(source);
+            started.resolve();
+            await resume.promise;
+            await linkSkill(source, target);
+          },
+        );
+        yield* skill(library, "first", "shared instructions");
+        yield* skill(library, "second", "should not start");
+        try {
+          const apply = yield* Effect.forkScoped(service.apply.pipe(lock.withPermits(1)));
+          yield* Effect.promise(() => started.promise);
+          const stop = yield* Effect.forkScoped(Fiber.interrupt(apply), { startImmediately: true });
+          yield* Effect.yieldNow;
+          const permit = yield* lock.withPermitsIfAvailable(1)(Effect.void);
+          expect(permit._tag).toBe("None");
+          const detach = yield* Effect.forkScoped(service.detach.pipe(lock.withPermits(1)), {
+            startImmediately: true,
+          });
+          resume.resolve();
+          yield* Fiber.join(stop);
+          yield* Fiber.join(detach);
+          expect(Exit.hasInterrupts(yield* Fiber.await(apply))).toBe(true);
+          yield* service.finishDetach;
+          expect(yield* link(claude, "first")).toBeUndefined();
+          expect(yield* read(claude, "first")).toContain("shared instructions");
+          expect(yield* read(library, "first")).toContain("shared instructions");
+          expect(links).toEqual([path.join(claude, "first")]);
+        } finally {
+          resume.resolve();
+        }
+      }),
+    );
+
     it.effect("does not use another environment's ownership journal at startup", () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;

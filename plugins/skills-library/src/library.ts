@@ -96,7 +96,7 @@ export function make({
   codexHome,
   instances,
   enabled,
-}: typeof Request.Type) {
+}: typeof Request.Type, link = linkSkill) {
   const harnessRoots: ReadonlyArray<HarnessSkillRoot> = [
     { driver: "claudeAgent", home: claudeHome, private: ["synced"], readsLibrary: false },
     { driver: "codex", home: codexHome, private: [".system"], readsLibrary: true },
@@ -123,7 +123,12 @@ export function make({
     operation: SkillsLibraryError["operation"],
     filePath: string,
     run: () => Promise<A>,
-  ) => Effect.tryPromise({ try: run, catch: fail(operation, filePath) });
+  ) => {
+    const request = Effect.tryPromise({ try: run, catch: fail(operation, filePath) });
+    // Node writes outlive interruption. Keep the service permit until this mutation settles
+    // so a queued detach cannot scan too early and discard its ownership journal.
+    return operation === "scan" ? request : Effect.uninterruptible(request);
+  };
 
   const found = (stat: (filePath: string) => Promise<unknown>) => (filePath: string) =>
     io("scan", filePath, () =>
@@ -468,12 +473,11 @@ export function make({
       yield* io("apply", rootScan.directory, async () => {
         await NodeFSP.mkdir(current.libraryPath, { recursive: true });
         await NodeFSP.mkdir(rootScan.directory, { recursive: true });
-        for (const name of names)
-          await linkSkill(
-            path.join(rootScan.directory, name),
-            path.join(current.libraryPath, name),
-          );
       });
+      for (const name of names) {
+        const source = path.join(rootScan.directory, name);
+        yield* io("apply", source, () => link(source, path.join(current.libraryPath, name)));
+      }
     }
   });
 
