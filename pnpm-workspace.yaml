@@ -23,3 +23,4 @@ allowBuilds:
 # pnpm 12 refuses releases under a day old. tla ships several a day, so install those at once.
 minimumReleaseAgeExclude:
   - tla
+  - "@rstest/core@1.0.1"
