@@ -283,29 +283,6 @@
       "url": "tracedecay/tracedecay-v1.0.0-beta.161/8fae325c3a19/federation-artifacts.json"
     },
     {
-      "slug": "tracedecay-search",
-      "kind": "feature",
-      "title": "Find symbol",
-      "description": "Search the current checkout for a symbol from the composer. Uses the server’s TraceDecay index.",
-      "publisher": "ScriptedAlchemy",
-      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/tracedecay-search",
-      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iI0MyNTcwQyIgZD0iTTAgMGg0OHY0OEgweiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjggMTAuOCkgc2NhbGUoMS4xKSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iMTAiLz48bGluZSB4MT0iMjIiIHgyPSIxOCIgeTE9IjEyIiB5Mj0iMTIiLz48bGluZSB4MT0iNiIgeDI9IjIiIHkxPSIxMiIgeTI9IjEyIi8+PGxpbmUgeDE9IjEyIiB4Mj0iMTIiIHkxPSI2IiB5Mj0iMiIvPjxsaW5lIHgxPSIxMiIgeDI9IjEyIiB5MT0iMjIiIHkyPSIxOCIvPjwvZz48L3N2Zz4K",
-      "pluginId": "example/tracedecay-search",
-      "releaseId": "symbol-search-v6",
-      "hostApiVersion": "1",
-      "effectVersion": "4.2.0",
-      "sha256": "244491289a8bc5f3aaf2b37e6b5ec50a6d761977d623765431c4bf271e0b64ce",
-      "platforms": [
-        "darwin-arm64",
-        "darwin-x64",
-        "linux-arm64",
-        "linux-x64",
-        "win32-arm64",
-        "win32-x64"
-      ],
-      "url": "tracedecay-search/symbol-search-v6/244491289a8b/package/lock.json"
-    },
-    {
       "slug": "peekaboo",
       "kind": "feature",
       "title": "Peekaboo",
