@@ -3,7 +3,6 @@ import type { FeaturePluginRelease } from "t3_api/feature-release";
 
 export const identity = {
   pluginId: "t3/tool-output-search",
-  releaseId: "tool-output-search-v1",
   hostApiVersion: "1",
 } as const;
 
@@ -16,6 +15,14 @@ export const searchOutput = {
 export const readScreen = { localId: "read-screen", version: "1", scope: "project" } as const;
 export const screens = { search: "search", output: "output" } as const;
 
+const searchScreen = {
+  localId: screens.search,
+  title: "Search tool output",
+  description: "Find text in command output, tool results and file edits of this project.",
+  operationId: readScreen.localId,
+  placements: ["thread-actions"],
+} as const;
+
 export const worker = {
   localId: "index",
   version: 1,
@@ -27,6 +34,7 @@ export const worker = {
 export const release = {
   format: 29,
   ...identity,
+  releaseId: "tool-output-search-v2",
   evidence: { version: "3", projectThreads: true },
   operations: [searchOutput, { ...readScreen, access: "read" }],
   contributions: [],
@@ -42,12 +50,7 @@ export const release = {
     },
   ],
   screens: [
-    {
-      localId: screens.search,
-      title: "Search tool output",
-      description: "Find text in command output, tool results and file edits of this project.",
-      operationId: readScreen.localId,
-    },
+    searchScreen,
     {
       localId: screens.output,
       title: "Tool output",

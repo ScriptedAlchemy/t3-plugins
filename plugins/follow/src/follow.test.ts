@@ -86,7 +86,7 @@ describe("follow selection", () => {
     const updatedCard = { ...card, title: "Child completed" };
     const state = snapshot([childWork, updatedCard]);
     expect(currentFollowEntry(state, selected)).toBe(childWork);
-    const inspectingCard = captureFollowEntry(selected, updatedCard, "paused", updatedCard.id);
+    const inspectingCard = captureFollowEntry(selected, updatedCard, updatedCard.id);
     expect(currentFollowEntry(state, inspectingCard)).toBe(updatedCard);
   });
 
@@ -104,7 +104,7 @@ describe("follow selection", () => {
     };
     const state = snapshot([browser, pending]);
     expect(currentFollowEntry(state, initialFollowSelection)).toBe(browser);
-    const inspected = captureFollowEntry(initialFollowSelection, pending, "paused", pending.id);
+    const inspected = captureFollowEntry(initialFollowSelection, pending, pending.id);
     expect(currentFollowEntry(state, inspected)).toBe(pending);
     expect(currentFollowEntry(state, followActor(inspected.actorId))).toBe(browser);
 
@@ -137,7 +137,7 @@ describe("follow selection", () => {
 
   it("retains the inspected entry through new activity, eviction and same-item revisions until resume", () => {
     const original = entry("first");
-    const paused = captureFollowEntry(initialFollowSelection, original, "paused", original.id);
+    const paused = captureFollowEntry(initialFollowSelection, original, original.id);
     const revised = { ...original, title: "Updated output", status: "running" as const };
     const newer = entry("second");
     expect(currentFollowEntry(snapshot([revised, newer]), paused)).toBe(original);
@@ -145,11 +145,10 @@ describe("follow selection", () => {
     expect(currentFollowEntry(snapshot([revised, newer]), followActor(paused.actorId))).toBe(newer);
   });
 
-  it("keeps a pin while newer activity arrives and leaves deleted scopes unavailable", () => {
+  it("clears paused activity on deletion and follows a selected child", () => {
     const original = entry("first");
-    const pinned = captureFollowEntry(initialFollowSelection, original, "pinned", original.id);
-    expect(currentFollowEntry(snapshot([entry("second")]), pinned)).toBe(original);
-    expect(currentFollowEntry({ ...snapshot([original]), status: "deleted" }, pinned)).toBeNull();
+    const paused = captureFollowEntry(initialFollowSelection, original, original.id);
+    expect(currentFollowEntry({ ...snapshot([original]), status: "deleted" }, paused)).toBeNull();
     const child = entry("child-work", "child");
     expect(currentFollowEntry(snapshot([original, child]), followActor("child"))).toBe(child);
   });

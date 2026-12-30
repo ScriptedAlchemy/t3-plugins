@@ -147,21 +147,15 @@ function FollowSession({ scope, activity, parts, actions, labels }: WorkspacePan
       ? labels.loading
       : snapshot.status === "cached"
         ? labels.disconnected
-        : selection.mode === "pinned"
-          ? labels.pinned
-          : selection.mode === "paused"
-            ? labels.paused
-            : labels.following;
-  const capture = (
-    entry: ActivityEntry | null,
-    mode: "paused" | "pinned",
-    targetIndex?: number,
-  ) => {
-    setSelection(captureFollowEntry(selection, entry, mode, latest?.id, targetIndex));
+        : selection.mode === "paused"
+          ? labels.paused
+          : labels.following;
+  const capture = (entry: ActivityEntry | null, targetIndex?: number) => {
+    setSelection(captureFollowEntry(selection, entry, latest?.id, targetIndex));
   };
   const pauseForInteraction = () => {
     if (selection.mode === "following") {
-      capture(entry, "paused");
+      capture(entry);
     }
   };
 
@@ -185,20 +179,12 @@ function FollowSession({ scope, activity, parts, actions, labels }: WorkspacePan
           <parts.ActionButton
             disabled={!available || entry === null}
             onClick={() => {
-              if (selection.mode === "following") capture(entry, "paused");
+              if (selection.mode === "following") capture(entry);
               else setSelection(followActor(selection.actorId));
             }}
             data-testid="follow-toggle"
           >
             {selection.mode === "following" ? labels.pause : labels.resume}
-          </parts.ActionButton>
-          <parts.ActionButton
-            disabled={!available || entry === null}
-            aria-pressed={selection.mode === "pinned"}
-            onClick={() => capture(entry, selection.mode === "pinned" ? "paused" : "pinned")}
-            data-testid="follow-pin"
-          >
-            {selection.mode === "pinned" ? labels.unpin : labels.pin}
           </parts.ActionButton>
         </div>
       </header>
@@ -231,7 +217,7 @@ function FollowSession({ scope, activity, parts, actions, labels }: WorkspacePan
               key={workspaceResourceKey(target)}
               aria-pressed={target === resource}
               title={resourceLabel(target, entry)}
-              onClick={() => capture(entry, "paused", index)}
+              onClick={() => capture(entry, index)}
             >
               {resourceLabel(target, entry)}
             </parts.ActionButton>
@@ -277,7 +263,7 @@ function FollowSession({ scope, activity, parts, actions, labels }: WorkspacePan
                   type="button"
                   className={styles.activityRow}
                   aria-pressed={entry?.id === candidate.id}
-                  onClick={() => capture(candidate, "paused", 0)}
+                  onClick={() => capture(candidate, 0)}
                 >
                   <span
                     className={styles.activityDot}

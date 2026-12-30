@@ -2,10 +2,10 @@
 
 Finds text in what tools returned in a project's past threads: command output, tool results, file edits, and file and web searches. T3 Code's own search covers messages. Use this one for an error or a value that no message repeats.
 
-Install **Tool output search** in **Settings → Plugins** on the T3 Code server that holds the threads, then restart that server. The first index of a long history takes a while. Results say so until it is complete.
+Install **Tool output search** in **Settings → Plugins** on the server that holds the threads, then restart that server. The first index of a long history takes a while. Results say so until it is complete.
 
 - **Agents** get the `tool_output_search` tool. It searches the agent's own project and returns one result per thread, with the thread and item IDs that `t3_thread_read` takes.
-- **You** can search too, on web, desktop and phones. Open the plugin in **Settings → Plugins**, choose a project, then open **Search tool output**.
+- **You** can open **Search tool output** in the thread's **More** menu on web, desktop, and phones with version 2. This searches the current project. To choose another project or search on older hosts with version 1, open the plugin in **Settings → Plugins**.
 
 All words must be in the same tool result. Quote a phrase to keep its words together. Archived threads are left out unless you include them. A result that was rewound or deleted since is never shown.
 
