@@ -66,18 +66,6 @@
     "description": "Sends agents' gh reads to T3 Code's pull request tools, which share cached data and save GitHub quota."
   },
   {
-    "slug": "composer-layout",
-    "kind": "feature",
-    "title": "Composer layout",
-    "description": "Adds a compact composer and an optional plain-text editor."
-  },
-  {
-    "slug": "draft-action",
-    "kind": "feature",
-    "title": "Draft action",
-    "description": "Sample plugin. Adds a toolbar button that inserts a draft and a check that runs before you send."
-  },
-  {
     "slug": "tracedecay",
     "kind": "feature",
     "title": "TraceDecay",

@@ -26,26 +26,6 @@ async function withT3(
   }
 }
 
-test("Draft action inserts text in the host editor", () =>
-  withT3("draft-action", async ({ page }) => {
-    await page.getByRole("button", { name: "Insert fixture draft" }).click();
-    await page
-      .getByTestId("composer-editor")
-      .filter({ hasText: "Federated draft action" })
-      .waitFor();
-  }));
-
-test("Composer layout counts edits in the host editor", () =>
-  withT3("composer-layout", async ({ page }) => {
-    await page.getByTestId("federated-composer-layout").waitFor();
-    await page.getByTestId("composer-editor").click();
-    await page.keyboard.insertText("Hello");
-    await page
-      .getByTestId("federated-composer-summary")
-      .filter({ hasText: "5 characters · 0 attachments" })
-      .waitFor();
-  }));
-
 test("Follow pauses on the agent's file read and resumes", () =>
   withT3(
     "follow",
