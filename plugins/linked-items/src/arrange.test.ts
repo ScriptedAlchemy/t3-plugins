@@ -2,7 +2,7 @@ import { expect, test } from "@rstest/core";
 
 import { arrange, type Item, type View } from "./arrange.ts";
 import { labelsFor } from "./labels.ts";
-import { HOST_KEY, readSort, saveSort } from "./savedSort.ts";
+import { HOST_KEY, MAX_THREADS, readView, saveView } from "./savedView.ts";
 
 const pullRequest = (number: number, title: string, state: Item["state"], repository = "demo/app") =>
   ({
@@ -62,29 +62,53 @@ test("orders by title or repository, and leaves the panel's own order alone", ()
   expect(ordered("repository")).toEqual(["#2", "#12", "#9", "#42", "#14", "ENG-7"]);
 });
 
-test.each(["title", "repository"])("reads the legacy %s order until you choose Default", (order) => {
-  const legacy = JSON.stringify(order);
-  const values = new Map([[HOST_KEY, legacy]]);
-  const store = {
+const storeOf = (...entries: [string, string][]) => {
+  const values = new Map(entries);
+  return {
     getItem: (key: string) => values.get(key) ?? null,
     setItem: (key: string, value: string) => void values.set(key, value),
   };
-  expect(readSort(store)).toBe(order);
-  expect(values).toEqual(new Map([[HOST_KEY, legacy]]));
-  saveSort(store, "panel");
-  expect(readSort(store)).toBe("panel");
-  expect(values.get(HOST_KEY)).toBe(legacy);
+};
+
+test("each thread keeps its own search, order and filters", () => {
+  const store = storeOf();
+  saveView(store, "one", { query: "docs" });
+  saveView(store, "one", { hiddenStatuses: new Set(["merged"]) });
+  saveView(store, "one", { sort: "title" });
+  saveView(store, "two", { query: "release" });
+  const one = { query: "docs", hiddenStatuses: new Set(["merged"]), sort: "title" };
+  expect(readView(store, "one")).toEqual(one);
+  // Thread two has no order of its own, so it follows the last one chosen anywhere.
+  expect(readView(store, "two")).toEqual({ query: "release", hiddenStatuses: new Set(), sort: "title" });
+  saveView(store, "three", { sort: "repository" });
+  expect(readView(store, "two").sort).toBe("repository");
+  expect(readView(store, "one")).toEqual(one);
 });
 
-test.each(['"ready"', "not json", null])("leaves the host's own order %j in place", (value) => {
-  const written: string[] = [];
-  const store = {
-    getItem: (key: string) => (key === HOST_KEY ? value : null),
-    setItem: (key: string) => void written.push(key),
-  };
-  expect(readSort(store)).toBe("panel");
-  expect(written).toEqual([]);
+test("forgets the threads that changed longest ago", () => {
+  const store = storeOf();
+  for (let index = 0; index < MAX_THREADS; index++) saveView(store, `t${index}`, { query: "x" });
+  saveView(store, "t0", { query: "y" });
+  saveView(store, "new", { query: "z" });
+  expect(["t0", "t1", "t2", "new"].map((thread) => readView(store, thread).query)).toEqual(["y", "", "x", "z"]);
 });
+
+test.each(["title", "repository"])("reads the legacy %s order until you choose Default", (order) => {
+  const legacy = JSON.stringify(order);
+  const store = storeOf([HOST_KEY, legacy]);
+  expect(readView(store, "one").sort).toBe(order);
+  saveView(store, "one", { sort: "panel" });
+  expect(readView(store, "one").sort).toBe("panel");
+  expect(store.getItem(HOST_KEY)).toBe(legacy);
+});
+
+test.each(['"ready"', "not json", "[]", '{"one":{"query":1,"hidden":["gone"],"sort":"gone"}}'])(
+  "ignores saved data it cannot use: %s",
+  (value) => {
+    const store = storeOf([HOST_KEY, value], ["t3-linked-items:threads", value], ["t3-linked-items:sort", value]);
+    expect(readView(store, "one")).toEqual(view);
+  },
+);
 
 test("uses the app's language, a related one, or English", () => {
   expect(labelsFor("de-AT").search).toBe("Verknüpfte Elemente durchsuchen");
