@@ -195,10 +195,10 @@
       "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/follow",
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iI0QwM0Y1RSIgZD0iTTAgMGg0OHY0OEgweiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjggMTAuOCkgc2NhbGUoMS4xKSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PGxpbmUgeDE9IjIiIHgyPSI1IiB5MT0iMTIiIHkyPSIxMiIvPjxsaW5lIHgxPSIxOSIgeDI9IjIyIiB5MT0iMTIiIHkyPSIxMiIvPjxsaW5lIHgxPSIxMiIgeDI9IjEyIiB5MT0iMiIgeTI9IjUiLz48bGluZSB4MT0iMTIiIHgyPSIxMiIgeTE9IjE5IiB5Mj0iMjIiLz48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSI3Ii8+PGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iMyIvPjwvZz48L3N2Zz4K",
       "pluginId": "t3/follow",
-      "releaseId": "follow-v2",
+      "releaseId": "follow-v3",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
-      "sha256": "66a239ec8b01833a22cdee5d399b02b2ede54d399903a450968533b89259392b",
+      "sha256": "068f661e5e56800fd2d753c714bb64cbc83f1462ffeec4b09e7ad66f2aa7e241",
       "platforms": [
         "darwin-arm64",
         "darwin-x64",
@@ -207,7 +207,7 @@
         "win32-arm64",
         "win32-x64"
       ],
-      "url": "follow/follow-v2/66a239ec8b01/package/lock.json"
+      "url": "follow/follow-v3/068f661e5e56/package/lock.json"
     },
     {
       "slug": "linked-items",
@@ -254,52 +254,6 @@
         "win32-x64"
       ],
       "url": "managed-gh/managed-gh-v1/adc6c3362640/federation-artifacts.json"
-    },
-    {
-      "slug": "composer-layout",
-      "kind": "feature",
-      "title": "Composer layout",
-      "description": "Adds a compact composer and an optional plain-text editor.",
-      "publisher": "ScriptedAlchemy",
-      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/composer-layout",
-      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iI0EyM0ZBOCIgZD0iTTAgMGg0OHY0OEgweiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjggMTAuOCkgc2NhbGUoMS4xKSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHJlY3Qgd2lkdGg9IjE4IiBoZWlnaHQ9IjE4IiB4PSIzIiB5PSIzIiByeD0iMiIvPjxwYXRoIGQ9Ik0zIDE1aDE4Ii8+PC9nPjwvc3ZnPgo=",
-      "pluginId": "t3/composer-layout",
-      "releaseId": "composer-layout-v3",
-      "hostApiVersion": "1",
-      "effectVersion": "4.2.0",
-      "sha256": "ed42f7ef82ed2c0239b7b98d7b50d74a115bf2f9f880c16d0bc8b277fb9df385",
-      "platforms": [
-        "darwin-arm64",
-        "darwin-x64",
-        "linux-arm64",
-        "linux-x64",
-        "win32-arm64",
-        "win32-x64"
-      ],
-      "url": "composer-layout/composer-layout-v3/ed42f7ef82ed/package/lock.json"
-    },
-    {
-      "slug": "draft-action",
-      "kind": "feature",
-      "title": "Draft action",
-      "description": "Sample plugin. Adds a toolbar button that inserts a draft and a check that runs before you send.",
-      "publisher": "ScriptedAlchemy",
-      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/draft-action",
-      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iIzY2NzA3RiIgZD0iTTAgMGg0OHY0OEgweiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjggMTAuOCkgc2NhbGUoMS4xKSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTIyIDE3YTIgMiAwIDAgMS0yIDJINi44MjhhMiAyIDAgMCAwLTEuNDE0LjU4NmwtMi4yMDIgMi4yMDJBLjcxLjcxIDAgMCAxIDIgMjEuMjg2VjVhMiAyIDAgMCAxIDItMmgxNmEyIDIgMCAwIDEgMiAyeiIvPjxwYXRoIGQ9Ik0xMiA4djYiLz48cGF0aCBkPSJNOSAxMWg2Ii8+PC9nPjwvc3ZnPgo=",
-      "pluginId": "t3/draft-action",
-      "releaseId": "draft-action-v2",
-      "hostApiVersion": "1",
-      "effectVersion": "4.2.0",
-      "sha256": "f08bb943169d41505cedd843dc1d34c6f9fecf8616675e2dbbe579ddfa3d40ca",
-      "platforms": [
-        "darwin-arm64",
-        "darwin-x64",
-        "linux-arm64",
-        "linux-x64",
-        "win32-arm64",
-        "win32-x64"
-      ],
-      "url": "draft-action/draft-action-v2/f08bb943169d/package/lock.json"
     },
     {
       "slug": "tracedecay",

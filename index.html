@@ -63,9 +63,9 @@ t3 plugins feature add ./pr-lens --lock-sha256 6f9a385b7a6c57e0b8ce43c3c1e21bd3e
 <section>
 <h2>Follow</h2>
 <p>Adds a panel that shows the file, browser tab, device, or pull request the agent is working on.</p>
-<p><small>t3/follow · follow-v2 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
-<pre>curl -fsSL https://scriptedalchemy.github.io/t3-plugins/follow/follow-v2/66a239ec8b01/follow.tar.gz | tar -xz
-t3 plugins feature add ./follow --lock-sha256 66a239ec8b01833a22cdee5d399b02b2ede54d399903a450968533b89259392b</pre>
+<p><small>t3/follow · follow-v3 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
+<pre>curl -fsSL https://scriptedalchemy.github.io/t3-plugins/follow/follow-v3/068f661e5e56/follow.tar.gz | tar -xz
+t3 plugins feature add ./follow --lock-sha256 068f661e5e56800fd2d753c714bb64cbc83f1462ffeec4b09e7ad66f2aa7e241</pre>
 </section>
 <section>
 <h2>Linked items</h2>
@@ -78,20 +78,6 @@ t3 plugins feature add ./follow --lock-sha256 66a239ec8b01833a22cdee5d399b02b2ed
 <p>Sends agents' gh reads to T3 Code's pull request tools, which share cached data and save GitHub quota.</p>
 <p><small>t3/managed-gh · managed-gh-v1 · darwin-arm64, linux-arm64, win32-arm64, darwin-x64, linux-x64, win32-x64</small></p>
 <pre>t3 plugins feature enable https://scriptedalchemy.github.io/t3-plugins/managed-gh/managed-gh-v1/adc6c3362640/federation-artifacts.json --manifest-sha256 adc6c33626403f652786ce69ba00a8089e7bcabe6e4a24a364b9d792442d22bb</pre>
-</section>
-<section>
-<h2>Composer layout</h2>
-<p>Adds a compact composer and an optional plain-text editor.</p>
-<p><small>t3/composer-layout · composer-layout-v3 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
-<pre>curl -fsSL https://scriptedalchemy.github.io/t3-plugins/composer-layout/composer-layout-v3/ed42f7ef82ed/composer-layout.tar.gz | tar -xz
-t3 plugins feature add ./composer-layout --lock-sha256 ed42f7ef82ed2c0239b7b98d7b50d74a115bf2f9f880c16d0bc8b277fb9df385</pre>
-</section>
-<section>
-<h2>Draft action</h2>
-<p>Sample plugin. Adds a toolbar button that inserts a draft and a check that runs before you send.</p>
-<p><small>t3/draft-action · draft-action-v2 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
-<pre>curl -fsSL https://scriptedalchemy.github.io/t3-plugins/draft-action/draft-action-v2/f08bb943169d/draft-action.tar.gz | tar -xz
-t3 plugins feature add ./draft-action --lock-sha256 f08bb943169d41505cedd843dc1d34c6f9fecf8616675e2dbbe579ddfa3d40ca</pre>
 </section>
 <section>
 <h2>TraceDecay</h2>
