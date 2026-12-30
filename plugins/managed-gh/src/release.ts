@@ -2,7 +2,7 @@ import type { FeaturePluginRelease } from "t3_api/feature-release";
 
 export const identity = {
   pluginId: "t3/managed-gh",
-  releaseId: "managed-gh-v1",
+  releaseId: "managed-gh-v2",
   hostApiVersion: "1",
 } as const;
 

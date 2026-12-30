@@ -1,6 +1,6 @@
 // Runs in place of `gh` for agents that T3 Code starts on this machine.
 import { spawn } from "node:child_process";
-import { constants, accessSync, statSync } from "node:fs";
+import { constants, accessSync, realpathSync, statSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";
 import { constants as os } from "node:os";
 
@@ -8,17 +8,35 @@ import { reviewArguments } from "./reads.ts";
 
 const windows = process.platform === "win32";
 
-/** The agent's own gh: the first one on PATH outside the folder that holds this launcher. */
-function findGh(env: NodeJS.ProcessEnv): string | undefined {
-  const path = Object.entries(env).find(([name]) =>
-    windows ? name.toUpperCase() === "PATH" : name === "PATH",
-  )?.[1];
-  const same = (left: string, right: string) =>
-    windows ? left.toLowerCase() === right.toLowerCase() : left === right;
-  const own = resolve(import.meta.dirname);
+const realFolder = (folder: string) => {
+  try {
+    return realpathSync.native(folder);
+  } catch {
+    return resolve(folder);
+  }
+};
+
+/**
+ * PATH without the folder that holds this launcher. The gh it starts gets this PATH too: a version
+ * manager's shim, such as mise's, looks for gh on PATH itself and would start this launcher again,
+ * without end.
+ */
+function withoutLauncher(env: NodeJS.ProcessEnv): { env: NodeJS.ProcessEnv; folders: string[] } {
+  const key = windows ? Object.keys(env).find((name) => name.toUpperCase() === "PATH") : "PATH";
+  const path = key === undefined ? undefined : env[key];
+  if (key === undefined || path === undefined) return { env, folders: [] };
+  const own = realFolder(import.meta.dirname);
+  const folders = path
+    .split(delimiter)
+    .filter((folder) => folder === "" || realFolder(folder) !== own);
+  return { env: { ...env, [key]: folders.join(delimiter) }, folders };
+}
+
+/** The agent's own gh: the first one in these folders. */
+function findGh(folders: ReadonlyArray<string>): string | undefined {
   const names = windows ? ["gh.exe", "gh.com", "gh.cmd", "gh.bat"] : ["gh"];
-  for (const folder of (path ?? "").split(delimiter)) {
-    if (folder === "" || same(resolve(folder), own)) continue;
+  for (const folder of folders) {
+    if (folder === "") continue;
     for (const name of names) {
       const file = join(folder, name);
       try {
@@ -41,9 +59,10 @@ const escapeBatch = (arg: string) =>
   );
 
 const args = process.argv.slice(2);
-const { ELECTRON_RUN_AS_NODE: _hostOnly, ...env } = process.env;
+const { ELECTRON_RUN_AS_NODE: _hostOnly, ...agentEnv } = process.env;
+const { env, folders } = withoutLauncher(agentEnv);
 const refusal = reviewArguments(args, env);
-const gh = refusal === undefined ? findGh(env) : undefined;
+const gh = refusal === undefined ? findGh(folders) : undefined;
 if (refusal !== undefined) {
   process.stderr.write(`${refusal}\n`);
   process.exitCode = 1;
