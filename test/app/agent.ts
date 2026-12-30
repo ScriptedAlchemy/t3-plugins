@@ -33,14 +33,6 @@ for await (const line of createInterface({ input: process.stdin })) {
         },
       });
     }
-    if (process.cwd().endsWith("/context-meter"))
-      send({
-        method: "session/update",
-        params: {
-          sessionId: params.sessionId,
-          update: { sessionUpdate: "usage_update", used: 50_000, size: 200_000 },
-        },
-      });
     if (process.cwd().endsWith("/tool-output-search")) {
       send({
         method: "session/update",

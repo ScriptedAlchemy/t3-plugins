@@ -62,18 +62,18 @@ test("orders by title or repository, and leaves the panel's own order alone", ()
   expect(ordered("repository")).toEqual(["#2", "#12", "#9", "#42", "#14", "ENG-7"]);
 });
 
-test("takes over a saved Title or Repository order once, and later choices win", () => {
-  const values = new Map([[HOST_KEY, '"title"']]);
+test.each(["title", "repository"])("reads the legacy %s order until you choose Default", (order) => {
+  const legacy = JSON.stringify(order);
+  const values = new Map([[HOST_KEY, legacy]]);
   const store = {
     getItem: (key: string) => values.get(key) ?? null,
     setItem: (key: string, value: string) => void values.set(key, value),
   };
-  expect(readSort(store)).toBe("title");
-  expect(values.get(HOST_KEY)).toBe('"updated"');
-  expect(readSort(store)).toBe("title");
+  expect(readSort(store)).toBe(order);
+  expect(values).toEqual(new Map([[HOST_KEY, legacy]]));
   saveSort(store, "panel");
-  values.set(HOST_KEY, '"repository"');
   expect(readSort(store)).toBe("panel");
+  expect(values.get(HOST_KEY)).toBe(legacy);
 });
 
 test.each(['"ready"', "not json", null])("leaves the host's own order %j in place", (value) => {

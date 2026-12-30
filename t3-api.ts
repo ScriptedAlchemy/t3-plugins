@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { createInstance } from "@module-federation/runtime";
+import type { PackageType, RemoteKeys } from "./@mf-types/t3_api_node/apis.d.ts";
 import { localApi } from "./local-api.ts";
 
 async function runningApp() {
@@ -46,10 +47,10 @@ export const nodeApiUrl = () => (local ??= localApi(apiUrl));
 
 let host: ReturnType<typeof createInstance> | undefined;
 
-interface Api {
-  readonly build: typeof import("t3_api/build");
-  readonly "feature-resources": typeof import("t3_api/feature-resources");
-}
+type Api = {
+  [Key in RemoteKeys as Key extends `${string}/${infer Name}` ? Name : never]: PackageType<Key>;
+};
+
 /** Loads a module of t3_api into this process. */
 export async function loadApi<Name extends keyof Api>(name: Name): Promise<Api[Name]> {
   const entry = `${await nodeApiUrl()}/node/mf-manifest.json`;

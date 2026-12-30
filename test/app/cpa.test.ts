@@ -9,13 +9,12 @@ const selection = pluginId + "#office";
 const candidate = JSON.parse(await fs.readFile("out/registry.json", "utf8")).plugins.find(
   (plugin: { pluginId: string }) => plugin.pluginId === pluginId,
 );
-// The last release that leaves hub readings to T3 Code. T3 Code checks the files against this hash.
 const previous = {
-  releaseId: "cpa-v3.0.0",
+  releaseId: "cpa-v3.1.5",
   hostApiVersion: "1",
   effectVersion: "4.2.0",
-  sha256: "21402bb5d1675bb23ec313533d9715354bf74222fd8b63b00c8d2c9bf63b5d7c",
-  url: "https://scriptedalchemy.github.io/t3-plugins/cpa/cpa-v3.0.0/21402bb5d167/package/lock.json",
+  sha256: "32535d07a33fc7f338071f5cfd2353f579a319865f096883fc501c7aaeaeb9cf",
+  url: "https://scriptedalchemy.github.io/t3-plugins/cpa/cpa-v3.1.5/32535d07a33f/package/lock.json",
 };
 
 let app: Awaited<ReturnType<typeof startCpa>>;
@@ -91,22 +90,6 @@ test.skipIf(!loads)("CPA keeps its account and hub through its installed lifecyc
   const { boot, hub, offer, plugins, state } = app;
   let saved: Awaited<ReturnType<typeof read>>["saved"];
 
-  // CPA 3.0 leaves the hub to the host. Use that result as the baseline for disable and uninstall.
-  let hostReadsHub: boolean | undefined;
-  const withoutReader = async (client: Client, creditId: string) => {
-    hub.take();
-    const source = await refreshHub(client);
-    hostReadsHub ??= !source.error;
-    if (hostReadsHub) {
-      expect(source.error).toBeUndefined();
-      return useHub(client, creditId);
-    }
-    const guidance = "Install or enable a CLIProxyAPI usage plugin and restart T3 Code.";
-    expect(source).toMatchObject({ accounts: [], error: guidance });
-    await expect(redeem(client, creditId)).rejects.toThrow(guidance);
-    expect(hub.take()).toEqual([]);
-  };
-
   const expectWorking = async (client: Client, releaseId: string, creditId: string) => {
     const now = await read(client);
     expect(now.plugin).toMatchObject({
@@ -117,8 +100,7 @@ test.skipIf(!loads)("CPA keeps its account and hub through its installed lifecyc
     expect(now.saved).toEqual(saved);
     expect(now.account.preparationCatalog).toEqual({ selection, endpoint: 1, modelCount: 1 });
     expect(now.account.models).toContainEqual(expect.objectContaining({ slug: "suite-model" }));
-    if (releaseId === previous.releaseId) await withoutReader(client, creditId);
-    else await useHub(client, creditId);
+    await useHub(client, creditId);
   };
 
   offer(previous);
@@ -165,23 +147,14 @@ test.skipIf(!loads)("CPA keeps its account and hub through its installed lifecyc
   await plugins("rollback");
 
   await plugins("disable", pluginId);
-  hub.grant("disabled");
   hub.take();
   await boot(async (client) => {
     const now = await read(client);
     expect(now.plugin).toMatchObject({ releaseId: candidate.releaseId, available: false });
     expect(now.saved).toEqual(saved);
     expect(now.account.availability).toBe("unavailable");
-    if (hostReadsHub) {
-      expect(await useHub(client, "disabled")).not.toContain("/v1/models");
-      return;
-    }
-    const source = await refreshHub(client);
-    expect(source).toMatchObject({ accounts: [], error: expect.stringContaining(pluginId) });
-    await expect(redeem(client, "disabled")).rejects.toThrow(pluginId);
-    expect(hub.redeemed).not.toContain("disabled");
+    expect(await useHub(client, "disabled")).not.toContain("/v1/models");
   });
-  if (!hostReadsHub) expect(hub.take()).toEqual([]);
 
   await plugins("enable", pluginId);
   await boot((client) => expectWorking(client, candidate.releaseId, "enabled"));
@@ -196,6 +169,6 @@ test.skipIf(!loads)("CPA keeps its account and hub through its installed lifecyc
     expect(now.account.availability).toBe("unavailable");
     // The account must not reach its server without the plugin that chose it.
     expect(hub.requests).not.toContain("/v1/models");
-    await withoutReader(client, "removed");
+    await useHub(client, "removed");
   });
 });

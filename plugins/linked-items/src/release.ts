@@ -2,7 +2,7 @@ import type { FeaturePluginRelease } from "t3_api/feature-release";
 
 export const identity = {
   pluginId: "t3/linked-items",
-  releaseId: "linked-items-v1",
+  releaseId: "linked-items-v2",
   hostApiVersion: "1",
 } as const;
 

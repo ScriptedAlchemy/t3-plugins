@@ -54,18 +54,6 @@
     "description": "Adds a panel that shows the file, browser tab, device, or pull request the agent is working on."
   },
   {
-    "slug": "context-meter",
-    "kind": "feature",
-    "title": "Context meter",
-    "description": "Shows how full the agent's context is beside the send button, and compacts it on request."
-  },
-  {
-    "slug": "plan-follow-ups",
-    "kind": "feature",
-    "title": "Plan follow-ups",
-    "description": "Implements a proposed plan in its thread or in a new one. Needs plan mode, in Settings → Labs."
-  },
-  {
     "slug": "linked-items",
     "kind": "feature",
     "title": "Linked items",
@@ -82,12 +70,6 @@
     "kind": "feature",
     "title": "Composer layout",
     "description": "Adds a compact composer and an optional plain-text editor."
-  },
-  {
-    "slug": "saved-drafts",
-    "kind": "feature",
-    "title": "Saved drafts",
-    "description": "Keeps drafts across tabs and recovers unconfirmed sends and messages from rewinds."
   },
   {
     "slug": "draft-action",
