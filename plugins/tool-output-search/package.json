@@ -11,7 +11,7 @@
     "@rslib/core": "catalog:",
     "@types/node": "catalog:",
     "effect": "catalog:",
-    "tla": "0.0.35",
+    "tla": "0.0.37",
     "typescript": "catalog:"
   }
 }
