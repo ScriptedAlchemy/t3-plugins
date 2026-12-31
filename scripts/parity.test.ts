@@ -2,13 +2,15 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, test } from "@rstest/core";
+import { fetchCompanionVariants, type NpmCompanion } from "./companion.ts";
 import { checkSurfaceParity, findDeskOnlyCode, loadSurfaceParity, releasesIn } from "./parity.ts";
 
 const root = resolve(import.meta.dirname, "..");
-const catalog: { slug: string; npm?: object }[] = JSON.parse(
+const catalog: { slug: string; npm?: NpmCompanion }[] = JSON.parse(
   await readFile(join(root, "plugins.json"), "utf8"),
 );
 const fromSource = catalog.filter((plugin) => !plugin.npm);
+const fromNpm = catalog.flatMap(({ slug, npm }) => (npm ? [{ slug, npm }] : []));
 
 /** The release a plugin publishes, from its source. TLA-ts declares its worker during the build. */
 async function sourceRelease(slug: string) {
@@ -29,11 +31,20 @@ describe("every catalog plugin is the same on desktop and mobile", () => {
     checkSurfaceParity(slug, await sourceRelease(slug), assert);
   });
 
-  test("publishers' builds are checked when they are downloaded", async () => {
-    const build = await readFile(join(root, "scripts/build.ts"), "utf8");
-    expect(build).toMatch(/buildFromNpm\(slug[^]*checkSurfaceParity\(slug, \{ variants \}/);
-    expect(build).toMatch(/readJson\(join\(dist, `\$\{kind\}\.json`\)\);\s*checkSurfaceParity\(slug, release/);
-  });
+  // The same pinned release the build downloads and publishes.
+  test.each(fromNpm.map((plugin) => [plugin.slug, plugin] as const))(
+    "%s, as its publisher built it",
+    async (slug, { npm }) => {
+      const assert = await loadSurfaceParity();
+      const temp = await mkdtemp(join(tmpdir(), "companion-"));
+      try {
+        checkSurfaceParity(slug, { variants: await fetchCompanionVariants(npm, temp) }, assert);
+      } finally {
+        await rm(temp, { recursive: true, force: true });
+      }
+    },
+    300_000,
+  );
 });
 
 describe("plugin browser code works with touch at a phone's width", () => {

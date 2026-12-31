@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "@rstest/core";
 import { randomUUID } from "node:crypto";
 import { modelRoles } from "../../plugins/pstack/src/roles.ts";
-import type { Locator } from "playwright";
+import type { CDPSession, Locator, Page } from "playwright";
 import { start, type Layout, type Thread } from "./host.ts";
 import { review } from "./review.ts";
 import { rpc } from "./rpc.ts";
@@ -59,7 +59,29 @@ async function expectTouchReady(layout: Layout, surface: Locator, controls: Loca
   }));
   expect(Math.round(fit.width), JSON.stringify(fit)).toBeLessThanOrEqual(Math.round(fit.host));
   expect(fit.scrollWidth, JSON.stringify(fit)).toBeLessThanOrEqual(fit.clientWidth + 1);
+  // And the screen shows all of it: a host box wider than the screen hides the plugin as surely.
+  const box = (await surface.boundingBox())!;
+  const viewport = surface.page().viewportSize()!.width;
+  const bounds = JSON.stringify({ x: box.x, width: box.width, viewport });
+  expect(Math.round(box.x), bounds).toBeGreaterThanOrEqual(0);
+  expect(Math.round(box.x + box.width), bounds).toBeLessThanOrEqual(viewport);
 }
+
+test("every installed browser surface is listed where the mobile apps look for it", () =>
+  withT3("browser-catalog", async ({ page }) => {
+    // The phone apps load plugin pages from this list, as the browser does.
+    const response = await page.request.get("/federation/feature-plugins.json");
+    expect(response.status()).toBe(200);
+    const { plugins }: { plugins: { enabled: boolean; release: { pluginId: string; format: number; artifacts: { web?: { entry: string } } } }[] } =
+      await response.json();
+    const listed = new Map(plugins.map(({ enabled, release }) => [release.pluginId, { enabled, release }]));
+    for (const pluginId of ["community/pr-lens", "t3/follow", "t3/linked-items"]) {
+      const entry = listed.get(pluginId);
+      expect(entry, `${pluginId} in ${[...listed.keys()].join(", ")}`).toBeDefined();
+      expect(entry!.enabled).toBe(true);
+      expect((await page.request.get(entry!.release.artifacts.web!.entry)).status(), pluginId).toBe(200);
+    }
+  }));
 
 test.each(surfaceLayouts)("Follow pauses on the agent's file read and resumes (%s)", (layout) =>
   withT3(
@@ -500,3 +522,172 @@ test("Tool output search finds a command's output that no message repeats", () =
     await page.getByText(/FAIL settles captured orders/).first().click();
     await page.getByText("expected 'pending' to be 'settled'", { exact: false }).waitFor();
   }));
+
+/** A one-finger drag from raw touch events, which the compositor scrolls like a real finger. */
+async function drag(cdp: CDPSession, x: number, y: number, dx: number) {
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  for (let i = 1; i <= 10; i++)
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x: x + (dx * i) / 10, y }],
+    });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}
+
+/** Eight modules in a chain, every one anchored to the changed file, so Actual size is wider than a phone. */
+const wideGraph = {
+  schemaVersion: "0.3.1",
+  kind: "graph",
+  title: "Greeting flow",
+  summary: "The module exports the greeting that the app shows.",
+  lenses: ["architecture"],
+  provenance: {
+    repo: { owner: "test", name: "repo" },
+    base: { sha: "1".repeat(40) },
+    head: { sha: "2".repeat(40) },
+    pullRequest: { number: 1, url: "https://github.com/test/repo/pull/1" },
+  },
+  lanes: [{ id: "app", label: "App" }],
+  nodes: Array.from({ length: 8 }, (_, i) => ({
+    id: `m${i}`,
+    label: `Greeting module ${i}`,
+    kind: "module",
+    lane: "app",
+    delta: "added",
+    files: [{ path: "hello.ts", startLine: 1 }],
+  })),
+  edges: Array.from({ length: 7 }, (_, i) => ({
+    id: `e${i}`,
+    from: `m${i}`,
+    to: `m${i + 1}`,
+    kind: "queue",
+    delta: "added",
+    label: `Step ${i}`,
+  })),
+};
+
+async function openDiagram(layout: Layout, page: Page, projectId: string, root: string) {
+  await review(page, projectId, root, wideGraph);
+  await press(layout, page.getByRole("button", { name: "Code", exact: true }));
+  await press(layout, page.getByRole("button", { name: "Review layout" }));
+  await press(layout, page.getByText("PR Lens", { exact: true }));
+  const lens = page.getByRole("dialog", { name: "PR Lens workspace" });
+  await press(layout, lens.getByRole("tab", { name: "Narrative" }));
+  await lens.getByRole("heading", { name: "Greeting flow" }).waitFor();
+  const diagram = lens.getByRole("region", { name: "Architecture diagram" });
+  await diagram.getByRole("img", { name: "Greeting flow (Architecture)" }).waitFor();
+  return { lens, diagram };
+}
+
+const metrics = (node: Locator) =>
+  node.evaluate((el) => ({
+    scrollLeft: el.scrollLeft,
+    scrollWidth: el.scrollWidth,
+    clientWidth: el.clientWidth,
+    width: el.getBoundingClientRect().width,
+    height: el.getBoundingClientRect().height,
+    modal: el.matches(":modal"),
+    open: (el as HTMLDialogElement).open,
+    viewport: window.innerWidth,
+  }));
+
+test.each(surfaceLayouts)("PR Lens diagram fits, then pans at actual size (%s)", (layout) =>
+  withT3("lens-pan", async ({ page, scope, workspaceRoot }) => {
+    const { lens, diagram } = await openDiagram(layout, page, scope.projectId, workspaceRoot);
+    const fit = await metrics(diagram);
+    expect(fit.scrollWidth, JSON.stringify(fit)).toBeLessThanOrEqual(fit.clientWidth + 1);
+    await press(layout, lens.getByRole("button", { name: "Actual size" }));
+    const actual = await metrics(diagram);
+    const panel = await metrics(lens);
+    expect(panel.scrollWidth, JSON.stringify(panel)).toBeLessThanOrEqual(panel.clientWidth + 1);
+    if (layout === "desktop") return;
+    expect(actual.scrollWidth, JSON.stringify(actual)).toBeGreaterThan(actual.clientWidth);
+    await diagram.scrollIntoViewIfNeeded();
+    const box = (await diagram.boundingBox())!;
+    const px = Math.max(40, Math.round(box.x + box.width / 2));
+    const py = Math.round(box.y + Math.min(box.height / 2, 60));
+    await drag(await page.context().newCDPSession(page), px, py, -150);
+    await expect.poll(async () => (await metrics(diagram)).scrollLeft).toBeGreaterThan(0);
+    // The pan moved the diagram, not the workspace.
+    expect((await metrics(lens)).scrollLeft).toBe(0);
+  }, undefined, layout));
+
+test.each(surfaceLayouts)("PR Lens keyboard pans the focused diagram (%s)", (layout) =>
+  withT3("lens-keys", async ({ page, scope, workspaceRoot }) => {
+    const { lens, diagram } = await openDiagram(layout, page, scope.projectId, workspaceRoot);
+    await press(layout, lens.getByRole("button", { name: "Actual size" }));
+    const actual = await metrics(diagram);
+    if (actual.scrollWidth <= actual.clientWidth + 1) return;
+    await diagram.focus();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(async () => (await metrics(diagram)).scrollLeft).toBeGreaterThan(0);
+  }, undefined, layout));
+
+test.each(surfaceLayouts)("PR Lens diagram shape opens its source, Escape walks back (%s)", (layout) =>
+  withT3("lens-band", async ({ page, scope, workspaceRoot }) => {
+    const { lens, diagram } = await openDiagram(layout, page, scope.projectId, workspaceRoot);
+    const bands = diagram.getByRole("button");
+    expect(await bands.count()).toBeGreaterThan(0);
+    for (const name of await bands.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label"))))
+      expect(name, "every hit area is named").toBeTruthy();
+    await press(layout, lens.getByRole("button", { name: "Expand canvas" }));
+    const full = await metrics(diagram);
+    expect(full.height, JSON.stringify(full)).toBeGreaterThanOrEqual(150);
+    await press(layout, lens.getByRole("button", { name: "Actual size" }));
+    const band = bands.nth(3);
+    await band.scrollIntoViewIfNeeded();
+    await press(layout, band);
+    await page.getByText("export const greeting = 'hello';", { exact: false }).first().waitFor();
+    const back = lens.getByRole("button", { name: "Back to map" });
+    await back.waitFor();
+    await page.keyboard.press("Escape");
+    await back.waitFor({ state: "hidden" });
+    expect((await metrics(lens)).modal, "first Escape closes only the diff").toBe(true);
+    await page.keyboard.press("Escape");
+    await lens.getByRole("button", { name: "Expand canvas" }).waitFor();
+    const after = await metrics(lens);
+    expect(after.open && !after.modal, JSON.stringify(after)).toBe(true);
+  }, undefined, layout));
+
+test.each(surfaceLayouts)("PR Lens keeps its workspace through a close request it cannot cancel (%s)", (layout) =>
+  withT3("lens-close", async ({ page, scope, workspaceRoot }) => {
+    const { lens } = await openDiagram(layout, page, scope.projectId, workspaceRoot);
+    await press(layout, lens.getByRole("button", { name: "Expand canvas" }));
+    // Android's back gesture, twice without a tap between: the second cancel is not cancelable.
+    await lens.evaluate((el) => {
+      const dialog = el as HTMLDialogElement & { requestClose?: () => void };
+      dialog.requestClose?.();
+      dialog.requestClose?.();
+    });
+    const toggle = lens.getByRole("button", { name: /Expand canvas|Return to sidebar/ });
+    await toggle.waitFor();
+    const state = await metrics(lens);
+    expect(state.open, JSON.stringify(state)).toBe(true);
+    // Whatever happened, the button names what a press does.
+    expect(await toggle.textContent()).toBe(state.modal ? "Return to sidebar" : "Expand canvas");
+  }, undefined, layout));
+
+test.each(surfaceLayouts)("PR Lens Explore lists the indexed relationships it draws (%s)", (layout) =>
+  withT3(
+    "lens-explore",
+    async ({ page, scope, workspaceRoot }) => {
+      await review(page, scope.projectId, workspaceRoot);
+      await press(layout, page.getByRole("button", { name: "Code", exact: true }));
+      await press(layout, page.getByRole("button", { name: "Review layout" }));
+      await press(layout, page.getByText("PR Lens", { exact: true }));
+      const lens = page.getByRole("dialog", { name: "PR Lens workspace" });
+      await press(layout, lens.getByRole("button", { name: /hello\.ts/ }));
+      await lens.getByRole("region", { name: "Symbol relationship graph" }).waitFor({ timeout: 60_000 });
+      const relationships = lens.getByText(/^Relationships \(\d+\)$/);
+      await expectTouchReady(layout, lens, [relationships]);
+      await press(layout, relationships);
+      // The arrow's tooltip, readable without a pointer that hovers.
+      await lens.getByText("greeting → show").waitFor();
+    },
+    {
+      "hello.ts": "export const greeting = 'hello';\n",
+      "show.ts": "import { greeting } from './hello';\nexport function show() {\n  return greeting;\n}\n",
+    },
+    layout,
+  ));

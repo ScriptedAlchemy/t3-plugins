@@ -1,7 +1,7 @@
 import type { Page } from "playwright";
 
 /** The review map the pull request carries, as PR Lens reads it from the revision. */
-const graph = JSON.stringify(
+const defaultGraph = JSON.stringify(
   {
     schemaVersion: "0.3.1",
     kind: "graph",
@@ -30,16 +30,23 @@ const graph = JSON.stringify(
   null,
   2,
 ).split("\n");
-const contents: Record<string, string> = {
-  "hello.ts": "export const greeting = 'hello';\n",
-  ".github/pr-lens.graph.json": graph.join("\n") + "\n",
-};
-const patch = [
-  "diff --git a/hello.ts b/hello.ts\nnew file mode 100644\n--- /dev/null\n+++ b/hello.ts\n@@ -0,0 +1 @@\n+export const greeting = 'hello';\n",
-  "diff --git a/.github/pr-lens.graph.json b/.github/pr-lens.graph.json\nnew file mode 100644\n--- /dev/null\n+++ b/.github/pr-lens.graph.json\n",
-  `@@ -0,0 +1,${graph.length} @@\n${graph.map((line) => `+${line}\n`).join("")}`,
-].join("");
-export async function review(page: Page, projectId: string, workspaceRoot: string) {
+/** The files of the pull request, with this review map. */
+function fixture(graph: string[]) {
+  const contents: Record<string, string> = {
+    "hello.ts": "export const greeting = 'hello';\n",
+    ".github/pr-lens.graph.json": graph.join("\n") + "\n",
+  };
+  const patch = [
+    "diff --git a/hello.ts b/hello.ts\nnew file mode 100644\n--- /dev/null\n+++ b/hello.ts\n@@ -0,0 +1 @@\n+export const greeting = 'hello';\n",
+    "diff --git a/.github/pr-lens.graph.json b/.github/pr-lens.graph.json\nnew file mode 100644\n--- /dev/null\n+++ b/.github/pr-lens.graph.json\n",
+    `@@ -0,0 +1,${graph.length} @@\n${graph.map((line) => `+${line}\n`).join("")}`,
+  ].join("");
+  return { contents, patch };
+}
+
+export async function review(page: Page, projectId: string, workspaceRoot: string, doc?: object) {
+  const graph = doc ? JSON.stringify(doc, null, 2).split("\n") : defaultGraph;
+  const { contents, patch } = fixture(graph);
   const now = new Date().toISOString();
   const detail = {
     provider: "github",

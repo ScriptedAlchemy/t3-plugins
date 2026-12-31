@@ -42,30 +42,53 @@ async function download(url: string) {
   return Buffer.from(await response.arrayBuffer());
 }
 
+/** Downloads one platform's package and checks it against npm and the publisher's pin. */
+async function fetchPackage(
+  { version, sha256, integrity: recorded }: NpmCompanion,
+  platform: string,
+  name: string,
+  temp: string,
+) {
+  const url = `${registry}/${name}/-/${name.split("/").at(-1)}-${version}.tgz`;
+  const [metadata, archive] = await Promise.all([download(`${registry}/${name}/${version}`), download(url)]);
+  const { integrity } = JSON.parse(metadata.toString()).dist;
+  if (integrity !== `sha512-${createHash("sha512").update(archive).digest("base64")}`)
+    throw new Error(`${url} does not match its npm integrity.`);
+  if (recorded && recorded[platform] !== integrity)
+    throw new Error(`${url} does not match the integrity in the publisher's record.`);
+  const work = await mkdtemp(join(temp, "npm-"));
+  await writeFile(join(work, "package.tgz"), archive);
+  await run("tar", ["-xzf", "package.tgz"], { cwd: work });
+  const files = join(work, "package");
+  const manifest = await readFile(join(files, manifestName));
+  if (sha256Of(manifest) !== sha256)
+    throw new Error(`${name}@${version} has a ${manifestName} that does not match npm.sha256 in plugins.json.`);
+  return { platform, name, url, files, manifest };
+}
+
+/**
+ * The releases of a companion, from one platform's package. Every package holds the same pinned
+ * manifest, so this is what the build publishes, without downloading every platform.
+ */
+export async function fetchCompanionVariants(npm: NpmCompanion, temp: string): Promise<Variant[]> {
+  if (!/^[a-f0-9]{64}$/.test(npm.sha256))
+    throw new Error(`npm.sha256 in plugins.json is not a SHA-256: "${npm.sha256}"`);
+  const [platform, name] = Object.entries(npm.packages)[0]!;
+  const { manifest } = await fetchPackage(npm, platform, name, temp);
+  return JSON.parse(manifest.toString()).variants;
+}
+
 /** Writes the companion for all platforms to `stage`. The pin covers the manifest, which covers every other file. */
-export async function fetchCompanion({ packages, version, sha256, integrity: recorded }: NpmCompanion, stage: string, temp: string) {
+export async function fetchCompanion(npm: NpmCompanion, stage: string, temp: string) {
+  const { packages, version, sha256 } = npm;
   if (!/^[a-f0-9]{64}$/.test(sha256))
     throw new Error(`npm.sha256 in plugins.json is not a SHA-256: "${sha256}"`);
   const platforms = Object.keys(packages);
   // Wait for every package, even after one fails. The caller deletes `temp` next, and an unpacking tar would still write there.
   const settled = await Promise.allSettled(
-    Object.entries(packages).map(async ([platform, name]) => {
-      const url = `${registry}/${name}/-/${name.split("/").at(-1)}-${version}.tgz`;
-      const [metadata, archive] = await Promise.all([download(`${registry}/${name}/${version}`), download(url)]);
-      const { integrity } = JSON.parse(metadata.toString()).dist;
-      if (integrity !== `sha512-${createHash("sha512").update(archive).digest("base64")}`)
-        throw new Error(`${url} does not match its npm integrity.`);
-      if (recorded && recorded[platform] !== integrity)
-        throw new Error(`${url} does not match the integrity in the publisher's record.`);
-      const work = await mkdtemp(join(temp, "npm-"));
-      await writeFile(join(work, "package.tgz"), archive);
-      await run("tar", ["-xzf", "package.tgz"], { cwd: work });
-      const files = join(work, "package");
-      const manifest = await readFile(join(files, manifestName));
-      if (sha256Of(manifest) !== sha256)
-        throw new Error(`${name}@${version} has a ${manifestName} that does not match npm.sha256 in plugins.json.`);
-      return { platform, name, url, files, manifest };
-    }),
+    Object.entries(packages).map(([platform, name]) =>
+      fetchPackage(npm, platform, name, temp),
+    ),
   );
   const targets = settled.map((result) => {
     if (result.status === "rejected") throw result.reason;
