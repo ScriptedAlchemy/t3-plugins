@@ -515,6 +515,9 @@ test("Tool output search finds a command's output that no message repeats", () =
     // The picker is a menu, or a searchable list once there are many projects.
     await page.getByLabel(/^Project scope/).click();
     const project = { name: "tool-output-search" };
+    // A long list shows only its first projects until it is searched.
+    const searchProjects = page.getByRole("combobox", { name: "Search projects" });
+    if (await searchProjects.isVisible()) await searchProjects.fill(project.name);
     await page.getByRole("menuitemradio", project).or(page.getByRole("option", project)).click();
     await page.getByRole("button", { name: "Open Search tool output" }).click();
     await page.getByRole("textbox", { name: "Text" }).fill("captured orders");

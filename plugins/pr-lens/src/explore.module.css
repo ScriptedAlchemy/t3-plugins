@@ -5,7 +5,8 @@
   flex-direction: column;
   min-width: 0;
   min-height: 18rem;
-  overflow: hidden;
+  /* Only a narrow explorer scrolls as a whole; a wide one scrolls inside its columns. */
+  overflow: hidden auto;
   color: var(--foreground);
   background: var(--background);
   font-size: 0.8125rem;
@@ -411,10 +412,12 @@
 }
 
 @container (max-width: 650px) {
+  /* On a phone the header and toolbar can fill the height. The files, map and inspector follow
+     them in one scroll instead of squeezing into what is left, which can be nothing. */
   .body {
     display: flex;
+    flex: none;
     flex-direction: column;
-    overflow: auto;
   }
   .files {
     flex: none;
