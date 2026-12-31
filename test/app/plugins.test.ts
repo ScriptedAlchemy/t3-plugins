@@ -775,13 +775,20 @@ test.each(surfaceLayouts)("External history opts in, searches and shows the orig
     async ({ page }) => {
       await page.goto("/settings/plugins/t3/external-history");
       const optIn = page.getByRole("switch").first();
-      await expectTouchReady(layout, optIn, [optIn]);
+      // Its touch area may reach past the drawn switch; the Settings page is what must fit.
+      await expectTouchReady(layout, page.getByRole("dialog", { name: "Settings" }), [optIn]);
       // Turn it off first when an earlier test opted in, so this tap is the one that opts in.
       if (await optIn.isChecked()) {
         await press(layout, optIn);
         await expect.poll(() => optIn.isChecked()).toBe(false);
       }
-      await press(layout, optIn);
+      if (layout === "desktop") await press(layout, optIn);
+      else {
+        // A finger that lands just outside the drawn switch still toggles it, and nothing beside it
+        // takes the tap.
+        const box = (await optIn.boundingBox())!;
+        await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height + 8);
+      }
       await expect.poll(() => optIn.isChecked()).toBe(true);
       await press(layout, page.getByRole("button", { name: "Open Search external history" }));
       // The configured Claude Code home, not the proxy account the list starts with.
