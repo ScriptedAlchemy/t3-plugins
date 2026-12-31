@@ -150,6 +150,102 @@ test.each(surfaceLayouts)("Linked items searches, filters and keeps a saved orde
     await expect.poll(numbers).toEqual(["12", "14", "2"]);
   }, undefined, layout));
 
+test.each(surfaceLayouts)(
+  "Linked items keeps its saved filters when the list empties and refills (%s)",
+  (layout) =>
+    withT3(
+      "linked-refill",
+      async (thread) => {
+        const { page, scope } = thread;
+        const link = (repository: string, number: number) =>
+          rpc(thread, "orchestration.dispatchCommand", {
+            type: "thread.pull-request.link",
+            commandId: randomUUID(),
+            threadId: scope.threadId,
+            host: "github.com",
+            repository,
+            number,
+            url: `https://github.com/${repository}/pull/${number}`,
+            source: "manual",
+          });
+        const unlink = (repository: string, number: number) =>
+          rpc(thread, "orchestration.dispatchCommand", {
+            type: "thread.pull-request.unlink",
+            commandId: randomUUID(),
+            threadId: scope.threadId,
+            host: "github.com",
+            repository,
+            number,
+          });
+        await link("demo/app", 12);
+        await link("demo/lib", 14);
+        await press(layout, page.getByRole("button", { name: "Toggle right panel" }));
+        await press(layout, page.getByRole("button", { name: /^Linked items/ }));
+        const panel = page.getByTestId("linked-items-plugin");
+        const rows = panel.locator('a[href*="/pull/"]:visible');
+        const numbers = () =>
+          rows.evaluateAll((found) => found.map((row) => /#(\d+)/.exec(row.textContent)?.[1]));
+        await press(layout, panel.getByRole("searchbox"));
+        await panel.getByRole("searchbox").fill("app");
+        await expect.poll(numbers).toEqual(["12"]);
+        await panel.getByText("1 of 2 linked").waitFor();
+
+        await unlink("demo/app", 12);
+        await unlink("demo/lib", 14);
+        await panel.waitFor({ state: "detached" });
+
+        // New links arrive while the list was empty. The saved search still applies to them.
+        await link("demo/zebra", 2);
+        await link("demo/app", 30);
+        await panel.getByText("1 of 2 linked").waitFor();
+        expect(await panel.getByRole("searchbox").inputValue()).toBe("app");
+        await expect.poll(numbers).toEqual(["30"]);
+
+        // The filtered row opens its own pull request.
+        await expectTouchReady(layout, panel, [rows.first()]);
+        await press(layout, rows.first());
+        await page.getByRole("region", { name: /#30/ }).waitFor();
+      },
+      undefined,
+      layout,
+    ),
+);
+
+test.each(surfaceLayouts)("Linked items unlinks a filtered row from its Actions menu (%s)", (layout) =>
+  withT3(
+    "linked-unlink",
+    async (thread) => {
+      const { page, scope } = thread;
+      for (const [repository, number] of [["demo/app", 12], ["demo/lib", 14]] as const)
+        await rpc(thread, "orchestration.dispatchCommand", {
+          type: "thread.pull-request.link",
+          commandId: randomUUID(),
+          threadId: scope.threadId,
+          host: "github.com",
+          repository,
+          number,
+          url: `https://github.com/${repository}/pull/${number}`,
+          source: "manual",
+        });
+      await press(layout, page.getByRole("button", { name: "Toggle right panel" }));
+      await press(layout, page.getByRole("button", { name: /^Linked items/ }));
+      const panel = page.getByTestId("linked-items-plugin");
+      await panel.getByRole("searchbox").fill("app");
+      await panel.getByText("1 of 2 linked").waitFor();
+      const row = panel.locator('a[href*="/pull/12"]');
+      // A mouse finds the row's actions by pointing at it. Touch has nothing to point with.
+      if (layout === "desktop") await row.hover();
+      const actions = panel.getByRole("button", { name: "Actions for #12" });
+      await expectTouchReady(layout, panel, [actions]);
+      await press(layout, actions);
+      await press(layout, page.getByRole("menuitem", { name: "Unlink from thread" }));
+      await panel.getByText("No matching linked items").waitFor();
+      expect(await panel.getByRole("searchbox").inputValue()).toBe("app");
+    },
+    undefined,
+    layout,
+  ));
+
 test.each(surfaceLayouts)("PR Lens opens the selected file's diff from its map (%s)", (layout) =>
   withT3("pr-lens", async ({ page, scope, workspaceRoot }) => {
     await review(page, scope.projectId, workspaceRoot);

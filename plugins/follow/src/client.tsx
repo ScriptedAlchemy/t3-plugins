@@ -13,6 +13,7 @@ import {
   currentFollowEntry,
   followActor,
   followedActor,
+  heldBackActivity,
   initialFollowSelection,
   type FollowSelection,
 } from "./follow.ts";
@@ -137,10 +138,7 @@ function FollowSession({ scope, activity, parts, actions, labels }: WorkspacePan
   const actorEntries = snapshot.entries.filter((candidate) => candidate.actorId === actorId);
   const recent = actorEntries.slice(-visibleActivityLimit).toReversed();
   const latest = actorEntries.at(-1);
-  const newActivity =
-    selection.mode !== "following" &&
-    latest !== undefined &&
-    latest.id !== selection.latestActivityId;
+  const newActivity = heldBackActivity(snapshot, selection);
   const status = !available
     ? labels.unavailable
     : snapshot.status === "synchronizing"

@@ -153,3 +153,19 @@ it("resolves renamed-file base anchors to the previous path on the left side", (
   expect(anchorPathSide(fileOnly!)).toBe("left");
   expect(reviewAnchorPosition(fileOnly!, anchorTrust(doc, headSha, baseSha))).toBeUndefined();
 });
+
+it("matches a host revision in any case, and refuses a graph whose revision is not lowercase", () => {
+  const { doc } = fixtureGraph();
+  const head = "2".repeat(39) + "a";
+  const base = "1".repeat(39) + "b";
+  const lower = { ...doc, provenance: { ...doc.provenance, head: { sha: head }, base: { sha: base } } };
+  expect(graphProvenance(lower, reviewUrl, head.toUpperCase())).toBe("matched");
+  expect(anchorTrust(lower, head.toUpperCase(), base.toUpperCase())).toEqual({
+    headMatches: true,
+    baseMatches: true,
+  });
+  // The schema keeps the graph's side lowercase, so lowering the host's side is enough.
+  const upper = JSON.parse(fixture);
+  upper.provenance.head.sha = head.toUpperCase();
+  expect(decodeReviewGraph(JSON.stringify(upper)).status).toBe("invalid");
+});
