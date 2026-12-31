@@ -43,10 +43,24 @@ const press = (layout: Layout, target: Locator) =>
 async function expectTouchReady(layout: Layout, surface: Locator, controls: Locator[]) {
   if (layout === "desktop") return;
   for (const control of controls) {
-    const box = await control.boundingBox();
-    expect(box, String(control)).not.toBeNull();
-    expect(Math.round(box!.height), String(control)).toBeGreaterThanOrEqual(44);
-    expect(Math.round(box!.width), String(control)).toBeGreaterThanOrEqual(44);
+    await control.waitFor();
+    // What a finger can hit: the control, or the larger box an absolutely placed ::before or
+    // ::after lays over it, as T3 Code's own buttons do for touch.
+    const hit = await control.evaluate((element) => {
+      const { width, height } = element.getBoundingClientRect();
+      let w = width;
+      let h = height;
+      for (const pseudo of ["::before", "::after"]) {
+        const style = getComputedStyle(element, pseudo);
+        if (style.content === "none" || style.position !== "absolute" || style.pointerEvents === "none")
+          continue;
+        w = Math.max(w, parseFloat(style.width) || 0, parseFloat(style.minWidth) || 0);
+        h = Math.max(h, parseFloat(style.height) || 0, parseFloat(style.minHeight) || 0);
+      }
+      return { width: w, height: h };
+    });
+    expect(Math.round(hit.height), String(control)).toBeGreaterThanOrEqual(44);
+    expect(Math.round(hit.width), String(control)).toBeGreaterThanOrEqual(44);
   }
   // The surface fits the box the host gives it, without scrolling sideways. Where that box sits is
   // the host's layout.
