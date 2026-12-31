@@ -111,8 +111,44 @@ test.each(surfaceLayouts)("Follow pauses on the agent's file read and resumes (%
       await panel.getByRole("region", { name: /notes\.ts/ }).waitFor();
       await press(layout, panel.getByRole("button", { name: "Resume" }));
       await panel.getByTestId("follow-status").filter({ hasText: "Following" }).waitFor();
+      // Attach what it shows to the composer, then open the file where the host shows files.
+      const attach = panel.getByTestId("follow-attach");
+      const open = panel.getByTestId("follow-open");
+      await expectTouchReady(layout, panel, [attach, open]);
+      await expect.poll(() => attach.isEnabled()).toBe(true);
+      await press(layout, attach);
+      const feedback = panel.getByTestId("follow-attachment-status");
+      await feedback.waitFor();
+      const attached = (await feedback.textContent()) ?? "";
+      await press(layout, open);
+      await page.getByText("export const note = 22;", { exact: false }).last().waitFor();
+      expect(await feedback.textContent(), `attach said "${attached}"`).toBe(attached);
+      expect(attached).not.toMatch(/unavailable|could not|can't|cannot/i);
     },
     { "notes.ts": "export const note = 22;" },
+    layout,
+  ));
+
+test.each(surfaceLayouts)("TraceDecay Agents opens as a workspace panel with touch-sized controls (%s)", (layout) =>
+  withT3(
+    "tracedecay-agents",
+    async ({ page }) => {
+      await press(layout, page.getByRole("button", { name: "Toggle right panel" }));
+      await press(layout, page.getByRole("button", { name: "TraceDecay Agents", exact: true }));
+      const panel = page.getByRole("region", { name: "Workspace panel: TraceDecay Agents" });
+      await panel.waitFor();
+      // A placeholder, a refusal or an error where web works is a failure, not an empty panel.
+      await expect
+        .poll(async () => (await panel.innerText()).trim().length, { timeout: 30_000 })
+        .toBeGreaterThan(0);
+      const text = await panel.innerText();
+      console.log(`TraceDecay Agents (${layout})\n${await panel.ariaSnapshot()}`);
+      expect(text).not.toMatch(/unavailable|refused|not supported|open (it )?on (the )?desktop|something went wrong/i);
+      const controls = await panel.getByRole("button").filter({ visible: true }).all();
+      expect(controls.length).toBeGreaterThan(0);
+      await expectTouchReady(layout, panel, controls.slice(0, 12));
+    },
+    undefined,
     layout,
   ));
 
