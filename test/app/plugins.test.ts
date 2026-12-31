@@ -517,6 +517,7 @@ test("Tool output search finds a command's output that no message repeats", () =
     const project = { name: "tool-output-search" };
     // A long list shows only its first projects until it is searched.
     const searchProjects = page.getByRole("combobox", { name: "Search projects" });
+    await searchProjects.or(page.getByRole("menu")).first().waitFor();
     if (await searchProjects.isVisible()) await searchProjects.fill(project.name);
     await page.getByRole("menuitemradio", project).or(page.getByRole("option", project)).click();
     await page.getByRole("button", { name: "Open Search tool output" }).click();
