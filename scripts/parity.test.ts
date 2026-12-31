@@ -1,7 +1,10 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { describe, expect, test } from "@rstest/core";
+import { promisify } from "node:util";
+import { afterAll, describe, expect, test } from "@rstest/core";
 import { fetchCompanionVariants, type NpmCompanion } from "./companion.ts";
 import { checkSurfaceParity, findDeskOnlyCode, loadSurfaceParity, releasesIn } from "./parity.ts";
 
@@ -12,24 +15,80 @@ const catalog: { slug: string; npm?: NpmCompanion }[] = JSON.parse(
 const fromSource = catalog.filter((plugin) => !plugin.npm);
 const fromNpm = catalog.flatMap(({ slug, npm }) => (npm ? [{ slug, npm }] : []));
 
-/** The release a plugin publishes, from its source. TLA-ts declares its worker during the build. */
+interface WorkerBuild {
+  readonly directory: string;
+  readonly variants: { platform: string; architecture: string; declaration: unknown }[];
+}
+
+/**
+ * Builds TLA-ts's worker and declares it for each platform with the build's own code, in a separate
+ * Node process because the build resolves its files from the plugin's folder.
+ */
+async function buildTlaWorker(): Promise<WorkerBuild> {
+  const directory = await mkdtemp(join(tmpdir(), "tla-worker-"));
+  const script = `
+    import { buildWorker, declareWorker, targets } from "./scripts/worker.ts";
+    const directory = process.argv[1];
+    await buildWorker(directory);
+    const variants = [];
+    for (const { platform, architecture } of targets)
+      variants.push({ platform, architecture, declaration: await declareWorker(directory, platform, architecture) });
+    process.stdout.write(JSON.stringify(variants));
+  `;
+  try {
+    const { stdout } = await promisify(execFile)(process.execPath, ["--input-type=module", "-e", script, directory], {
+      cwd: join(root, "plugins/tla-ts"),
+      maxBuffer: 1 << 26,
+    });
+    return { directory, variants: JSON.parse(stdout) };
+  } catch (error) {
+    await rm(directory, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+let tlaWorker: Promise<WorkerBuild> | undefined;
+afterAll(async () => {
+  const build = await tlaWorker?.catch(() => undefined);
+  if (build) await rm(build.directory, { recursive: true, force: true });
+});
+
+/** The release a plugin publishes, from its source. TLA-ts declares the worker it builds for each platform. */
 async function sourceRelease(slug: string) {
   const module = await import(`../plugins/${slug}/src/release.ts`);
   if (module.release) return module.release;
-  if (slug === "tla-ts")
-    return module.tlaRelease({
-      localId: module.WORKER_ID,
-      kind: "node-worker",
-      resourceId: module.WORKER_RESOURCE_ID,
-    });
+  if (module.tlaRelease) {
+    const { variants } = await (tlaWorker ??= buildTlaWorker());
+    return {
+      variants: variants.map(({ platform, architecture, declaration }) => ({
+        platform,
+        architecture,
+        release: module.tlaRelease(declaration),
+      })),
+    };
+  }
   throw new Error(`plugins/${slug}/src/release.ts exports no release.`);
 }
 
 describe("every catalog plugin is the same on desktop and mobile", () => {
-  test.each(fromSource.map(({ slug }) => slug))("%s", async (slug) => {
-    const assert = await loadSurfaceParity();
-    checkSurfaceParity(slug, await sourceRelease(slug), assert);
+  test("plugins.json lists every plugin in plugins/, and each source plugin has a folder", async () => {
+    const entries = await readdir(join(root, "plugins"), { withFileTypes: true });
+    const folders: string[] = [];
+    for (const entry of entries)
+      if (entry.isDirectory() && (await readFile(join(root, "plugins", entry.name, "package.json")).catch(() => undefined)))
+        folders.push(entry.name);
+    expect(folders.toSorted()).toEqual(fromSource.map(({ slug }) => slug).toSorted());
+    expect(fromNpm.filter(({ slug }) => folders.includes(slug))).toEqual([]);
   });
+
+  test.each(fromSource.map(({ slug }) => slug))(
+    "%s",
+    async (slug) => {
+      const assert = await loadSurfaceParity();
+      checkSurfaceParity(slug, await sourceRelease(slug), assert);
+    },
+    300_000,
+  );
 
   // The same pinned release the build downloads and publishes.
   test.each(fromNpm.map((plugin) => [plugin.slug, plugin] as const))(
@@ -99,7 +158,7 @@ describe("the check", () => {
     const assert = await loadSurfaceParity();
     const deskOnly = { localId: "x", kind: "desk.only-surface", order: 0 };
     // A feature built for each platform, as federation-artifacts.json holds it.
-    const feature = await sourceRelease("tla-ts");
+    const feature = (releasesIn(await sourceRelease("tla-ts")) as object[])[0]!;
     const variants = (release: object) => ({
       variants: ["linux", "darwin"].map((platform) => ({ platform, architecture: "x64", release })),
     });
@@ -113,7 +172,30 @@ describe("the check", () => {
     expect(() =>
       checkSurfaceParity("cpa", { ...provider, deskOnlyPanel: { entry: "web/panel.js" } }, assert),
     ).toThrow("cpa is not the same on desktop and mobile");
-  });
+  }, 300_000);
+
+  test(
+    "checks the worker TLA-ts builds, declared for each platform",
+    async () => {
+      const { directory, variants } = await (tlaWorker ??= buildTlaWorker());
+      const releases = releasesIn(await sourceRelease("tla-ts")) as {
+        projectWorkers: { resources: { kind: string; path: string; sha256: string; platforms: string[] }[] }[];
+      }[];
+      expect(releases).toHaveLength(variants.length);
+      expect(variants.map(({ platform }) => platform)).toEqual(expect.arrayContaining(["darwin", "linux", "win32"]));
+      for (const [index, release] of releases.entries()) {
+        const [worker] = release.projectWorkers;
+        expect(worker).toEqual(variants[index]!.declaration);
+        expect(worker!.resources.filter(({ kind }) => kind === "node-worker")).toHaveLength(1);
+        for (const resource of worker!.resources) {
+          expect(resource.platforms).toEqual([variants[index]!.platform]);
+          const bytes = await readFile(join(directory, resource.path));
+          expect(createHash("sha256").update(bytes).digest("hex")).toBe(resource.sha256);
+        }
+      }
+    },
+    300_000,
+  );
 
   test("T3 Code refuses a surface that no phone can show", async () => {
     const assert = await loadSurfaceParity();

@@ -109,37 +109,44 @@ export const search = Effect.fn("ToolOutput.search")(function* (input: Input) {
   const { complete } = index;
   // All rows are taken before the first read, since the worker can write between two reads.
   const hits = [...index.store.search(query)];
-  const matches: Array<typeof Match.Type> = [];
-  const seen = new Set<string>();
-  let last: Hit | undefined;
-  let reached = after === undefined;
-  let nextCursor: string | null = null;
+  // A thread is placed by its best indexed hit. When that hit is out of date, the thread's other hits
+  // are tried in its place, so whether it is shown is settled there and never on a later page.
+  const threads = new Map<string, Hit[]>();
   for (const hit of hits) {
-    if (!reached) {
-      // A thread is placed by its best hit, so every earlier hit's thread was on a page before.
-      const later =
-        hit.rank > after!.rank ||
-        (hit.rank === after!.rank &&
-          (hit.updatedAt < after!.updatedAt ||
-            (hit.updatedAt === after!.updatedAt && hit.threadId > after!.threadId)));
-      if (!later) {
-        seen.add(hit.threadId);
-        continue;
+    const own = threads.get(hit.threadId);
+    if (own) own.push(hit);
+    else threads.set(hit.threadId, [hit]);
+  }
+  const later = (hit: Hit) =>
+    after === undefined ||
+    hit.rank > after.rank ||
+    (hit.rank === after.rank &&
+      (hit.updatedAt < after.updatedAt ||
+        (hit.updatedAt === after.updatedAt && hit.threadId > after.threadId)));
+  const matches: Array<typeof Match.Type> = [];
+  let last: Hit | undefined;
+  let nextCursor: string | null = null;
+  for (const own of threads.values()) {
+    const placed = own[0]!;
+    if (!later(placed)) continue;
+    let found: { hit: Hit; output: NonNullable<Effect.Success<ReturnType<typeof readCurrent>>> } | undefined;
+    for (const hit of own) {
+      const output = yield* readCurrent(hit);
+      if (output) {
+        found = { hit, output };
+        break;
       }
-      reached = true;
     }
-    if (seen.has(hit.threadId)) continue;
+    if (!found || (found.output.archived && !includeArchived)) continue;
+    // Only a thread that would be shown makes another page, so the last page is never empty.
     if (matches.length === limit) {
       nextCursor = encodeCursor({
         query, includeArchived, rank: last!.rank, updatedAt: last!.updatedAt, threadId: last!.threadId,
       });
       break;
     }
-    const output = yield* readCurrent(hit);
-    if (!output) continue;
-    seen.add(hit.threadId);
-    if (output.archived && !includeArchived) continue;
-    last = hit;
+    last = placed;
+    const { hit, output } = found;
     matches.push({
       threadId: ThreadId.make(hit.threadId),
       itemId: hit.itemId,

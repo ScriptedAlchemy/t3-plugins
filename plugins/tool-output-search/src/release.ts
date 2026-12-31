@@ -34,7 +34,7 @@ export const worker = {
 export const release = {
   format: 29,
   ...identity,
-  releaseId: "tool-output-search-v2",
+  releaseId: "tool-output-search-v3",
   evidence: { version: "3", projectThreads: true },
   operations: [searchOutput, { ...readScreen, access: "read" }],
   contributions: [],

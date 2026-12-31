@@ -12,6 +12,17 @@ import type {
 import { WORKER_ID, WORKER_RESOURCE_ID } from "../src/release.ts";
 
 const WORKER_FILE = "dist/worker.mjs";
+
+/** The platforms the release is built for, each with its own declaration of the worker. */
+export const targets = [
+  { platform: "darwin", architecture: "arm64" },
+  { platform: "darwin", architecture: "x64" },
+  { platform: "linux", architecture: "arm64", libc: "glibc" },
+  { platform: "linux", architecture: "x64", libc: "glibc" },
+  { platform: "win32", architecture: "arm64" },
+  { platform: "win32", architecture: "x64" },
+] as const;
+
 const tla = join(dirname(fileURLToPath(import.meta.resolve("tla"))), "..");
 const typescript = createRequire(import.meta.resolve("tla")).resolve("@typescript/typescript6");
 

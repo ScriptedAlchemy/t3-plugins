@@ -10,7 +10,7 @@ import {
 } from "t3_api/feature";
 import { readScreen, screens } from "./release.ts";
 import { readOutput, search } from "./search.ts";
-import { excerpt } from "./text.ts";
+import { excerpt, terms } from "./text.ts";
 
 export const screenOperation = defineFeatureScreenOperation(readScreen);
 
@@ -33,14 +33,16 @@ const value = (parameters: PluginScreenParameters, id: string) => {
 const searchView = Effect.fn("ToolOutput.searchScreen")(function* (
   parameters: PluginScreenParameters,
 ) {
-  const query = value(parameters, "query");
+  // The field shows what was typed, so the host keeps the cursor there when it asks for a correction.
+  const typed = typeof parameters["query"] === "string" ? parameters["query"] : "";
+  const query = typed.trim();
   const includeArchived = parameters["archived"] === true;
   const cursor = value(parameters, "cursor");
   const form: PluginScreenView["sections"] = [
     {
       items: [
         {
-          kind: "text-input", id: "query", label: "Text", value: query,
+          kind: "text-input", id: "query", label: "Text", value: typed,
           placeholder: "An error, a file name or a value",
         },
         { kind: "toggle", id: "archived", label: "Include archived threads", value: includeArchived },
@@ -49,8 +51,16 @@ const searchView = Effect.fn("ToolOutput.searchScreen")(function* (
     },
   ];
   if (query === "") return { sections: form } satisfies PluginScreenView;
-  if (query.length < 2 || query.length > 200)
-    return yield* problem("Search for between 2 and 200 characters.");
+  const mistake =
+    query.length < 2 || query.length > 200
+      ? "Search for between 2 and 200 characters."
+      : terms(query).length === 0
+        ? "Search for a word or a number."
+        : undefined;
+  if (mistake)
+    return {
+      sections: [{ items: [...form[0]!.items, { kind: "text", text: mistake, tone: "danger" }] }],
+    } satisfies PluginScreenView;
   const page = yield* search({
     query, includeArchived, limit: 20, ...(cursor ? { cursor } : {}),
   }).pipe(

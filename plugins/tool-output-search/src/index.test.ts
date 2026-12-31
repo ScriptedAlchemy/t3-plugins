@@ -270,6 +270,62 @@ describe("a search", () => {
     ),
   );
 
+  it.effect("tries a thread's other hits where its best one went out of date, and ends on a full page", () =>
+    withHost((host) =>
+      Effect.gen(function* () {
+        host.threads.set("a", {
+          title: "About a",
+          runs: { "run-1": "completed", "run-2": "completed" },
+          items: {
+            "a-best": command("red blue", { updatedAt: "2026-12-05T00:00:00.000Z" }),
+            "a-other": command("blue then red", { runId: "run-2" }),
+          },
+        });
+        host.change("a");
+        add(host, "b", "red blue", { updatedAt: "2026-12-04T00:00:00.000Z" });
+        add(host, "c", "red blue", { updatedAt: "2026-12-03T00:00:00.000Z" });
+        add(host, "d", "blue then red", { updatedAt: "2026-11-01T00:00:00.000Z" });
+        yield* host.start;
+        yield* host.settle;
+        // Rewound after the index was written: the best hit of a and the only hit of d.
+        host.threads.get("a")!.runs["run-1"] = "rolled_back";
+        host.threads.get("d")!.runs["run-1"] = "rolled_back";
+        const first = yield* host.find({ query: "red blue", limit: 2 });
+        expect(first.matches.map((match) => [match.threadId, match.itemId])).toEqual([
+          ["a", "a-other"],
+          ["b", "b-item"],
+        ]);
+        const second = yield* host.find({ query: "red blue", limit: 2, cursor: first.nextCursor! });
+        expect(second.matches.map((match) => match.threadId)).toEqual(["c"]);
+        expect(second.nextCursor).toBeNull();
+        const exact = yield* host.find({ query: "red blue", limit: 3 });
+        expect(exact.matches.map((match) => match.threadId)).toEqual(["a", "b", "c"]);
+        expect(exact.nextCursor).toBeNull();
+      }),
+    ),
+  );
+
+  it.effect("asks to correct a query it cannot search, keeping what was typed", () =>
+    withHost((host) =>
+      Effect.gen(function* () {
+        for (const [typed, message] of [
+          [" a ", "between 2 and 200"],
+          ["x".repeat(201), "between 2 and 200"],
+          ["-- ..", "a word or a number"],
+        ] as const) {
+          const view = yield* host.screen({ screenId: "search", parameters: { query: typed } });
+          expect(view.sections).toHaveLength(1);
+          expect(view.sections[0]!.items).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({ kind: "text-input", id: "query", value: typed }),
+              expect.objectContaining({ kind: "text", tone: "danger", text: expect.stringContaining(message) }),
+            ]),
+          );
+        }
+      }),
+    ),
+  );
+
   it.effect("shows results and the original on the plugin's own screens", () =>
     withHost((host) =>
       Effect.gen(function* () {

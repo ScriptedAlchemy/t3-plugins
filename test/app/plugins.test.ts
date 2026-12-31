@@ -708,6 +708,31 @@ test.each(surfaceLayouts)("PR Lens Explore lists the indexed relationships it dr
       await press(layout, relationships);
       // The arrow's tooltip, readable without a pointer that hovers. The tooltip itself is never shown.
       await lens.getByRole("listitem").filter({ hasText: "show → greet" }).filter({ hasText: "calls" }).waitFor();
+      // Each box's tooltip, its full name and location, is listed too, and a tap selects it.
+      const graph = lens.getByRole("region", { name: "Symbol relationship graph" });
+      const tooltips = await graph.locator("g[role=button] > title").allTextContents();
+      expect(tooltips.length).toBeGreaterThan(1);
+      const summary = lens.getByText(/^Symbols \(\d+\)$/);
+      await expectTouchReady(layout, lens, [summary]);
+      await press(layout, summary);
+      // An inner locator is matched inside each <details>, so it must not start from the dialog.
+      const symbols = lens
+        .locator("details")
+        .filter({ has: page.locator("summary", { hasText: /^Symbols \(\d+\)$/ }) })
+        .getByRole("button");
+      expect(await symbols.count()).toBe(tooltips.length);
+      for (const tooltip of tooltips) {
+        const cut = tooltip.lastIndexOf(" · ");
+        const name = tooltip.slice(0, cut).trim();
+        const location = tooltip.slice(cut + 3).trim();
+        const entry = symbols.filter({ hasText: location }).filter({ hasText: name });
+        expect(await entry.count(), tooltip).toBe(1);
+      }
+      const show = symbols.filter({ hasText: "show.ts:2" });
+      await expectTouchReady(layout, lens, [show]);
+      await press(layout, show);
+      // Selecting it moves the map to it, so the inspector names it rather than the list marking it.
+      await lens.getByRole("complementary", { name: "Source inspector" }).getByRole("heading", { name: "show", level: 3 }).waitFor();
     },
     {
       "hello.ts": "export function greet() {\n  return 'hello';\n}\n",
