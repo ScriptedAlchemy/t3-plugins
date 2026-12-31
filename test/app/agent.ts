@@ -35,7 +35,7 @@ for await (const line of createInterface({ input: process.stdin })) {
         },
       });
     }
-    if (process.cwd().endsWith("/tool-output-search")) {
+    if (project.endsWith("/tool-output-search")) {
       send({
         method: "session/update",
         params: {
@@ -60,7 +60,7 @@ for await (const line of createInterface({ input: process.stdin })) {
         },
       });
     }
-    const text = process.cwd().endsWith("/managed-gh")
+    const text = project.endsWith("/managed-gh")
       ? ["12", "12 --watch"].map((args) => spawnSync(`gh pr checks ${args}`, { shell: true, encoding: "utf8" }).stderr).join("\n")
       : "ACP fixture replied";
     send({

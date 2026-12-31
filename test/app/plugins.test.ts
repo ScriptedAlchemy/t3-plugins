@@ -47,7 +47,8 @@ async function expectTouchReady(layout: Layout, surface: Locator, controls: Loca
     // What a finger can hit: the control, or the larger box an absolutely placed ::before or
     // ::after lays over it, as T3 Code's own buttons do for touch.
     const hit = await control.evaluate((element) => {
-      const { width, height } = element.getBoundingClientRect();
+      // A label around the control takes the same tap.
+      const { width, height } = (element.closest("label") ?? element).getBoundingClientRect();
       let w = width;
       let h = height;
       for (const pseudo of ["::before", "::after"]) {
@@ -712,5 +713,94 @@ test.each(surfaceLayouts)("PR Lens Explore lists the indexed relationships it dr
       "hello.ts": "export function greet() {\n  return 'hello';\n}\n",
       "show.ts": "import { greet } from './hello';\nexport function show() {\n  return greet();\n}\n",
     },
+    layout,
+  ));
+
+/** The page never scrolls sideways, and these controls are inside the screen. */
+async function expectFitsScreen(page: Page, controls: Locator[] = []) {
+  const page_ = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    viewport: window.innerWidth,
+  }));
+  expect(page_.scrollWidth, JSON.stringify(page_)).toBeLessThanOrEqual(page_.viewport);
+  for (const control of controls) {
+    const box = (await control.boundingBox())!;
+    expect(Math.round(box.x), String(control)).toBeGreaterThanOrEqual(0);
+    expect(Math.round(box.x + box.width), String(control)).toBeLessThanOrEqual(page_.viewport);
+  }
+}
+
+test.each(surfaceLayouts)("Tool output search opens from the thread and shows long output (%s)", (layout) =>
+  withT3(
+    "tool-output-search",
+    async (thread) => {
+      const { page, scope } = thread;
+      const { featurePlugins } = await rpc(thread, "server.getConfig", {});
+      const { pluginId, generation, releaseId } = featurePlugins.find(
+        (plugin: { pluginId: string }) => plugin.pluginId === "t3/tool-output-search",
+      );
+      const search = async (query: string) =>
+        (
+          await rpc(thread, "plugins.invoke", {
+            pluginId, generation, releaseId,
+            operationId: "search-tool-output",
+            operationVersion: "1",
+            scope: { type: "project", environmentId: scope.environmentId, projectId: scope.projectId },
+            requestId: randomUUID(),
+            input: { query },
+          })
+        ).value;
+      await expect.poll(async () => (await search("captured orders")).matches.length, { timeout: 30_000 }).toBe(1);
+      // The thread-actions entry the plugin declares, not the Settings route.
+      await press(layout, page.getByRole("button", { name: "Thread actions for Hello" }));
+      await press(layout, page.getByRole("menuitem", { name: "Search tool output" }));
+      const text = page.getByRole("textbox", { name: "Text" });
+      await text.fill("captured orders");
+      const submit = page.getByRole("button", { name: "Search", exact: true });
+      await expectTouchReady(layout, submit, [submit]);
+      await press(layout, submit);
+      const hit = page.getByText(/FAIL settles captured orders/).first();
+      await expectFitsScreen(page, [hit]);
+      await press(layout, hit);
+      await page.getByText("expected 'pending' to be 'settled'", { exact: false }).first().waitFor();
+      await expectFitsScreen(page);
+    },
+    undefined,
+    layout,
+  ));
+
+test.each(surfaceLayouts)("External history opts in, searches and shows the original from Settings (%s)", (layout) =>
+  withT3(
+    "external-history",
+    async ({ page }) => {
+      await page.goto("/settings/plugins/t3/external-history");
+      const optIn = page.getByRole("switch").first();
+      await expectTouchReady(layout, optIn, [optIn]);
+      // Turn it off first when an earlier test opted in, so this tap is the one that opts in.
+      if (await optIn.isChecked()) {
+        await press(layout, optIn);
+        await expect.poll(() => optIn.isChecked()).toBe(false);
+      }
+      await press(layout, optIn);
+      await expect.poll(() => optIn.isChecked()).toBe(true);
+      await press(layout, page.getByRole("button", { name: "Open Search external history" }));
+      // The configured Claude Code home, not the proxy account the list starts with.
+      const source = page.getByRole("combobox", { name: "Source" });
+      await press(layout, source);
+      await press(layout, page.getByRole("option", { name: /Claude/ }).first());
+      await page.getByRole("textbox", { name: "Text" }).fill("history fixture");
+      const submit = page.getByRole("button", { name: "Search", exact: true });
+      await expectTouchReady(layout, submit, [submit]);
+      await press(layout, submit);
+      const match = page.getByText("History fixture 🐦").first();
+      await expectFitsScreen(page, [match]);
+      await press(layout, match);
+      // The original message, read back from the conversation file with its place in it.
+      const original = page.getByRole("dialog", { name: "History fixture 🐦" });
+      await original.getByText("Thread demo/session.jsonl", { exact: false }).waitFor();
+      await original.getByText("Characters 1–18 of 18").waitFor();
+      await expectFitsScreen(page);
+    },
+    undefined,
     layout,
   ));

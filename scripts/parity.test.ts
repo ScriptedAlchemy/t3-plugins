@@ -76,12 +76,16 @@ describe("the check", () => {
         'export const a = () => window.open("x");\nexport const b = <a target="_blank" onMouseEnter={f} />;\n',
       );
       await writeFile(join(fixture, "plugins/demo/src/a.css"), ".b { cursor: pointer; }\n");
+      await writeFile(join(fixture, "plugins/demo/src/b.scss"), ".b { cursor: pointer; }\n");
+      await writeFile(join(fixture, "plugins/demo/src/c.jsx"), "export const c = <div onDoubleClick={f} />;\n");
       await writeFile(
         join(fixture, "plugins/demo/src/ok.css"),
         ".b { cursor: pointer; }\n@media (pointer: coarse) { .b { min-height: 2.75rem; } }\n",
       );
       expect(await findDeskOnlyCode(fixture, "demo")).toEqual([
         { file: "plugins/demo/src/a.css", line: 1, reason: "controls without a 44 px size for (pointer: coarse)" },
+        { file: "plugins/demo/src/b.scss", line: 1, reason: "controls without a 44 px size for (pointer: coarse)" },
+        { file: "plugins/demo/src/c.jsx", line: 1, reason: "a double click has no touch equivalent" },
         { file: "plugins/demo/src/client.tsx", line: 1, reason: "window.open opens a desktop window" },
         { file: "plugins/demo/src/client.tsx", line: 2, reason: "a new-window link leaves the host" },
         { file: "plugins/demo/src/client.tsx", line: 2, reason: "a mouse-only handler; use pointer events" },
@@ -89,6 +93,26 @@ describe("the check", () => {
     } finally {
       await rm(fixture, { recursive: true, force: true });
     }
+  });
+
+  test("refuses a phone-less surface in every release file the build writes", async () => {
+    const assert = await loadSurfaceParity();
+    const deskOnly = { localId: "x", kind: "desk.only-surface", order: 0 };
+    // A feature built for each platform, as federation-artifacts.json holds it.
+    const feature = await sourceRelease("tla-ts");
+    const variants = (release: object) => ({
+      variants: ["linux", "darwin"].map((platform) => ({ platform, architecture: "x64", release })),
+    });
+    expect(() => checkSurfaceParity("tla-ts", variants(feature), assert)).not.toThrow();
+    expect(() =>
+      checkSurfaceParity("tla-ts", variants({ ...feature, contributions: [deskOnly] }), assert),
+    ).toThrow("tla-ts is not the same on desktop and mobile");
+    // A provider, as provider.json holds it.
+    const provider = await sourceRelease("cpa");
+    expect(() => checkSurfaceParity("cpa", provider, assert)).not.toThrow();
+    expect(() =>
+      checkSurfaceParity("cpa", { ...provider, deskOnlyPanel: { entry: "web/panel.js" } }, assert),
+    ).toThrow("cpa is not the same on desktop and mobile");
   });
 
   test("T3 Code refuses a surface that no phone can show", async () => {
