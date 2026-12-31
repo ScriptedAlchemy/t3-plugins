@@ -2,7 +2,15 @@ import { expect, test } from "@rstest/core";
 
 import { arrange, type Item, type View } from "./arrange.ts";
 import { labelsFor } from "./labels.ts";
-import { HOST_KEY, MAX_THREADS, readView, saveView } from "./savedView.ts";
+import {
+  HOST_KEY,
+  HOST_VALUE_CHARS,
+  MAX_THREADS,
+  readView,
+  saveView,
+  viewStore,
+  type SavedChoices,
+} from "./savedView.ts";
 
 const pullRequest = (number: number, title: string, state: Item["state"], repository = "demo/app") =>
   ({
@@ -114,4 +122,95 @@ test("uses the app's language, a related one, or English", () => {
   expect(labelsFor("de-AT").search).toBe("Verknüpfte Elemente durchsuchen");
   expect(labelsFor("pt-PT").clear).toBe("Limpar filtros");
   expect(labelsFor("nl")).toBe(labelsFor(undefined));
+});
+
+/** What a host keeps for this plugin, which outlives the page, as across an app relaunch. */
+function hostChoices() {
+  const kept = new Map<string, unknown>();
+  const saved: SavedChoices = {
+    get: (key) => kept.get(key),
+    set: (key, value) => void kept.set(key, value),
+  };
+  return { kept, saved };
+}
+
+const emptyPage = () => {
+  const values = new Map<string, string>();
+  return {
+    values,
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => void values.set(key, value),
+  };
+};
+
+test("keeps a thread's filters and order in the host's choices across a relaunch", () => {
+  const host = hostChoices();
+  const thread = JSON.stringify(["env", "t1"]);
+  const firstPage = emptyPage();
+  saveView(viewStore(host.saved, firstPage), thread, {
+    query: "fix",
+    hiddenStatuses: new Set(["merged"]),
+    sort: "title",
+  });
+  // The page's own storage got nothing: on mobile it is gone after the app quits.
+  expect(firstPage.values.size).toBe(0);
+  const relaunched = readView(viewStore(host.saved, emptyPage()), thread);
+  expect(relaunched).toEqual({ query: "fix", hiddenStatuses: new Set(["merged"]), sort: "title" });
+  // Another thread follows the last chosen order.
+  expect(readView(viewStore(host.saved, emptyPage()), JSON.stringify(["env", "t2"])).sort).toBe(
+    "title",
+  );
+});
+
+test("uses the page's storage on a host that keeps no plugin choices, and reads it once on one that does", () => {
+  const page = emptyPage();
+  const thread = JSON.stringify(["env", "t1"]);
+  saveView(viewStore(undefined, page), thread, { sort: "repository" });
+  expect(readView(viewStore(undefined, page), thread).sort).toBe("repository");
+  // After the host starts keeping choices, what the page saved still applies until it changes.
+  const host = hostChoices();
+  expect(readView(viewStore(host.saved, page), thread).sort).toBe("repository");
+});
+
+test("drops the oldest threads so the host keeps the newest", () => {
+  const host = hostChoices();
+  const store = viewStore(host.saved, emptyPage());
+  const query = "q".repeat(400);
+  for (let i = 0; i < MAX_THREADS; i++) saveView(store, JSON.stringify(["env", `t${i}`]), { query });
+  const threads = host.kept.get("t3-linked-items:threads") as Record<string, unknown>;
+  expect(JSON.stringify(threads).length).toBeLessThanOrEqual(HOST_VALUE_CHARS);
+  const newest = JSON.stringify(["env", `t${MAX_THREADS - 1}`]);
+  expect(readView(store, newest).query).toBe(query);
+  expect(readView(store, JSON.stringify(["env", "t0"])).query).toBe("");
+});
+
+test("measures multibyte text as the host does, and keeps the newest threads under its limit", () => {
+  const host = hostChoices();
+  const store = viewStore(host.saved, emptyPage());
+  // Four UTF-16 code units each, two of them one astral character: the host counts JSON text length.
+  const query = "日本🐦".repeat(100);
+  for (let i = 0; i < MAX_THREADS; i++) saveView(store, JSON.stringify(["env", `t${i}`]), { query });
+  const threads = host.kept.get("t3-linked-items:threads");
+  expect(JSON.stringify(threads).length).toBeLessThanOrEqual(HOST_VALUE_CHARS);
+  expect(readView(store, JSON.stringify(["env", `t${MAX_THREADS - 1}`])).query).toBe(query);
+  expect(readView(store, JSON.stringify(["env", "t0"])).query).toBe("");
+});
+
+test("a search too long to keep leaves the other threads' saved choices alone", () => {
+  const host = hostChoices();
+  const store = viewStore(host.saved, emptyPage());
+  const kept = JSON.stringify(["env", "kept"]);
+  saveView(store, kept, { query: "fix", sort: "title" });
+  saveView(store, JSON.stringify(["env", "huge"]), { query: "🐦".repeat(HOST_VALUE_CHARS) });
+  expect(readView(store, kept)).toEqual({ query: "fix", hiddenStatuses: new Set(), sort: "title" });
+});
+
+test("keeps each environment's thread apart, and reads a key the host lacks from the page", () => {
+  const host = hostChoices();
+  const page = emptyPage();
+  saveView(viewStore(undefined, page), JSON.stringify(["env-a", "t1"]), { query: "page-only" });
+  const store = viewStore(host.saved, page);
+  saveView(store, JSON.stringify(["env-b", "t1"]), { query: "host" });
+  expect(readView(store, JSON.stringify(["env-a", "t1"])).query).toBe("page-only");
+  expect(readView(store, JSON.stringify(["env-b", "t1"])).query).toBe("host");
 });
