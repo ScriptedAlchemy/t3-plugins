@@ -182,3 +182,29 @@
   flex: 1;
   min-height: 0;
 }
+
+/* A fingertip needs 44 px. */
+@media (pointer: coarse) {
+  .search {
+    /* The field inside the border is the target. */
+    height: calc(2.75rem + 2px);
+  }
+  .iconButton,
+  .search .iconButton {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .choice,
+  .textButton {
+    min-height: 2.75rem;
+  }
+  .textButton {
+    display: inline-flex;
+    align-items: center;
+  }
+  .search input {
+    align-self: stretch;
+    /* Smaller text makes iOS zoom the page on focus. */
+    font-size: 1rem;
+  }
+}

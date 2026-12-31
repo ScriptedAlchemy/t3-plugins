@@ -790,6 +790,27 @@ function NeighborhoodMap({
           ))}
         </svg>
       </div>
+      {layout.edges.length > 0 && (
+        // The arrows' tooltips need a pointer that hovers. Touch reads the same facts here.
+        <details className={styles.relationships}>
+          <summary>Relationships ({layout.edges.length})</summary>
+          <ul className={styles.list}>
+            {layout.edges.map((edge) => {
+              const from = layout.positions.get(edge.source)!.node;
+              const to = layout.positions.get(edge.target)!.node;
+              return (
+                <li key={JSON.stringify(edge)}>
+                  {from.name} → {to.name}
+                  <small className={styles.path}>
+                    {edge.kind} · {edge.evidenceGrade}
+                    {edge.provenance ? ` · ${edge.provenance}` : ""}
+                  </small>
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      )}
       <p className={styles.status}>
         Arrows are provider-supplied edges. Dashed edges are heuristic candidates; missing edges do
         not establish safety.

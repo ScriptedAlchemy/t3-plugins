@@ -308,8 +308,51 @@
 .layout:modal .diff {
   width: min(48rem, 56%);
 }
-@media (max-width: 740px) {
+
+/* The host gives a phone, a folded or unfolded Fold and a desktop sidebar the same contribution. */
+.layout {
+  container-type: inline-size;
+}
+.diagram {
+  touch-action: pan-x pan-y pinch-zoom;
+}
+@container (max-width: 740px) {
+  .layout[data-map] .diff,
   .layout:modal .diff {
     width: 100%;
+  }
+}
+@container (max-width: 480px) {
+  .workspaceNav {
+    flex-wrap: wrap;
+    padding-inline: 0.75rem;
+  }
+  .tour button {
+    flex-basis: 85%;
+  }
+  .tour::after {
+    flex-basis: 15%;
+  }
+  .layout[data-map] .sources[open] > div {
+    position: static;
+    width: auto;
+    max-width: none;
+    box-shadow: none;
+  }
+}
+
+/* A fingertip needs 44 px. Diagram hit areas keep the picture's scale; Source locations lists the same jumps. */
+@media (pointer: coarse) {
+  .actions button,
+  .references button,
+  .tour button,
+  .inspector button,
+  .panel summary,
+  .sources summary {
+    min-height: 2.75rem;
+  }
+  .actions button,
+  .inspector button {
+    min-width: 2.75rem;
   }
 }

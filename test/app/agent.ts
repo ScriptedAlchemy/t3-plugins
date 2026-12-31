@@ -1,6 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { createInterface } from "node:readline";
 const send = (data: object) => console.log(JSON.stringify({ jsonrpc: "2.0", ...data }));
+// Each surface runs once per layout, in a project named for both.
+const project = process.cwd().replace(/-(desktop|compact|expanded)$/, "");
 for await (const line of createInterface({ input: process.stdin })) {
   const { id, method, params } = JSON.parse(line);
   if (id == null) continue;
@@ -16,7 +18,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       },
     };
   if (method === "session/prompt") {
-    if (process.cwd().endsWith("/follow")) {
+    if (project.endsWith("/follow")) {
       send({
         method: "session/update",
         params: {

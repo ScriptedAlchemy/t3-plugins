@@ -65,6 +65,16 @@ Reuse the existing action, permissions and data. For example, Linked Items arran
 
 Verify the same action with the plugin absent, enabled and disabled. Check that refreshing a registry picks up a new release without rebuilding T3, and that a failed remote leaves the native action usable when it is safe to do so.
 
+### Desktop and mobile
+
+Every plugin works the same in the desktop app, the browser, and the iOS and Android apps, on a folded phone and an unfolded one. T3 Code shows each surface on all of them from the same release, so a plugin declares no mobile build of its own. Make sure the surfaces work there:
+
+- Lay out from the width of the container, down to 320 CSS pixels, not from the window.
+- Make every control at least 44 pixels under `@media (pointer: coarse)`, and never show information or a control only on hover.
+- Navigate only through T3 Code's own actions. No `window.open`, new-window links, or "open on desktop" in place of a feature.
+
+The build refuses a plugin that has a surface T3 Code cannot show on every platform, using `assertPluginSurfaceParity` from `t3_api/surface-parity`. `pnpm test` checks every plugin's release with it and looks for desk-only code in `src`. `pnpm test:app` runs each surface at a desktop size and with touch at a folded and an unfolded phone's size.
+
 Import T3 Code's modules as `t3_api/<name>`, for example `t3_api/ui`. T3 Code supplies them when it loads the plugin, together with React and Effect.
 
 Each plugin has an `rslib.config.ts` that passes its release and its remotes to [`definePlugin`](rslib.shared.ts). That uses the standard Module Federation plugin with the options from `t3_api/build`. Keep `src/release.ts` plain data, with only type imports from `t3_api`, because the build reads it outside T3 Code.

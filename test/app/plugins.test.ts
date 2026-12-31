@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, expect, test } from "@rstest/core";
 import { randomUUID } from "node:crypto";
 import { modelRoles } from "../../plugins/pstack/src/roles.ts";
-import { start, type Thread } from "./host.ts";
+import type { Locator } from "playwright";
+import { start, type Layout, type Thread } from "./host.ts";
 import { review } from "./review.ts";
 import { rpc } from "./rpc.ts";
 
@@ -17,28 +18,65 @@ async function withT3(
   title: string,
   run: (thread: Thread) => Promise<void>,
   files?: Record<string, string>,
+  layout?: Layout,
 ) {
-  const thread = await app.open(title, files);
+  const thread = await app.open(layout ? `${title}-${layout}` : title, files, layout);
   try {
     await run(thread);
+  } catch (error) {
+    // The page as an assistive tool reads it, to see what a layout offered instead.
+    console.log(`${title} (${thread.layout})\n${await thread.page.locator("body").ariaSnapshot().catch(() => "")}`);
+    throw error;
   } finally {
     await thread.page.close();
   }
 }
 
-test("Follow pauses on the agent's file read and resumes", () =>
+/** Every plugin surface works on desktop, on a folded phone and on an unfolded one. */
+const surfaceLayouts = ["desktop", "compact", "expanded"] as const satisfies Layout[];
+
+/** A tap with touch, a click otherwise. */
+const press = (layout: Layout, target: Locator) =>
+  layout === "desktop" ? target.click() : target.tap();
+
+/** With touch, a plugin's own controls are at least 44 px, and its surface fits its host box. */
+async function expectTouchReady(layout: Layout, surface: Locator, controls: Locator[]) {
+  if (layout === "desktop") return;
+  for (const control of controls) {
+    const box = await control.boundingBox();
+    expect(box, String(control)).not.toBeNull();
+    expect(Math.round(box!.height), String(control)).toBeGreaterThanOrEqual(44);
+    expect(Math.round(box!.width), String(control)).toBeGreaterThanOrEqual(44);
+  }
+  // The surface fits the box the host gives it, without scrolling sideways. Where that box sits is
+  // the host's layout.
+  const fit = await surface.evaluate((node) => ({
+    width: node.getBoundingClientRect().width,
+    // A modal dialog sits in the top layer, over the whole window.
+    host: node.matches(":modal") ? window.innerWidth : node.parentElement!.getBoundingClientRect().width,
+    scrollWidth: node.scrollWidth,
+    clientWidth: node.clientWidth,
+  }));
+  expect(Math.round(fit.width), JSON.stringify(fit)).toBeLessThanOrEqual(Math.round(fit.host));
+  expect(fit.scrollWidth, JSON.stringify(fit)).toBeLessThanOrEqual(fit.clientWidth + 1);
+}
+
+test.each(surfaceLayouts)("Follow pauses on the agent's file read and resumes (%s)", (layout) =>
   withT3(
     "follow",
     async ({ page }) => {
-      await page.getByRole("button", { name: "Toggle right panel" }).click();
-      await page.getByRole("button", { name: "Follow", exact: true }).click();
+      await press(layout, page.getByRole("button", { name: "Toggle right panel" }));
+      await press(layout, page.getByRole("button", { name: "Follow", exact: true }));
       const panel = page.getByTestId("federated-follow-panel");
-      await panel.getByRole("button", { name: /Read .*notes\.ts/ }).click();
+      const read = panel.getByRole("button", { name: /Read .*notes\.ts/ });
+      await expectTouchReady(layout, panel, [read]);
+      await press(layout, read);
       await panel.getByRole("region", { name: /notes\.ts/ }).waitFor();
-      await panel.getByRole("button", { name: "Resume" }).click();
+      await press(layout, panel.getByRole("button", { name: "Resume" }));
       await panel.getByTestId("follow-status").filter({ hasText: "Following" }).waitFor();
     },
     { "notes.ts": "export const note = 22;" },
+    layout,
   ));
 
 test("Managed GitHub CLI answers an agent's gh reads and refuses to poll", () =>
@@ -47,7 +85,7 @@ test("Managed GitHub CLI answers an agent's gh reads and refuses to poll", () =>
     await page.getByText("Do not poll GitHub from a shell.").first().waitFor();
   }));
 
-test("Linked items searches, filters and keeps a saved order", () =>
+test.each(surfaceLayouts)("Linked items searches, filters and keeps a saved order (%s)", (layout) =>
   withT3("linked-items", async (thread) => {
     const { page, scope } = thread;
     for (const [repository, number] of [["demo/app", 12], ["demo/zebra", 2], ["demo/lib", 14]] as const)
@@ -63,12 +101,18 @@ test("Linked items searches, filters and keeps a saved order", () =>
       });
     await page.evaluate(() => localStorage.setItem("t3code.linkedPullRequestsSort", '"repository"'));
     await page.reload();
-    await page.getByRole("button", { name: "Toggle right panel" }).click();
-    await page.getByRole("button", { name: /^Linked items/ }).click();
+    await press(layout, page.getByRole("button", { name: "Toggle right panel" }));
+    await press(layout, page.getByRole("button", { name: /^Linked items/ }));
     const panel = page.getByTestId("linked-items-plugin");
-    await panel.getByRole("button", { name: "Sort and filter linked items" }).click();
+    const options = panel.getByRole("button", { name: "Sort and filter linked items" });
+    // Touch has no Escape key: the button that opened the options closes them.
+    const closeOptions = () =>
+      layout === "desktop" ? page.keyboard.press("Escape") : press(layout, options);
+    await expectTouchReady(layout, panel, [options, panel.getByRole("searchbox")]);
+    await press(layout, options);
+    await expectTouchReady(layout, panel, [panel.getByText("Repository", { exact: true })]);
     expect(await panel.getByRole("radio", { name: "Repository" }).isChecked()).toBe(true);
-    await page.keyboard.press("Escape");
+    await closeOptions();
     await panel.getByRole("radio", { name: "Repository" }).waitFor({ state: "hidden" });
     const numbers = () =>
       panel.locator('a[href*="/pull/"]:visible').evaluateAll((rows) =>
@@ -80,35 +124,81 @@ test("Linked items searches, filters and keeps a saved order", () =>
     await panel.getByRole("searchbox").fill("pr 1");
     await expect.poll(numbers).toEqual(["12", "14"]);
     await panel.getByText("2 of 3 linked").waitFor();
-    await panel.getByRole("button", { name: "Sort and filter linked items" }).click();
+    await press(layout, options);
     await panel.getByRole("radio", { name: "Default" }).check();
     await panel.getByRole("checkbox", { name: "Merged" }).check();
     await page.reload();
+    // A phone's panel is a sheet. Open it again if the reload closed it.
+    const toggle = page.getByRole("button", { name: "Toggle right panel" });
+    if (!(await panel.waitFor({ timeout: 5000 }).then(() => true, () => false))) {
+      await press(layout, toggle);
+      await press(layout, page.getByRole("button", { name: /^Linked items/ }));
+    }
     await panel.getByText("2 of 3 linked").waitFor();
     expect(await panel.getByRole("searchbox").inputValue()).toBe("pr 1");
-    await panel.getByRole("button", { name: "Sort and filter linked items" }).click();
+    await press(layout, options);
     expect(await panel.getByRole("radio", { name: "Default" }).isChecked()).toBe(true);
     expect(await panel.getByRole("checkbox", { name: "Merged" }).isChecked()).toBe(true);
     await panel.getByRole("radio", { name: "Repository" }).check();
-    await page.keyboard.press("Escape");
+    await closeOptions();
     await panel.getByRole("searchbox").fill("nothing");
     await panel.getByText("No matching linked items").waitFor();
     await expect.poll(numbers).toEqual([]);
-    await panel.getByRole("button", { name: "Clear filters" }).click();
+    const clear = panel.getByRole("button", { name: "Clear filters" });
+    await expectTouchReady(layout, panel, [clear]);
+    await press(layout, clear);
     await expect.poll(numbers).toEqual(["12", "14", "2"]);
-  }));
+  }, undefined, layout));
 
-test("PR Lens opens the selected file's diff from its map", () =>
+test.each(surfaceLayouts)("PR Lens opens the selected file's diff from its map (%s)", (layout) =>
   withT3("pr-lens", async ({ page, scope, workspaceRoot }) => {
     await review(page, scope.projectId, workspaceRoot);
-    await page.getByRole("button", { name: "Code", exact: true }).click();
-    await page.getByRole("button", { name: "Review layout" }).click();
-    await page.getByText("PR Lens", { exact: true }).click();
+    await press(layout, page.getByRole("button", { name: "Code", exact: true }));
+    await press(layout, page.getByRole("button", { name: "Review layout" }));
+    await press(layout, page.getByText("PR Lens", { exact: true }));
     const lens = page.getByRole("dialog", { name: "PR Lens workspace" });
-    await lens.getByRole("button", { name: /hello\.ts/ }).click();
-    await lens.getByRole("button", { name: "Open diff" }).click();
+    const file = lens.getByRole("button", { name: /hello\.ts/ });
+    await expectTouchReady(layout, lens, [
+      lens.getByRole("tab", { name: "Explore" }),
+      lens.getByRole("tab", { name: "Narrative" }),
+      lens.getByRole("button", { name: "Expand canvas" }),
+      file,
+    ]);
+    // The expanded canvas fills the screen, down to a folded phone's 320 px.
+    await press(layout, lens.getByRole("button", { name: "Expand canvas" }));
+    const canvas = await lens.evaluate((node) => ({
+      x: node.getBoundingClientRect().x,
+      width: node.getBoundingClientRect().width,
+      scrollWidth: node.scrollWidth,
+      clientWidth: node.clientWidth,
+      viewport: window.innerWidth,
+    }));
+    expect(canvas.x, JSON.stringify(canvas)).toBe(0);
+    expect(Math.round(canvas.width), JSON.stringify(canvas)).toBe(canvas.viewport);
+    expect(canvas.scrollWidth, JSON.stringify(canvas)).toBeLessThanOrEqual(canvas.clientWidth + 1);
+    await expectTouchReady(layout, lens, [file, lens.getByRole("button", { name: "Return to sidebar" })]);
+    await press(layout, lens.getByRole("button", { name: "Return to sidebar" }));
+    await press(layout, file);
+    const open = lens.getByRole("button", { name: "Open diff" });
+    await expectTouchReady(layout, lens, [open]);
+    await press(layout, open);
     await page.getByText("export const greeting = 'hello';", { exact: false }).first().waitFor();
-  }));
+    const back = lens.getByRole("button", { name: "Back to map" });
+    await expectTouchReady(layout, lens, [back]);
+    await press(layout, back);
+    // The review map and its diagrams, from the graph the pull request carries.
+    await press(layout, lens.getByRole("tab", { name: "Narrative" }));
+    await lens.getByRole("heading", { name: "Greeting flow" }).waitFor();
+    const diagram = lens.getByRole("region", { name: "Architecture diagram" });
+    await diagram.getByRole("img").waitFor();
+    await expectTouchReady(layout, lens, [
+      lens.getByRole("button", { name: "Fit to width" }),
+      lens.getByRole("button", { name: "Actual size" }),
+    ]);
+    await press(layout, lens.getByText("Source locations"));
+    await press(layout, lens.getByRole("button", { name: /hello\.ts/ }).last());
+    await page.getByText("export const greeting = 'hello';", { exact: false }).first().waitFor();
+  }, undefined, layout));
 
 test("CPA supplies the authenticated loopback model catalog", () =>
   withT3("cpa", async (thread) => {
