@@ -696,16 +696,21 @@ test.each(surfaceLayouts)("PR Lens Explore lists the indexed relationships it dr
       await press(layout, page.getByText("PR Lens", { exact: true }));
       const lens = page.getByRole("dialog", { name: "PR Lens workspace" });
       await press(layout, lens.getByRole("button", { name: /hello\.ts/ }));
+      // The code search plugin indexes the project, then the changed file lists its symbols.
+      const symbol = lens.getByRole("button", { name: /^greet function/ });
+      await symbol.waitFor({ timeout: 60_000 });
+      await press(layout, symbol);
+      await press(layout, lens.getByRole("group", { name: "Relationship direction" }).getByRole("button", { name: "Callers" }));
       await lens.getByRole("region", { name: "Symbol relationship graph" }).waitFor({ timeout: 60_000 });
       const relationships = lens.getByText(/^Relationships \(\d+\)$/);
       await expectTouchReady(layout, lens, [relationships]);
       await press(layout, relationships);
-      // The arrow's tooltip, readable without a pointer that hovers.
-      await lens.getByText("greeting → show").waitFor();
+      // The arrow's tooltip, readable without a pointer that hovers. The tooltip itself is never shown.
+      await lens.getByRole("listitem").filter({ hasText: "show → greet" }).filter({ hasText: "calls" }).waitFor();
     },
     {
-      "hello.ts": "export const greeting = 'hello';\n",
-      "show.ts": "import { greeting } from './hello';\nexport function show() {\n  return greeting;\n}\n",
+      "hello.ts": "export function greet() {\n  return 'hello';\n}\n",
+      "show.ts": "import { greet } from './hello';\nexport function show() {\n  return greet();\n}\n",
     },
     layout,
   ));

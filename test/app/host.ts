@@ -57,6 +57,9 @@ export const layouts = {
 } satisfies Record<string, BrowserContextOptions>;
 export type Layout = keyof typeof layouts;
 
+/** The publisher's plugin that indexes projects for code search, as PR Lens Explore uses it. */
+const codeSearchPlugin = "tracedecay/workspace";
+
 type Plugin = { pluginId: string; kind: string; url: string; slug: string; sha256: string; archives?: object };
 
 export async function start() {
@@ -133,10 +136,16 @@ export async function start() {
     for (const { pluginId, kind, url, slug, sha256, archives } of registry.plugins) {
       const path = resolve("out", url);
       if (archives) {
-        // Built and tested by its publisher, maybe for an older T3 Code. It must not hold back the plugins built here.
-        await cli("plugins", "feature", "stage", dirname(path), "--manifest-sha256", sha256).catch((error) =>
-          console.log(`::warning::This T3 Code cannot install ${pluginId}: ${error.stderr || error}`),
+        // Built by its publisher, maybe for an older T3 Code. A refusal must not hold back the plugins
+        // built here, but it runs beside them when it installs, and serves code search to PR Lens.
+        const enabled = await cli("plugins", "feature", "enable", dirname(path), "--manifest-sha256", sha256).then(
+          () => true,
+          (error) => {
+            console.log(`::warning::This T3 Code cannot install ${pluginId}: ${error.stderr || error}`);
+            return false;
+          },
         );
+        if (enabled && pluginId === codeSearchPlugin) env.T3CODE_PROJECT_CODE_PLUGIN = pluginId;
         continue;
       }
       if (url.endsWith("/federation-artifacts.json")) {
