@@ -1,5 +1,14 @@
-import { definePlugin, featureVersions } from "../../rslib.shared.ts";
-import { release } from "./src/release.ts";
+import { definePlugin, featureVersions, loadApi } from "../../rslib.shared.ts";
+import { release as base } from "./src/release.ts";
+
+const { defineFeatureSkillPack } = await loadApi("feature-skill-pack");
+const pack = defineFeatureSkillPack({ prefix: "foreman" });
+const release = {
+  ...base,
+  ...featureVersions,
+  skillPack: pack.skillPack,
+  operations: [...base.operations, pack.operation],
+};
 
 const variants = ["arm64", "x64"].flatMap((architecture) =>
   [{ platform: "darwin" }, { platform: "linux", libc: "glibc" }, { platform: "win32" }].map(
@@ -7,7 +16,7 @@ const variants = ["arm64", "x64"].flatMap((architecture) =>
       ...target,
       architecture,
       files: "files",
-      release: { ...release, ...featureVersions },
+      release,
     }),
   ),
 );

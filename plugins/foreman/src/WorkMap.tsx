@@ -15,6 +15,7 @@ import {
   findTask,
   findWave,
   matches,
+  stateLabel,
   statuses,
   statusLabel,
   tasksIn,
@@ -23,7 +24,7 @@ import {
   type Status,
 } from "./board.ts";
 import type { Board, Task } from "./model.ts";
-import { Icon, IconButton, paged, Pager, stateLabel } from "./parts.tsx";
+import { Icon, IconButton, paged, Pager, StateMark } from "./parts.tsx";
 import { TaskDetail, type Commands } from "./TaskDetail.tsx";
 import css from "./foreman.module.css";
 
@@ -199,10 +200,20 @@ export function WorkMap(
   const center = centerId === undefined ? undefined : findTask(board, centerId);
 
   const [view, setView] = useState(home);
+  const chosenWave = center ? undefined : wave?.id;
   const stage = useRef<HTMLDivElement>(null);
   const scene = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; x: number; y: number }>(undefined);
   const [query, setQuery] = useState("");
+  // On a narrow page the waves are a strip that scrolls sideways, and the chosen one can start outside it.
+  useLayoutEffect(() => {
+    const node = scene.current?.querySelector<HTMLElement>(
+      `[data-node="wave:${CSS.escape(chosenWave ?? "")}"]`,
+    );
+    const strip = node?.parentElement;
+    if (node && strip && strip.scrollWidth > strip.clientWidth)
+      strip.scrollLeft = node.offsetLeft - (strip.clientWidth - node.offsetWidth) / 2;
+  }, [chosenWave]);
 
   const pan = (next: typeof home) => {
     const width = scene.current?.offsetWidth ?? 0;
@@ -302,10 +313,7 @@ export function WorkMap(
       onClick={() => onFocus({ kind: "task", id: task.id })}
     >
       <span className={css.nodeTop}>
-        <span className={css.kind}>
-          <Icon name={task.status} />
-          {stateLabel(board, task)}
-        </span>
+        <StateMark className={css.kind} board={board} task={task} />
         <span className={css.mono}>{task.id}</span>
       </span>
       <b>{task.title}</b>

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFeatureClient, type FeatureProjectScope } from "t3_api/feature-client";
 import type { PluginPageProps, UiPlugin } from "t3_api/ui";
-import { Coordinator } from "./Coordinator.tsx";
 import { Foreman } from "./Foreman.tsx";
+import { planWithForeman, runForeman } from "./commands.ts";
 import { handoff } from "./coordinator.ts";
 import type { Action, Board, Snapshot } from "./model.ts";
 import { board, change } from "./operations.ts";
@@ -141,17 +141,18 @@ export const uiPlugin = {
   ...identity,
   target: "web",
   contributions: [
-    { localId: "start", kind: "toolbar", Component: Coordinator },
     { localId: "map", kind: "navigation.page", Component: Page },
     {
       localId: "coordinate",
       kind: "command",
-      available: ({ composer }) =>
-        !!composer?.projectId && !!composer.threadId && !composer.isRunning,
-      async execute({ actions }) {
-        if (!(await actions?.startTurn({ text: handoff() })))
-          throw new Error("Foreman could not start a coordinator.");
-      },
+      available: ({ composer }) => !!composer?.projectId,
+      execute: ({ composer, actions }) => runForeman(composer, actions),
+    },
+    {
+      localId: "plan",
+      kind: "command",
+      available: ({ composer }) => !!composer?.projectId,
+      execute: ({ composer, actions }) => planWithForeman(composer, actions),
     },
   ],
 } satisfies UiPlugin;

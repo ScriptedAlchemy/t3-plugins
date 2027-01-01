@@ -302,7 +302,7 @@ export function DispatchForm(props: Common & { readonly onReserved: (task: Task)
       <p className={css.empty}>
         {lost}
         {board.paused
-          ? "Dispatch is paused. Resume it to reserve work."
+          ? "New work is paused. Resume it to reserve a launch."
           : "No task is ready. Tasks need verified prerequisites, verified earlier waves and a free worker slot."}
       </p>
     );

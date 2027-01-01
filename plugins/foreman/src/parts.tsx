@@ -1,9 +1,8 @@
 import { useState, type ReactNode } from "react";
 
-import { blockers, localTime, statusLabel } from "./board.ts";
+import { localTime, stateLabel } from "./board.ts";
 import type { Board, Task } from "./model.ts";
 import { release } from "./release.ts";
-import { ready } from "./rules.ts";
 import css from "./foreman.module.css";
 
 const paths = {
@@ -62,22 +61,33 @@ export function IconButton(props: {
   );
 }
 
-export function stateLabel(board: Board, task: Task) {
-  if (task.status !== "waiting") return statusLabel[task.status];
-  if (ready(board, task, new Date().toISOString())) return "Ready";
-  return blockers(board, task).any ? "Blocked" : "Held";
+/** A task someone can start now gets its own sign, apart from one that waits. */
+export function StateMark(props: {
+  readonly className: string | undefined;
+  readonly board: Board;
+  readonly task: Task;
+}) {
+  const label = stateLabel(props.board, props.task);
+  const ready = label === "Ready";
+  return (
+    <span
+      className={props.className}
+      data-status={props.task.status}
+      data-ready={ready || undefined}
+    >
+      <Icon name={ready ? "play" : props.task.status} />
+      {label}
+    </span>
+  );
 }
 
 export const State = ({ board, task }: { readonly board: Board; readonly task: Task }) => (
-  <span className={css.state} data-status={task.status}>
-    <Icon name={task.status} />
-    {stateLabel(board, task)}
-  </span>
+  <StateMark className={css.state} board={board} task={task} />
 );
 
-export const Time = ({ iso }: { readonly iso: string }) => (
-  <time dateTime={iso} title={iso}>
-    {localTime(iso)}
+export const Time = ({ iso, only }: { readonly iso: string; readonly only?: "time" }) => (
+  <time dateTime={iso} title={localTime(iso)}>
+    {localTime(iso, only)}
   </time>
 );
 
@@ -122,13 +132,10 @@ export function paged<Item>(items: readonly Item[], wanted: number, size: number
   return { page, shown: items.slice(page * size, (page + 1) * size) };
 }
 
-const coordinate = release.contributions.find((entry) => entry.kind === "command")?.title;
+const runTitle = release.contributions.find(({ localId }) => localId === "coordinate")?.title;
 
-export function Handoff(props: {
-  readonly label: string;
-  readonly text: string;
-  readonly children: ReactNode;
-}) {
+/** A short message to send in a thread. T3 gives the agent the instructions behind it. */
+export function Prompt(props: { readonly text: string; readonly children: ReactNode }) {
   const [result, setResult] = useState<{ readonly text: string; readonly copied: boolean }>();
   const current = result?.text === props.text ? result : undefined;
   const copy = async () => {
@@ -140,28 +147,25 @@ export function Handoff(props: {
     }
   };
   return (
-    <div className={css.handoff}>
-      <div className={css.line}>
-        <p>{props.children}</p>
-        <button type="button" className={css.primary} onClick={() => void copy()}>
+    <div className={css.prompt}>
+      <p>{props.children}</p>
+      <div className={css.send}>
+        <code>{props.text.trim()}</code>
+        <button type="button" className={css.button} onClick={() => void copy()}>
           <Icon name={current?.copied ? "accepted" : "copy"} />
-          {props.label}
+          {current?.copied ? "Copied" : "Copy"}
         </button>
       </div>
-      <p className={css.hint}>
-        To launch and schedule from a thread in this project, open it and run <b>{coordinate}</b>{" "}
-        from the command palette.
-      </p>
       <span role="status" className={css.hint}>
-        {current &&
-          (current.copied
-            ? "Copied. Paste it into a T3 thread."
-            : "Copy failed. Select the text below.")}
+        {current?.copied === false && "Copy failed. Select the message instead."}
       </span>
-      <details key={String(current?.copied === false)} open={current?.copied === false}>
-        <summary>Preview handoff</summary>
-        <textarea readOnly rows={7} value={props.text} aria-label="Handoff text" />
-      </details>
     </div>
   );
 }
+
+export const RunHint = () => (
+  <>
+    Open a thread in this project and choose <b>{runTitle}</b> from the command palette, or send
+    this:
+  </>
+);

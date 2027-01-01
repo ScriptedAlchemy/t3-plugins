@@ -41,6 +41,27 @@ async function api(thread: Thread) {
           input: {},
         })
       ).value,
+    show: async (screenId: string, parameters = {}) =>
+      (
+        await rpc(thread, "plugins.invoke", {
+          ...target,
+          requestId: randomUUID(),
+          operationId: "screen",
+          operationVersion: "1",
+          input: { screenId, parameters },
+        })
+      ).value,
+    press: (commandName: string, parameters: object, more = {}) =>
+      rpc(thread, "plugins.command", {
+        ...target,
+        requestId: randomUUID(),
+        domainId: "work",
+        commandName,
+        commandVersion: "1",
+        commandId: randomUUID(),
+        input: { screenId: "task", parameters },
+        ...more,
+      }),
     edit: (revision: number, action: object, commandId = randomUUID()) =>
       rpc(thread, "plugins.command", {
         ...target,
@@ -62,16 +83,21 @@ test("Foreman agent discovers the tools and records a disabled T3 schedule", asy
     await page.getByText("ACP fixture replied", { exact: true }).first().waitFor();
     await page.keyboard.press("ControlOrMeta+k");
     const palette = page.getByRole("dialog", { name: "Command palette" });
-    await palette.getByRole("combobox").fill("Foreman");
-    await palette.getByRole("option", { name: /Run coordinator in this thread/ }).click();
-    await page
-      .getByText(/Coordinate the current project/)
+    await palette.getByRole("combobox").fill("Run Foreman");
+    await palette
+      .getByRole("option", { name: /Run Foreman/ })
       .first()
-      .waitFor();
+      .click();
+    // In the thread itself, since an unsent draft shows the same words.
+    const chat = page.getByRole("region", { name: "Conversation" });
+    await chat.getByText(/Start the next ready work/).waitFor();
     await page
       .getByText(/Foreman agent verified|^Error: /)
       .first()
       .waitFor({ timeout: 25_000 });
+    // The thread shows the request, never the instructions behind it.
+    expect(await page.getByText(/t3_p_t3__foreman_|claimSchedule|commandId/).count()).toBe(0);
+    expect(await chat.getByText("foreman:run").count()).toBe(1);
     const { read } = await api(thread);
     const { board } = await read();
     expect(board.tasks[0]).toMatchObject({
@@ -131,10 +157,13 @@ test.each(["desktop", "compact", "expanded"] as const)(
       await search.press("Enter");
       await button("Trace dependencies").click();
       await button("Back to waves").click();
-      await button("Zoom in").click();
-      await map.getByText("115%").waitFor();
-      await button("Fit map").click();
-      await map.getByText("100%").first().waitFor();
+      // The narrow map is one column, so it has nothing to zoom.
+      if (layout !== "compact") {
+        await button("Zoom in").click();
+        await map.getByText("115%").waitFor();
+        await button("Fit map").click();
+        await map.getByText("100%").first().waitFor();
+      }
       await button("List").click();
       await button(/T1.*Check remote/).click();
       await button("Reserve launch").click();
@@ -224,6 +253,74 @@ test("an agent cannot redirect a pending edit or dispatch in the browser", async
     expect(await select.inputValue()).toBe("");
     expect(await form.getByRole("button", { name: "Reserve launch" }).isDisabled()).toBe(true);
     expect((await read()).board.tasks[0].status).toBe("waiting");
+  } finally {
+    await page.close();
+  }
+});
+
+test("Foreman stays out of the chat until someone asks for it", async () => {
+  const thread = await app.open("foreman-composer");
+  const { page } = thread;
+  page.setDefaultTimeout(7_000);
+  const choose = async (name: string) => {
+    await page.keyboard.press("ControlOrMeta+k");
+    const palette = page.getByRole("dialog", { name: "Command palette" });
+    await palette.getByRole("combobox").fill(name);
+    await palette
+      .getByRole("option", { name: new RegExp(name) })
+      .first()
+      .click();
+    await palette.waitFor({ state: "detached" });
+  };
+  try {
+    await page.getByText("ACP fixture replied", { exact: true }).first().waitFor();
+    // Thread details lists the board. Nothing sits by the message box.
+    expect(await page.getByRole("button", { name: /Run Foreman/ }).count()).toBe(0);
+    const composer = page.locator('[contenteditable="true"]').first();
+    await composer.click();
+    await page.keyboard.type("Ship the release");
+    await choose("Plan with Foreman");
+    await expect.poll(() => composer.innerText()).toMatch(/foreman:plan\s+Ship the release/);
+    expect(await page.getByText("ACP fixture replied", { exact: true }).count()).toBe(1);
+  } catch (error) {
+    console.log((await page.locator("body").ariaSnapshot()).slice(-3500));
+    throw error;
+  } finally {
+    await page.close();
+  }
+});
+
+test("a phone screen and the web page share one board", async () => {
+  const thread = await app.open("foreman-phone");
+  const { page } = thread;
+  try {
+    const { featurePlugins } = await rpc(thread, "server.getConfig", {});
+    const { screens } = featurePlugins.find(
+      (entry: { pluginId: string }) => entry.pluginId === "t3/foreman",
+    );
+    // Phones list only a screen with a placement. Without one they cannot open the plugin.
+    expect(screens.find((screen: { localId: string }) => screen.localId === "map")).toMatchObject({
+      title: "Foreman",
+      placements: ["sidebar"],
+    });
+    const { show, press, read } = await api(thread);
+    expect(JSON.stringify(await show("map"))).toContain("Nothing planned yet");
+    const task = { title: "From a phone", owner: "Ada", brief: "Check it" };
+    const added = await press("act", { do: "task", newWave: "First", ...task });
+    expect(added.value).toEqual({ message: "Task added.", close: true });
+    await open(thread);
+    await page.getByText("From a phone").first().waitFor();
+    await press("act", { do: "dispatch", task: "T1", attempt: "0" });
+    await page.getByText("1 launch is unconfirmed").waitFor();
+    await expect(press("act", { do: "link", task: "T1", attempt: "1" })).rejects.toThrow(
+      /Fill in T3 task ID/,
+    );
+    // The host asks first, so a call that does not say it was confirmed is refused.
+    const swap = { task: "T1", attempt: "1", owner: "Bo", reason: "No answer" };
+    await expect(press("replace", swap)).rejects.toThrow();
+    expect((await read()).board.tasks[0]).toMatchObject({ owner: "Ada", status: "unconfirmed" });
+    await press("replace", swap, { confirmed: true });
+    expect((await read()).board.tasks[0]).toMatchObject({ owner: "Bo", status: "waiting" });
   } finally {
     await page.close();
   }

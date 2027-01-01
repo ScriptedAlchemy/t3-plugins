@@ -1,4 +1,5 @@
 import type { Board, Task, Wave } from "./model.ts";
+import { ready } from "./rules.ts";
 
 export type Status = Task["status"];
 export const statuses = ["accepted", "running", "review", "unconfirmed", "waiting"] as const;
@@ -35,7 +36,22 @@ export function blockers(board: Board, task: Task) {
   const earlier = open.filter(
     (other) => order.indexOf(other.waveId) < position && !needs.includes(other),
   );
-  return { needs, earlier, any: needs.length + earlier.length > 0 };
+  return { needs, earlier };
+}
+
+/** The same words on the map, the list and the phone, so a state never has two names. */
+export const stateLabel = (board: Board, task: Task, now = new Date().toISOString()) =>
+  task.status === "waiting" && ready(board, task, now) ? "Ready" : statusLabel[task.status];
+
+export function waitingReason(board: Board, task: Task, starts: (iso: string) => string) {
+  const { needs, earlier } = blockers(board, task);
+  if (board.paused) return "New work is paused.";
+  if (needs.length) return `Waiting for ${needs.map(({ id }) => id).join(", ")} to be verified.`;
+  if (earlier.length)
+    return `Waiting for ${earlier.length} ${earlier.length === 1 ? "task" : "tasks"} in earlier waves to be verified.`;
+  if (board.at && Date.parse(board.at) > Date.now())
+    return `The program starts ${starts(board.at)}.`;
+  return "All worker slots are in use. Unconfirmed launches also hold a slot.";
 }
 
 export const dependents = (board: Board, id: string) =>
@@ -59,9 +75,12 @@ export function nextId(prefix: string, items: readonly { readonly id: string }[]
   return `${prefix}${Math.max(0, ...used.filter(Number.isSafeInteger)) + 1}`;
 }
 
-export function localTime(iso: string) {
+export function localTime(iso: string, only?: "time") {
   const date = new Date(iso);
   return Number.isNaN(date.valueOf())
     ? iso
-    : date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+    : date.toLocaleString(undefined, {
+        ...(only ? {} : { dateStyle: "medium" as const }),
+        timeStyle: "short",
+      });
 }

@@ -101,10 +101,14 @@ for await (const line of createInterface({ input: process.stdin })) {
         },
       });
     }
-    const coordinate = project.endsWith("/foreman-agent") &&
-      JSON.stringify(params.prompt).includes("Coordinate the current project's Foreman program");
-    const text = coordinate
-      ? await exerciseForeman(servers).catch(error => String(error))
+    // T3 expands the skill mention, so the agent gets a path to read instead of the whole text.
+    const skill = project.endsWith("/foreman-agent")
+      ? /^foreman skill: run\n<foreman>: (.+)$/m.exec(
+          params.prompt.map((part: { text?: string }) => part.text ?? "").join("\n"),
+        )?.[1]
+      : undefined;
+    const text = skill
+      ? await exerciseForeman(servers, skill).catch(error => String(error))
       : project.endsWith("/managed-gh")
       ? ["12", "12 --watch"].map((args) => spawnSync(`gh pr checks ${args}`, { shell: true, encoding: "utf8" }).stderr).join("\n")
       : "ACP fixture replied";

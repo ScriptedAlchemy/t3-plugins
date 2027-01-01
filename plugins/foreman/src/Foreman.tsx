@@ -13,14 +13,16 @@ import {
   type Status,
 } from "./board.ts";
 import { DispatchForm, ProgramForm, ScheduleForm, TaskForm, WaveForm } from "./forms.tsx";
+import { planPrefix } from "./coordinator.ts";
 import type { Board, Task } from "./model.ts";
 import {
   Claim,
-  Handoff,
   Icon,
   IconButton,
   paged,
   Pager,
+  Prompt,
+  RunHint,
   State,
   Time,
   type IconName,
@@ -94,6 +96,7 @@ function Rows(
               <button
                 type="button"
                 className={css.row}
+                data-by={props.byOwner ? "owner" : "title"}
                 aria-expanded={open}
                 onClick={() => setOpenId(open ? undefined : task.id)}
               >
@@ -202,6 +205,13 @@ function Legend(props: {
   );
 }
 
+const day = (iso: string) => {
+  const date = new Date(iso);
+  return Number.isNaN(date.valueOf())
+    ? iso
+    : date.toLocaleDateString(undefined, { dateStyle: "full" });
+};
+
 function History(props: {
   readonly board: Board;
   readonly taskId: string | undefined;
@@ -224,14 +234,22 @@ function History(props: {
         </div>
       )}
       {!events.length && <p className={css.empty}>No events yet.</p>}
-      <ol className={css.events}>
-        {shown.map((entry, index) => (
-          <li key={events.length - page * 20 - index}>
-            <Time iso={entry.at} />
-            <span className={css.prose}>{entry.message}</span>
-          </li>
-        ))}
-      </ol>
+      {[...Map.groupBy(shown, ({ at }) => day(at))].map(([date, entries]) => (
+        <section key={date} aria-label={date}>
+          <h3 className={css.day}>{date}</h3>
+          <ol className={css.events}>
+            {entries.map((entry, index) => (
+              <li key={index}>
+                <Time iso={entry.at} only="time" />
+                <div>
+                  <b>{(entry.taskId && findTask(board, entry.taskId)?.title) || board.title}</b>
+                  <span className={css.prose}>{entry.message}</span>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
       <Pager page={page} size={20} total={events.length} onPage={setPage} />
     </section>
   );
@@ -286,6 +304,7 @@ export function Foreman(props: ForemanProps) {
 
   const verified = withStatus(board.tasks, "accepted").length;
   const lost = withStatus(board.tasks, "unconfirmed");
+  const [firstLost] = lost;
   const used = lost.length + withStatus(board.tasks, "running").length;
   const future = board.at !== null && Date.parse(board.at) > Date.now();
   const active = board.tasks.filter(isOpen);
@@ -300,94 +319,90 @@ export function Foreman(props: ForemanProps) {
   const navigation = { onMap: showOnMap, onHistory: showHistory };
   const common = { board, busy, apply };
   const coordinator = (
-    <Handoff label="Copy coordinator handoff" text={handoff()}>
-      Give this to the T3 agent that coordinates the program. Foreman records decisions. That agent
-      launches threads and schedules in T3.
-    </Handoff>
+    <Prompt text={handoff()}>
+      <RunHint />
+    </Prompt>
   );
+  const planned = board.tasks.length > 0;
 
   return (
     <div className={css.root}>
       <header className={css.head}>
         <div className={css.brand}>
           <Icon name="mark" />
-          Foreman
+          <h1>{board.title}</h1>
+          <IconButton label="Edit program" icon="edit" onClick={() => open({ kind: "program" })} />
         </div>
-        <div className={css.ops}>
-          <button
-            type="button"
-            className={css.button}
-            aria-label={board.paused ? "Resume dispatch" : "Pause dispatch"}
-            disabled={busy}
-            onClick={() => void apply({ type: "pause", paused: !board.paused })}
-          >
-            <Icon name={board.paused ? "play" : "pause"} />
-            {board.paused ? "Resume" : "Pause"}
-          </button>
-          <button
-            type="button"
-            className={css.button}
-            disabled={!board.waves.length}
-            onClick={() =>
-              open({
-                kind: "task",
-                waveId: focus.kind === "wave" ? focus.id : currentWave(board)?.id,
-              })
-            }
-          >
-            <Icon name="plus" />
-            Add task
-          </button>
-          <button
-            type="button"
-            className={css.primary}
-            disabled={!board.tasks.length}
-            onClick={() => open({ kind: "dispatch" })}
-          >
-            Dispatch
-          </button>
-        </div>
-      </header>
-
-      <div className={css.hero}>
-        <div>
-          <h1>
-            {board.title}{" "}
-            <IconButton
-              label="Edit program"
-              icon="edit"
-              onClick={() => open({ kind: "program" })}
-            />
-          </h1>
-          <div className={css.facts}>
-            <span className={board.paused ? css.gold : css.teal}>
-              {board.paused
-                ? "Dispatch paused"
-                : future
-                  ? "Waiting for start time"
-                  : "Dispatch open"}
-            </span>
-            <span>
-              {verified} of {board.tasks.length} verified
-            </span>
-            {board.at && (
-              <span>
-                {future ? "Starts" : "Start time"} <Time iso={board.at} />
-                {!board.scheduleReceipt && " · no receipt recorded"}
-              </span>
+        {board.waves.length > 0 && (
+          <div className={css.ops}>
+            <button
+              type="button"
+              className={css.button}
+              aria-label={board.paused ? "Resume dispatch" : "Pause dispatch"}
+              disabled={busy}
+              onClick={() => void apply({ type: "pause", paused: !board.paused })}
+            >
+              <Icon name={board.paused ? "play" : "pause"} />
+              {board.paused ? "Resume" : "Pause"}
+            </button>
+            <button
+              type="button"
+              className={css.button}
+              onClick={() =>
+                open({
+                  kind: "task",
+                  waveId: focus.kind === "wave" ? focus.id : currentWave(board)?.id,
+                })
+              }
+            >
+              <Icon name="plus" />
+              Add task
+            </button>
+            {planned && (
+              <button
+                type="button"
+                className={css.primary}
+                onClick={() => open({ kind: "dispatch" })}
+              >
+                Dispatch
+              </button>
             )}
           </div>
-        </div>
-        <div className={css.capacity}>
-          <span>
-            Worker slots{" "}
-            <b>
-              {used}/{board.capacity}
-            </b>
+        )}
+      </header>
+
+      {planned && (
+        <div className={css.facts}>
+          <span className={board.paused ? css.gold : css.teal}>
+            {board.paused ? "New work paused" : future ? "Waiting for start time" : "Open for work"}
           </span>
-          <meter min={0} max={board.capacity} value={used} aria-label="Worker slots in use" />
+          <span>
+            <b>{verified}</b> of {board.tasks.length} verified
+          </span>
+          <span className={css.capacity}>
+            <meter min={0} max={board.capacity} value={used} aria-label="Worker slots in use" />
+            <span>
+              <b>{used}</b> of {board.capacity} slots in use
+            </span>
+          </span>
+          {board.at && (
+            <span>
+              {future ? "Starts" : "Start time"} <Time iso={board.at} />
+              {!board.scheduleReceipt && " · not scheduled in T3"}
+            </span>
+          )}
         </div>
-      </div>
+      )}
+
+      {firstLost && (
+        <button type="button" className={css.attention} onClick={() => showOnMap(firstLost.id)}>
+          <Icon name="unconfirmed" />
+          <span>
+            {lost.length} {lost.length === 1 ? "launch is" : "launches are"} unconfirmed
+          </span>
+          <Icon name="right" />
+        </button>
+      )}
 
       {drawer && (
         <section
@@ -417,41 +432,43 @@ export function Foreman(props: ForemanProps) {
         </section>
       )}
 
-      <nav className={css.tabs} aria-label="Foreman views">
-        {tabs.map(([name, icon]) => (
-          <button
-            key={name}
-            type="button"
-            aria-current={tab === name ? "page" : undefined}
-            onClick={() => {
-              setHistoryTask(undefined);
-              setTab(name);
-            }}
-          >
-            <Icon name={icon} />
-            {name}
-          </button>
-        ))}
-        {lost[0] && (
-          <button
-            type="button"
-            className={css.attention}
-            onClick={() => lost[0] && showOnMap(lost[0].id)}
-          >
-            <Icon name="unconfirmed" />
-            {lost.length} unconfirmed
-          </button>
-        )}
-      </nav>
+      {board.waves.length > 0 && (
+        <nav className={css.tabs} aria-label="Foreman views">
+          {tabs.map(([name, icon]) => (
+            <button
+              key={name}
+              type="button"
+              aria-current={tab === name ? "page" : undefined}
+              onClick={() => {
+                setHistoryTask(undefined);
+                setTab(name);
+              }}
+            >
+              <Icon name={icon} />
+              {name}
+            </button>
+          ))}
+        </nav>
+      )}
 
-      {tab === "Map" && !board.waves.length && !drawer && (
-        <section className={css.panel} aria-label="Set up program">
-          <h2>Set up the program</h2>
-          <p className={css.hint}>Name it and choose how many workers may run at once.</p>
-          <ProgramForm {...common} />
-          <h2>Add the first wave</h2>
-          <p className={css.hint}>A wave is a stage of work. Tasks go inside it.</p>
-          <WaveForm {...common} />
+      {!board.waves.length && !drawer && (
+        <section className={css.start} aria-label="Set up program">
+          <Icon name="map" />
+          <h2>Nothing planned yet</h2>
+          <p>
+            Foreman splits a goal into tasks, runs a few agents at a time and holds every result
+            until someone reviews it.
+          </p>
+          <div className={css.panel}>
+            <h2>Ask an agent to plan it</h2>
+            <Prompt text={`${planPrefix}Describe what you want done`}>
+              Send this in a thread. The agent adds waves and tasks here without starting them.
+            </Prompt>
+          </div>
+          <div className={css.panel}>
+            <h2>Or start it yourself</h2>
+            <WaveForm {...common} />
+          </div>
         </section>
       )}
       {tab === "Map" && board.waves.length > 0 && (

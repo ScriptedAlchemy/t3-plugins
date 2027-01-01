@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from "react";
 
-import { blockers, dependents, downstreamCount, findWave, localTime } from "./board.ts";
+import { dependents, downstreamCount, findWave, localTime, waitingReason } from "./board.ts";
 import { ActionForm, Field, OwnerField, read, TaskForm, useDraft, type Apply } from "./forms.tsx";
 import type { Board, Task } from "./model.ts";
-import { Claim, Handoff, Icon, State, Time } from "./parts.tsx";
+import { Claim, Icon, Prompt, RunHint, State, Time } from "./parts.tsx";
 import { ready } from "./rules.ts";
 import css from "./foreman.module.css";
 
@@ -13,17 +13,6 @@ export type Commands = {
   readonly apply: Apply;
   readonly handoff: (task?: Task) => string;
 };
-
-function waitingReason(board: Board, task: Task) {
-  const { needs, earlier } = blockers(board, task);
-  if (board.paused) return "Dispatch is paused for this program.";
-  if (needs.length) return `Waiting for ${needs.map(({ id }) => id).join(", ")} to be verified.`;
-  if (earlier.length)
-    return `Waiting for ${earlier.length} ${earlier.length === 1 ? "task" : "tasks"} in earlier waves to be verified.`;
-  if (board.at && Date.parse(board.at) > Date.now())
-    return `The program starts ${localTime(board.at)}.`;
-  return "All worker slots are in use. Unconfirmed launches also hold a slot.";
-}
 
 const Evidence = ({ text }: { readonly text: string }) => (
   <>
@@ -84,8 +73,8 @@ function Step(props: Commands & { readonly task: Task }) {
         <div className={css.actionbar}>
           <p>
             {open
-              ? "Ready. Dispatch reserves a slot, then a T3 agent launches the work."
-              : waitingReason(board, task)}
+              ? "Ready. This reserves a slot. An agent launches the work from a thread."
+              : waitingReason(board, task, localTime)}
           </p>
           <button
             type="button"
@@ -108,10 +97,9 @@ function Step(props: Commands & { readonly task: Task }) {
               launch this attempt again.
             </p>
           ) : (
-            <Handoff label="Copy launch handoff" text={props.handoff(task)}>
-              Slot reserved. No receipt is recorded, so the worker may not have started. Give this
-              to a T3 agent, which launches the work and records the receipt.
-            </Handoff>
+            <Prompt text={props.handoff(task)}>
+              A slot is reserved and nothing has launched yet. <RunHint />
+            </Prompt>
           )}
           <details>
             <summary>Record a receipt</summary>
@@ -217,7 +205,7 @@ export function TaskDetail(
         <State board={board} task={task} />
       </div>
       <div className={css.facts}>
-        <span>
+        <span className={css.who}>
           <Icon name="agents" />
           {task.owner}
         </span>
