@@ -587,8 +587,8 @@ test("Tool output search finds a command's output that no message repeats", () =
       });
       return result.value;
     };
-    await expect.poll(async () => (await search("captured orders")).matches.length, { timeout: 30_000 }).toBe(1);
-    expect(await search("captured orders")).toMatchObject({
+    // A match can appear before indexing finishes. Check both on the same response.
+    await expect.poll(() => search("captured orders"), { timeout: 30_000 }).toMatchObject({
       complete: true,
       matches: [{ threadId, toolType: "command_execution", snippet: expect.stringContaining("FAIL settles") }],
     });

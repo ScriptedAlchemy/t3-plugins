@@ -62,7 +62,7 @@ A click succeeds when the driver confirms it, or when the window looks different
 | `driver-incompatible` | Another app is at the driver's path, or the driver answered in a form this release does not know. |
 | `driver-unavailable` | The daemon did not start or answer, after one restart. |
 
-Stop cancels pending work and invalidates every outstanding choice and observation. Finishing a run also ends its session. T3 Code opens these tools only for a message you send from web or mobile. That can be the message that starts a turn or one you send while a turn is working, and after Stop your next message opens them again. A turn that T3 Code resumes by itself after a restart stays closed until you write into it.
+Stop cancels pending work and invalidates every outstanding choice and observation. Finishing a run also ends its session. To use Cua Driver again after Stop or a server restart, send a new request from web, desktop or mobile in this thread. You can send it while the agent is still working. The agent must select the window again and get a fresh observation. A restart notice, scheduled task or message from another agent cannot reopen access.
 
 ## Integration and verification
 
