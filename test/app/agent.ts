@@ -102,7 +102,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       });
     }
     // T3 expands the skill mention, so the agent gets a path to read instead of the whole text.
-    const skill = project.endsWith("/foreman-agent")
+    const skill = /\/foreman-(agent|start)$/.test(project)
       ? /^foreman skill: run\n<foreman>: (.+)$/m.exec(
           params.prompt.map((part: { text?: string }) => part.text ?? "").join("\n"),
         )?.[1]

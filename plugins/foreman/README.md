@@ -18,9 +18,9 @@ Both send a short message, such as `$foreman:run Start the next ready work.` T3 
 ## Use it
 
 1. Say what you want done and choose **Plan with Foreman**. Change the plan by asking in the thread.
-2. Choose **Run Foreman**. The thread's agent starts queued work, up to the number of agents you allow.
+2. Press **Start the plan** in the panel, or choose **Run Foreman**. The thread's agent starts queued work, up to the number of agents you allow.
 3. Open Foreman when something needs you. The first question opens by itself. **Accept** says what it unlocks. **Send back** needs a reason, which the next attempt receives. Nothing is sent until you confirm.
-4. Choose **Run Foreman** again to start what is now queued.
+4. The panel then offers to start what is now queued. **Check on** an agent asks T3 about a launch it never confirmed.
 
 | Word | Meaning |
 | --- | --- |
@@ -32,7 +32,7 @@ Both send a short message, such as `$foreman:run Start the next ready work.` T3 
 
 Working and unconfirmed tasks each use one agent's place. A result that waits for you does not.
 
-**Starting work** pauses new launches, sets how many agents run at once and sets a start time. T3 lets only a message in a thread start an agent, so the panel says what to send.
+**Starting work** pauses new launches, sets how many agents run at once and sets a start time. The start buttons send `$foreman:run` in the panel's own chat and leave your draft alone. They wait while that chat's agent is busy. An older T3 Code, or the full page, has no chat to send in and says what to choose instead.
 
 ## Schedule and recover work
 

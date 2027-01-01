@@ -821,6 +821,13 @@
   font-weight: 500;
 }
 
+.run {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+
 .facts {
   display: grid;
   grid-template-columns: 5.375rem minmax(0, 1fr);

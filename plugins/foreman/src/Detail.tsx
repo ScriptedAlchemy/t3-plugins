@@ -7,7 +7,6 @@ import {
   clock,
   count,
   dependents,
-  findTask,
   findWave,
   list,
   looks,
@@ -40,24 +39,80 @@ interface Shared {
   readonly busy: boolean;
   readonly send: Send;
   readonly onSelect: (id: string) => void;
+  readonly inThread: boolean;
+  readonly run: Run | undefined;
 }
 
 const coarse = () => matchMedia("(pointer: coarse)").matches;
 
-/** T3 lets only a message in a thread start an agent, so the board says where to send one. */
-function RunHint({ view, inThread }: { readonly view: Survey; readonly inThread: boolean }) {
+/** Starts Foreman in this chat. `state` outlives the button, so a second view never sends twice. */
+export interface Run {
+  readonly state: "ready" | "sending" | "sent" | "busy" | "failed";
+  readonly start: () => void;
+}
+
+/** What the next run does, in words and on the button. Empty when it has nothing to do. */
+function nextRun(view: Survey) {
+  const { board, startable: starts, later } = view;
   const lost = view.withState("unsure").map(({ owner }) => owner);
-  const next = view.startable.map(({ title }) => `“${title}”`);
+  const wake = !board.paused && later !== null && !board.scheduleReceipt;
   const work = [
     lost.length > 0 && `check on ${list(lost)}`,
-    next.length > 0 && `start ${list(next)}`,
+    starts.length > 0 && `start ${list(starts.map(({ title }) => `“${title}”`))}`,
+    wake && "ask T3 to wake it at the start time",
   ].filter((one) => one !== false);
+  const label =
+    view.phase === "planned" && starts.length
+      ? "Start the plan"
+      : work.length > 1
+        ? "Check and start"
+        : lost.length
+          ? `Check on ${list(lost)}`
+          : wake
+            ? "Set the wake-up"
+            : starts.length === 1
+              ? "Start it"
+              : `Start ${count(starts.length, "task")}`;
+  return { work: work.join(", then "), label };
+}
+
+const runNote = {
+  sending: "Sending…",
+  sent: "Foreman is working on it in this chat.",
+  busy: "This chat's agent is busy. Try again when it finishes.",
+  failed: "T3 did not send it.",
+} as const;
+
+/** One press where T3 lets a panel write in its chat. Elsewhere, where to send the message. */
+function RunNext({
+  view,
+  run,
+  inThread,
+}: {
+  readonly view: Survey;
+  readonly run: Run | undefined;
+  readonly inThread: boolean;
+}) {
+  const { work, label } = nextRun(view);
+  if (!work) return null;
+  if (!run)
+    return (
+      <p className={css.note}>
+        <b>Agents start from a thread.</b> {inThread ? "In this one" : "Open one in this project"},
+        choose <b>{runTitle}</b> from the {coarse() ? "+ menu" : "command palette"}. It will {work}.
+      </p>
+    );
+  const waiting = run.state === "sending" || run.state === "sent";
   return (
-    <p className={css.note}>
-      <b>Agents start from a thread.</b> {inThread ? "In this one" : "Open one in this project"},
-      choose <b>{runTitle}</b> from the {coarse() ? "+ menu" : "command palette"}.
-      {work.length > 0 && ` It will ${work.join(", then ")}.`}
-    </p>
+    <div className={css.run}>
+      <p className={css.note} role="status">
+        {run.state === "ready" ? `Foreman will ${work}.` : runNote[run.state]}
+      </p>
+      <button type="button" className={css.button} disabled={waiting} onClick={run.start}>
+        <Icon name={waiting ? "working" : "play"} />
+        {label}
+      </button>
+    </div>
   );
 }
 
@@ -285,7 +340,6 @@ const nextLabel = (task: Task) =>
 export function TaskDetail(
   props: Shared & {
     readonly task: Task;
-    readonly inThread: boolean;
     readonly receipt: Receipt | undefined;
     readonly onSent: (receipt: Receipt) => void;
     readonly onClose: () => void;
@@ -348,7 +402,7 @@ export function TaskDetail(
         />
         {question && <p className={css.question}>{question}</p>}
         {(state === "unsure" || (state === "queued" && view.startable.length > 0)) && (
-          <RunHint view={view} inThread={props.inThread} />
+          <RunNext {...props} />
         )}
         {reported && (
           <section aria-label="Result">
@@ -422,6 +476,7 @@ export function TaskDetail(
           ) : (
             <p className={css.note}>Nothing else waits on you.</p>
           )}
+          {state === "done" && <RunNext {...props} />}
         </div>
       ) : (
         state === "result" && <Answer key={`${task.id} ${task.attempt}`} {...props} />
@@ -446,13 +501,12 @@ function laterTimes(now: string) {
 }
 
 export function PaceDetail(
-  props: Pick<Shared, "view" | "busy" | "send"> & {
-    readonly inThread: boolean;
+  props: Pick<Shared, "view" | "busy" | "send" | "run" | "inThread"> & {
     readonly onClose: () => void;
   },
 ) {
   const { view, busy, send } = props;
-  const { board, now, queued, startable, later } = view;
+  const { board, now, queued, later } = view;
   const working = board.capacity - view.free;
   const size = (capacity: number) => send({ type: "configure", title: board.title, capacity });
   return (
@@ -548,22 +602,17 @@ export function PaceDetail(
               : "Queued work waits until the time you pick."}
           </p>
         </section>
-        {!board.paused && (startable.length > 0 || (later && !board.scheduleReceipt)) && (
-          <RunHint view={view} inThread={props.inThread} />
-        )}
+        <RunNext {...props} />
       </div>
     </>
   );
 }
 
 /** Shown when no task is chosen: the plan, the calm, or the end. */
-export function Overview(props: Shared & { readonly inThread: boolean }) {
+export function Overview(props: Shared) {
   const { view, opener, onSelect } = props;
-  const { board, now, phase, queued, startable } = view;
+  const { board, now, phase, queued } = view;
   const working = view.withState("working", "starting");
-  const hint = !board.paused && startable.length > 0 && (
-    <RunHint view={view} inThread={props.inThread} />
-  );
   if (phase === "done") {
     const made = madeBy(board);
     return (
@@ -617,7 +666,7 @@ export function Overview(props: Shared & { readonly inThread: boolean }) {
               <span className={css.dim}>Say what to change in a thread</span>
             </Fact>
           </dl>
-          {hint}
+          <RunNext {...props} />
         </div>
       </>
     );
@@ -651,7 +700,7 @@ export function Overview(props: Shared & { readonly inThread: boolean }) {
             <small>{task.since && ago(task.since, now)}</small>
           </button>
         ))}
-        {hint}
+        <RunNext {...props} />
       </div>
     </>
   );

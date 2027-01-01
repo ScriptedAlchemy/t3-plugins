@@ -262,6 +262,42 @@ test("a live change neither loses a half-written answer nor lets it land on a ne
   }
 });
 
+test("the panel starts the plan in its own chat, once", async () => {
+  const thread = await app.open("foreman-start");
+  const { page } = thread;
+  page.setDefaultTimeout(7_000);
+  try {
+    await page
+      .getByText("ACP fixture replied", { exact: true })
+      .first()
+      .waitFor({ timeout: 20_000 });
+    const { edit } = await api(thread);
+    await edit(0, { type: "wave", id: "first", title: "Build" });
+    await edit(1, { ...task("T1", "Package the remote"), waveId: "first" });
+    const composer = page.locator('[contenteditable="true"]').first();
+    await composer.click();
+    await page.keyboard.type("half a thought");
+    const panel = await beside(thread);
+    await panel.getByText("Foreman will start “Package the remote”.").waitFor();
+    await panel.getByRole("button", { name: "Start the plan" }).dblclick();
+    const chat = page.getByRole("region", { name: "Conversation" });
+    await chat.getByText(/Start the next ready work/).waitFor();
+    await page
+      .getByText(/Foreman agent verified|^Error: /)
+      .first()
+      .waitFor({ timeout: 25_000 });
+    // The agent's own result is the next question, and nothing was sent twice or taken from the draft.
+    await panel.getByText("fixture says this is finished. Accept it?").waitFor();
+    expect(await chat.getByText(/Start the next ready work/).count()).toBe(1);
+    expect(await composer.innerText()).toContain("half a thought");
+  } catch (error) {
+    console.log((await page.locator("body").ariaSnapshot()).slice(-3500));
+    throw error;
+  } finally {
+    await page.close();
+  }
+});
+
 test("Foreman stays out of the chat until someone asks for it", async () => {
   const thread = await app.open("foreman-composer");
   const { page } = thread;

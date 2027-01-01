@@ -10,7 +10,7 @@ import {
   type State,
   type Survey,
 } from "./board.ts";
-import { Overview, PaceDetail, TaskDetail, type Opener, type Send } from "./Detail.tsx";
+import { Overview, PaceDetail, TaskDetail, type Opener, type Run, type Send } from "./Detail.tsx";
 import css from "./foreman.module.css";
 import { Icon } from "./icons.tsx";
 import type { Board } from "./model.ts";
@@ -24,6 +24,40 @@ function useNow() {
     return () => clearInterval(timer);
   }, []);
   return now;
+}
+
+export type StartRun = () => Promise<Exclude<Run["state"], "ready" | "sending">>;
+/** Foreman claims tasks one by one, so it is done only once the board has been still this long. */
+const runSettles = 10_000;
+/** With no change at all after this long, it may be asked again. */
+const runPatience = 60_000;
+
+/** What became of the last start, kept while Foreman still works through the board. */
+function useRun(start: StartRun | undefined, board: Board): Run | undefined {
+  const moves = board.tasks.map(({ id, status, attempt }) => `${id} ${status} ${attempt}`).join();
+  const key = `${moves} ${board.scheduleReceipt}`;
+  const [last, setLast] = useState<{ readonly state: Run["state"]; readonly key: string }>();
+  useEffect(() => {
+    if (!last || last.state === "sending") return;
+    const moved = last.key !== key;
+    // Advice about a start that did not happen is out of date once the board moves.
+    const wait = !moved ? runPatience : last.state === "sent" ? runSettles : 0;
+    const timer = setTimeout(() => setLast(undefined), wait);
+    return () => clearTimeout(timer);
+  }, [last, key]);
+  if (!start) return undefined;
+  const state = last?.state ?? "ready";
+  return {
+    state,
+    start: () => {
+      if (state === "sending" || state === "sent") return;
+      setLast({ state: "sending", key });
+      void start().then(
+        (answer) => setLast({ state: answer, key }),
+        () => setLast({ state: "failed", key }),
+      );
+    },
+  };
 }
 
 /** T3 opens its side panel narrow, so the details sit beside the map only when both fit. */
@@ -106,8 +140,10 @@ export function Foreman(props: {
   readonly send: Send;
   readonly opener: Opener | undefined;
   readonly inThread: boolean;
+  readonly startRun: StartRun | undefined;
 }) {
   const { board, busy, send, opener, inThread } = props;
+  const run = useRun(props.startRun, board);
   const now = useNow();
   const view = useMemo(() => survey(board, now), [board, now]);
   const { root, layout } = useLayout();
@@ -141,7 +177,7 @@ export function Foreman(props: {
         ? `${view.startable.length} to start`
         : "Start or pause";
   const paceIcon = board.paused ? "pause" : view.later ? "queued" : "play";
-  const common = { view, opener, busy, send, inThread, onSelect: select };
+  const common = { view, opener, busy, send, inThread, run, onSelect: select };
   const shared = { view, selected: pane ? undefined : task, onSelect: select, query };
   const step = zooms.indexOf(zoom);
 

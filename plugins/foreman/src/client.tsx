@@ -3,7 +3,8 @@ import { useFeatureClient, type FeatureProjectScope } from "t3_api/feature-clien
 import type { PluginPageProps, UiPlugin, WorkspacePanelProps, WorkspaceResource } from "t3_api/ui";
 import { planWithForeman, runForeman } from "./commands.ts";
 import type { Opener, Target } from "./Detail.tsx";
-import { Foreman } from "./Foreman.tsx";
+import { handoff } from "./coordinator.ts";
+import { Foreman, type StartRun } from "./Foreman.tsx";
 import css from "./foreman.module.css";
 import type { Action, Board, Snapshot } from "./model.ts";
 import { board, change, conflict } from "./operations.ts";
@@ -14,7 +15,11 @@ function Program({
   projectId,
   environmentId,
   opener,
-}: Pick<FeatureProjectScope, "projectId" | "environmentId"> & { readonly opener?: Opener }) {
+  startRun,
+}: Pick<FeatureProjectScope, "projectId" | "environmentId"> & {
+  readonly opener?: Opener;
+  readonly startRun?: StartRun | undefined;
+}) {
   const client = useFeatureClient();
   const scope = useMemo(
     () => ({ type: "project", projectId, environmentId }) as const,
@@ -134,6 +139,7 @@ function Program({
           send={send}
           opener={opener}
           inThread={opener !== undefined}
+          startRun={startRun}
         />
       ) : (
         !problem && (
@@ -173,6 +179,14 @@ function resourceOf(target: Target, scope: WorkspacePanelProps["scope"]): Worksp
   }
 }
 
+/** T3 Code gives a panel this from the release where panels can write in their chat. */
+type StartTurn = (request: {
+  readonly text: string;
+}) => Promise<
+  | { readonly status: "completed" | "failed" }
+  | { readonly status: "refused"; readonly reason: string }
+>;
+
 function Panel({ scope, actions }: WorkspacePanelProps) {
   const { environmentId, projectId, threadId } = scope;
   const opener = useMemo<Opener>(
@@ -182,12 +196,21 @@ function Panel({ scope, actions }: WorkspacePanelProps) {
     }),
     [actions, scope],
   );
+  const { startTurn } = actions as typeof actions & { readonly startTurn?: StartTurn };
+  const startRun =
+    startTurn &&
+    (async () => {
+      const answer = await startTurn({ text: handoff });
+      if (answer.status === "completed") return "sent";
+      return answer.status === "refused" && answer.reason === "busy" ? "busy" : "failed";
+    });
   return (
     <Program
       key={JSON.stringify([environmentId, projectId, threadId])}
       environmentId={environmentId}
       projectId={projectId}
       opener={opener}
+      startRun={startRun}
     />
   );
 }
