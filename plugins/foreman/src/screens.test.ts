@@ -79,13 +79,14 @@ describe("phone screens", () => {
       ...button(running, screens.task, at, "Send to review"),
       evidence: "Passed",
     });
-    const accept = button(review, screens.task, at, "Accept");
-    expect(refusal(review, accept)).toBe("Fill in Your name and Reason.");
-    const done = press(review, { ...accept, reviewer: "Eli", reason: "Checked" });
+    const submit = button(review, screens.task, at, "Submit review");
+    expect(refusal(review, submit)).toBe("Fill in Your name and Reason.");
+    const done = press(review, { ...submit, reviewer: "Eli", reason: "Checked" });
     expect(done.tasks[0]?.status).toBe("accepted");
     expect(JSON.stringify(view(done, screens.home))).toContain("Every task is verified");
     const back = press(review, {
-      ...button(review, screens.task, at, "Send back"),
+      ...submit,
+      decision: "reject",
       reviewer: "Eli",
       reason: "Missing test",
     });

@@ -416,8 +416,18 @@ function taskDetail(board: Board, task: Task, now: string): PluginScreenView {
             items: [
               input("reviewer", "Your name", "", `Anyone except ${clip(task.owner, 60)}`),
               input("reason", "Reason", "", "What you checked"),
-              command("Accept", { ...attempt, do: "accept" }),
-              command("Send back", { ...attempt, do: "reject" }),
+              // T3 draws every button alike, so one verdict beats two that are easy to mix up.
+              {
+                kind: "choice",
+                id: "decision",
+                label: "Verdict",
+                value: "accept",
+                options: [
+                  { value: "accept", label: "Accept" },
+                  { value: "reject", label: "Send back" },
+                ],
+              },
+              command("Submit review", { ...attempt, do: "review" }),
             ],
             footer: "Accepting unlocks the tasks that wait for this one.",
           },
@@ -739,8 +749,7 @@ export function screenActions(
       configure: { title: "Name" },
       link: { receipt: "T3 task ID" },
       report: { evidence: "Result" },
-      accept: { reviewer: "Your name", reason: "Reason" },
-      reject: { reviewer: "Your name", reason: "Reason" },
+      review: { reviewer: "Your name", reason: "Reason" },
       replace: { owner: "Next agent", reason: "Reason" },
     }[field("do")] ?? {},
   );
@@ -816,15 +825,14 @@ export function screenActions(
       return change("Sent to review.", [
         { type: "report", ...attempt, evidence: field("evidence") },
       ]);
-    case "accept":
-    case "reject":
-      return change(field("do") === "accept" ? "Accepted." : "Sent back.", [
+    case "review":
+      return change(field("decision") === "accept" ? "Accepted." : "Sent back.", [
         {
           type: "verify",
           ...attempt,
           reviewer: field("reviewer"),
           reason: field("reason"),
-          decision: field("do"),
+          decision: field("decision"),
         },
       ]);
     case "replace":
