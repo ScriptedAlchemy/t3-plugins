@@ -28,7 +28,8 @@ export const release = {
   ),
   previews: [preview],
   // T3 Code keeps the user's access switch for a plugin that clicks native windows, and lets
-  // the named operation end a session whatever that access is.
+  // the named operation end a session whatever that access is. A message the user sends into a
+  // turn that is already running counts as their request too.
   nativeInput: { preview: preview.localId, stop: "cua_stop", continues: ["steer"] },
   contexts: [instructions],
   contributions: [],
