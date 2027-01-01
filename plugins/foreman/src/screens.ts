@@ -356,11 +356,23 @@ function taskList(
   };
 }
 
+/** Remembers who reviewed last, so accepting needs no typing. A worker cannot review their own task. */
+function lastReviewer(board: Board, { owner }: Task) {
+  const [last] = board.tasks
+    .flatMap(({ verdict }) => verdict ?? [])
+    .filter(({ reviewer }) => reviewer.toLowerCase() !== owner.toLowerCase())
+    .toSorted((a, b) => b.at.localeCompare(a.at));
+  return last?.reviewer ?? "Phone reviewer";
+}
+
 function taskDetail(board: Board, task: Task, now: string): PluginScreenView {
   const attempt = { task: task.id, attempt: String(task.attempt) };
   const needs = board.tasks.filter(({ id }) => task.needs.includes(id));
   const after = dependents(board, task.id);
   const { verdict } = task;
+  const brief: PluginScreenItem = { kind: "text", text: task.brief };
+  // The keyboard covers the lower half of a phone, so the review form comes before the brief.
+  const reviewing = task.status === "review";
   const evidence = group("Reported result", [
     { kind: "text", text: task.evidence ?? "No result was recorded." },
   ]);
@@ -414,8 +426,6 @@ function taskDetail(board: Board, task: Task, now: string): PluginScreenView {
           {
             title: "Your review",
             items: [
-              input("reviewer", "Your name", "", `Anyone except ${clip(task.owner, 60)}`),
-              input("reason", "Reason", "", "What you checked"),
               // T3 draws every button alike, so one verdict beats two that are easy to mix up.
               {
                 kind: "choice",
@@ -427,6 +437,8 @@ function taskDetail(board: Board, task: Task, now: string): PluginScreenView {
                   { value: "reject", label: "Send back" },
                 ],
               },
+              input("reason", "Note", "", "Needed to send it back"),
+              input("reviewer", "Your name", lastReviewer(board, task)),
               command("Submit review", { ...attempt, do: "review" }),
             ],
             footer: "Accepting unlocks the tasks that wait for this one.",
@@ -476,10 +488,11 @@ function taskDetail(board: Board, task: Task, now: string): PluginScreenView {
             ),
             metrics: [facts[0]!, ...facts.slice(1)],
           }),
-          { kind: "text", text: task.brief },
+          ...(reviewing ? [] : [brief]),
         ],
       },
       ...step(),
+      ...(reviewing ? group("Brief", [brief]) : []),
       ...(verdict
         ? group("Last review", [
             say(
@@ -749,7 +762,7 @@ export function screenActions(
       configure: { title: "Name" },
       link: { receipt: "T3 task ID" },
       report: { evidence: "Result" },
-      review: { reviewer: "Your name", reason: "Reason" },
+      review: { reviewer: "Your name" },
       replace: { owner: "Next agent", reason: "Reason" },
     }[field("do")] ?? {},
   );
@@ -825,16 +838,20 @@ export function screenActions(
       return change("Sent to review.", [
         { type: "report", ...attempt, evidence: field("evidence") },
       ]);
-    case "review":
-      return change(field("decision") === "accept" ? "Accepted." : "Sent back.", [
+    case "review": {
+      const accepted = field("decision") === "accept";
+      if (!accepted && !field("reason"))
+        return Result.fail("Add a note that says why it goes back.");
+      return change(accepted ? "Accepted." : "Sent back.", [
         {
           type: "verify",
           ...attempt,
           reviewer: field("reviewer"),
-          reason: field("reason"),
+          reason: field("reason") || "Accepted without a note.",
           decision: field("decision"),
         },
       ]);
+    }
     case "replace":
       return change(
         "Worker replaced. The task is waiting again.",

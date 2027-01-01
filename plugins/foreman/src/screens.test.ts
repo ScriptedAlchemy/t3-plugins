@@ -80,10 +80,11 @@ describe("phone screens", () => {
       evidence: "Passed",
     });
     const submit = button(review, screens.task, at, "Submit review");
-    expect(refusal(review, submit)).toBe("Fill in Your name and Reason.");
-    const done = press(review, { ...submit, reviewer: "Eli", reason: "Checked" });
+    const done = press(review, submit);
     expect(done.tasks[0]?.status).toBe("accepted");
     expect(JSON.stringify(view(done, screens.home))).toContain("Every task is verified");
+    expect(refusal(review, { ...submit, decision: "reject" })).toMatch(/why it goes back/);
+    expect(refusal(review, { ...submit, reviewer: "" })).toBe("Fill in Your name.");
     const back = press(review, {
       ...submit,
       decision: "reject",
@@ -91,6 +92,26 @@ describe("phone screens", () => {
       reason: "Missing test",
     });
     expect(back.tasks[0]?.status).toBe("waiting");
+  });
+
+  it("remembers the last reviewer, but never offers a worker their own review", () => {
+    const review = (board: Board, id: string) =>
+      run(
+        board,
+        { type: "dispatch", taskId: id },
+        { type: "link", taskId: id, attempt: 1, receipt: `task-${id}` },
+        { type: "report", taskId: id, attempt: 1, evidence: "Passed" },
+      );
+    const named = (board: Board, id: string) =>
+      button(board, screens.task, { task: id }, "Submit review")["reviewer"];
+    const first = review(many(2), "T1");
+    expect(named(first, "T1")).toBe("Phone reviewer");
+    const submit = button(first, screens.task, { task: "T1" }, "Submit review");
+    const second = review(press(first, { ...submit, reviewer: "Eli" }), "T2");
+    expect(named(second, "T2")).toBe("Eli");
+    const self = review(press(first, { ...submit, reviewer: "Bo" }), "T2");
+    const owned = { ...self, tasks: self.tasks.map((task) => ({ ...task, owner: "Bo" })) };
+    expect(named(owned, "T2")).toBe("Phone reviewer");
   });
 
   it("refuses a button from an older attempt", () => {
