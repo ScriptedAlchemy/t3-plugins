@@ -2,10 +2,33 @@
   "format": 1,
   "name": "T3 Code plugins",
   "t3code": {
-    "ref": "v0.1.19-nightly.20270101.672",
-    "apiDigest": "be82cfa5824e7656d198b6f51ec25e0da9d7d2fbf2038fb088c70a6566dee0d9"
+    "ref": "v0.1.19-nightly.20270101.679",
+    "apiDigest": "60b9f9a852eb86fffae8b7ef55e87f5e2afe85a5afb9a17696ac165c76895404"
   },
   "plugins": [
+    {
+      "slug": "foreman",
+      "kind": "feature",
+      "title": "Foreman",
+      "description": "Plan waves of work, coordinate T3 agents and review assignment evidence across threads in a project.",
+      "publisher": "ScriptedAlchemy",
+      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/foreman",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iIzM0NkJGMSIgZD0iTTAgMGg0OHY0OEgweiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjggMTAuOCkgc2NhbGUoMS4xKSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMyA2aDE3Ii8+PHBhdGggZD0iTTMgMTJoMTIiLz48cGF0aCBkPSJNMyAxOGg3Ii8+PHBhdGggZD0iTTE4IDE1LjV2NSIvPjxwYXRoIGQ9Ik0xNS41IDE4aDUiLz48L2c+PC9zdmc+Cg==",
+      "sha256": "4a4ef3d23c597d4db89aa2b17f5168e267105aeca1882beb7b86280b595f784d",
+      "pluginId": "t3/foreman",
+      "releaseId": "foreman-v1",
+      "hostApiVersion": "1",
+      "effectVersion": "4.2.0",
+      "platforms": [
+        "darwin-arm64",
+        "linux-arm64",
+        "win32-arm64",
+        "darwin-x64",
+        "linux-x64",
+        "win32-x64"
+      ],
+      "url": "foreman/foreman-v1/4a4ef3d23c59/federation-artifacts.json"
+    },
     {
       "slug": "external-history",
       "kind": "feature",
