@@ -5,7 +5,7 @@ import { arrange, SORTS, STATUSES, type Status, type View } from "./arrange.ts";
 import { labelsFor } from "./labels.ts";
 import styles from "./linkedItems.module.css";
 import { identity } from "./release.ts";
-import { readView, saveView } from "./savedView.ts";
+import { readView, saveView, viewStore, type SavedChoices } from "./savedView.ts";
 
 const NO_FILTERS = { query: "", hiddenStatuses: new Set<Status>() };
 
@@ -35,15 +35,14 @@ function placeUnder(button: HTMLElement | null, event: ToggleEvent<HTMLElement>)
   style.setProperty("--right", `${document.documentElement.clientWidth - right}px`);
 }
 
-function LinkedItems({
-  scope,
-  data,
-  locale,
-  Original,
-}: UiViewCompositionProps<"thread.linked-items">) {
+function LinkedItems(props: UiViewCompositionProps<"thread.linked-items">) {
+  const { scope, data, locale, Original } = props;
   const labels = labelsFor(locale);
   const thread = JSON.stringify([scope.environmentId, scope.threadId]);
-  const [view, setView] = useState(() => readView(localStorage, thread));
+  // Hosts that keep plugin choices pass them; older hosts' types do not name the prop yet.
+  const saved = (props as { readonly preferences?: SavedChoices }).preferences;
+  const [store] = useState(() => viewStore(saved, localStorage));
+  const [view, setView] = useState(() => readView(store, thread));
   const input = useRef<HTMLInputElement>(null);
   const optionsButton = useRef<HTMLButtonElement>(null);
   const optionsId = useId();
@@ -54,7 +53,7 @@ function LinkedItems({
     [items, view],
   );
   const change = (next: Partial<View>) => {
-    saveView(localStorage, thread, next);
+    saveView(store, thread, next);
     setView({ ...view, ...next });
   };
   const toggle = (status: Status) => {

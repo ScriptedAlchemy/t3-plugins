@@ -581,10 +581,13 @@ function NodeList({
   nodes,
   select,
   selectedId,
+  qualified = false,
 }: {
   readonly nodes: readonly CodeNode[];
   readonly select: (target: Target) => void;
-  readonly selectedId?: string;
+  readonly selectedId?: string | undefined;
+  /** Show the full qualified name instead of the short one. */
+  readonly qualified?: boolean;
 }) {
   return (
     <ul className={styles.list}>
@@ -596,7 +599,7 @@ function NodeList({
             aria-current={node.id === selectedId ? "true" : undefined}
             onClick={() => select(targetForNode(node))}
           >
-            <strong>{node.name}</strong>
+            <strong>{qualified ? node.qualifiedName : node.name}</strong>
             <small>
               {node.kind} · {node.path}:{node.startLine}
             </small>
@@ -767,7 +770,7 @@ function NeighborhoodMap({
               data-selected={layout.roots.includes(node.id)}
               role="button"
               tabIndex={0}
-              aria-label={`Explore ${node.name} in ${node.path}`}
+              aria-label={`Explore ${node.qualifiedName} at ${node.path}:${node.startLine}`}
               onClick={() => select(targetForNode(node))}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === " ") {
@@ -790,6 +793,40 @@ function NeighborhoodMap({
           ))}
         </svg>
       </div>
+      {layout.positions.size > 0 && (
+        // A box shows a shortened name and its tooltip needs a pointer that hovers. Touch reads
+        // the full name and location here, and a tap selects the symbol as the box does.
+        <details className={styles.relationships}>
+          <summary>Symbols ({layout.positions.size})</summary>
+          <NodeList
+            nodes={[...layout.positions.values()].map(({ node }) => node)}
+            select={select}
+            selectedId={target?.node?.id}
+            qualified
+          />
+        </details>
+      )}
+      {layout.edges.length > 0 && (
+        // The arrows' tooltips need a pointer that hovers. Touch reads the same facts here.
+        <details className={styles.relationships}>
+          <summary>Relationships ({layout.edges.length})</summary>
+          <ul className={styles.list}>
+            {layout.edges.map((edge) => {
+              const from = layout.positions.get(edge.source)!.node;
+              const to = layout.positions.get(edge.target)!.node;
+              return (
+                <li key={JSON.stringify(edge)}>
+                  {from.name} → {to.name}
+                  <small className={styles.path}>
+                    {edge.kind} · {edge.evidenceGrade}
+                    {edge.provenance ? ` · ${edge.provenance}` : ""}
+                  </small>
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      )}
       <p className={styles.status}>
         Arrows are provider-supplied edges. Dashed edges are heuristic candidates; missing edges do
         not establish safety.

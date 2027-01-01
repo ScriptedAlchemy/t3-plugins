@@ -10,6 +10,49 @@ export const MAX_THREADS = 200;
 
 type Store = Pick<Storage, "getItem" | "setItem">;
 
+/** What a host that keeps plugin choices passes as `preferences`: this plugin's own keys. */
+export interface SavedChoices {
+  readonly get: (key: string) => unknown;
+  readonly set: (key: string, value: unknown) => void;
+}
+
+/**
+ * Where this panel keeps its choices. A host that keeps plugin choices keeps them across launches
+ * on every client, including mobile, whose plugin page has no lasting storage of its own. An older
+ * host passes none, and the page's own storage is used as before.
+ */
+export function viewStore(saved: SavedChoices | undefined, page: Store): Store {
+  if (saved === undefined) return page;
+  return {
+    getItem: (key) => {
+      const value = saved.get(key);
+      if (value !== undefined) return JSON.stringify(value);
+      // Choices saved before this host kept them still apply until the next change.
+      return page.getItem(key);
+    },
+    setItem: (key, text) => {
+      const value = fitted(JSON.parse(text));
+      // A choice too large to keep even alone leaves what the host has, rather than clearing it.
+      if (value !== undefined) saved.set(key, value);
+    },
+  };
+}
+
+/**
+ * The most a host keeps under one key, in JSON text as JavaScript counts it (UTF-16 code units),
+ * the same measure the host applies. The oldest threads give way first.
+ */
+export const HOST_VALUE_CHARS = 32_768;
+
+const fits = (value: unknown) => JSON.stringify(value).length <= HOST_VALUE_CHARS;
+
+function fitted(value: unknown): unknown {
+  if (!isRecord(value)) return fits(value) ? value : undefined;
+  const entries = Object.entries(value);
+  while (entries.length > 0 && !fits(Object.fromEntries(entries))) entries.shift();
+  return entries.length > 0 || Object.keys(value).length === 0 ? Object.fromEntries(entries) : undefined;
+}
+
 const parse = (text: string | null): unknown => {
   try {
     return JSON.parse(text ?? "null");

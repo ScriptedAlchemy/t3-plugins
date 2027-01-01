@@ -203,3 +203,13 @@
   background: var(--destructive, currentColor);
   opacity: 1;
 }
+
+/* A fingertip needs 44 px. */
+@media (pointer: coarse) {
+  .activityRow {
+    min-height: 2.75rem;
+  }
+  .activityList {
+    max-height: 14rem;
+  }
+}

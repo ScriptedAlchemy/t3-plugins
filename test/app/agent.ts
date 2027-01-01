@@ -1,6 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { createInterface } from "node:readline";
 const send = (data: object) => console.log(JSON.stringify({ jsonrpc: "2.0", ...data }));
+// Each surface runs once per layout, in a project named for both.
+const project = process.cwd().replace(/-(desktop|compact|expanded)$/, "");
 for await (const line of createInterface({ input: process.stdin })) {
   const { id, method, params } = JSON.parse(line);
   if (id == null) continue;
@@ -16,7 +18,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       },
     };
   if (method === "session/prompt") {
-    if (process.cwd().endsWith("/follow")) {
+    if (project.endsWith("/follow")) {
       send({
         method: "session/update",
         params: {
@@ -32,8 +34,45 @@ for await (const line of createInterface({ input: process.stdin })) {
           },
         },
       });
+      // A tool call that touches no file, so it has only an activity target.
+      send({
+        method: "session/update",
+        params: {
+          sessionId: params.sessionId,
+          update: {
+            sessionUpdate: "tool_call",
+            toolCallId: "plan",
+            title: "Plan the note",
+            kind: "think",
+            status: "completed",
+          },
+        },
+      });
+      // A file change, which the host turns into a file it can open.
+      send({
+        method: "session/update",
+        params: {
+          sessionId: params.sessionId,
+          update: {
+            sessionUpdate: "tool_call",
+            toolCallId: "edit",
+            title: "Edit notes.ts",
+            kind: "edit",
+            status: "completed",
+            locations: [{ path: process.cwd() + "/notes.ts", line: 1 }],
+            content: [
+              {
+                type: "diff",
+                path: process.cwd() + "/notes.ts",
+                oldText: "export const note = 21;",
+                newText: "export const note = 22;",
+              },
+            ],
+          },
+        },
+      });
     }
-    if (process.cwd().endsWith("/tool-output-search")) {
+    if (project.endsWith("/tool-output-search")) {
       send({
         method: "session/update",
         params: {
@@ -58,7 +97,7 @@ for await (const line of createInterface({ input: process.stdin })) {
         },
       });
     }
-    const text = process.cwd().endsWith("/managed-gh")
+    const text = project.endsWith("/managed-gh")
       ? ["12", "12 --watch"].map((args) => spawnSync(`gh pr checks ${args}`, { shell: true, encoding: "utf8" }).stderr).join("\n")
       : "ACP fixture replied";
     send({

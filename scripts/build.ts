@@ -8,6 +8,7 @@ import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { loadApi, nodeApiUrl } from "../t3-api.ts";
 import { type NpmCompanion, type Release, fetchCompanion } from "./companion.ts";
+import { checkSurfaceParity, loadSurfaceParity } from "./parity.ts";
 import { resolveT3 } from "./t3.ts";
 
 interface Plugin {
@@ -33,6 +34,8 @@ if (unknown.length) throw new Error(`plugins.json does not list ${unknown.join("
 const plugins = slugs.length ? all.filter(({ slug }) => slugs.includes(slug)) : all;
 
 const { release: t3code } = await loadApi("build");
+// Refuses any plugin, built here or by its publisher, that T3 Code cannot show on every platform.
+const assertParity = await loadSurfaceParity();
 const home = await mkdtemp(join(tmpdir(), "t3-plugins-"));
 const env = { ...process.env, HOME: home, T3CODE_HOME: home };
 // Every plugin must see the same API, even if a nightly is published during the build.
@@ -74,6 +77,7 @@ async function build(t3: string, { slug, kind, platforms = allPlatforms }: Plugi
   await run(process.execPath, ["--run", "build"], { cwd, env: buildEnv, maxBuffer: 1 << 26 });
 
   const release = await readJson(join(dist, `${kind}.json`));
+  checkSurfaceParity(slug, release, assertParity);
   if ("variants" in release) {
     await rm(stage, { recursive: true });
     const variants: { platform: string; architecture: string; release: Release }[] = release.variants;
@@ -98,8 +102,9 @@ async function build(t3: string, { slug, kind, platforms = allPlatforms }: Plugi
   return { ...summary(release), entry: "package/lock.json", sha256: hash, platforms };
 }
 
-async function buildFromNpm(npm: NpmCompanion, stage: string) {
+async function buildFromNpm(slug: string, npm: NpmCompanion, stage: string) {
   const { variants, archives } = await fetchCompanion(npm, stage, home);
+  checkSurfaceParity(slug, { variants }, assertParity);
   return {
     sha256: npm.sha256,
     ...summary(variants[0]!.release),
@@ -119,7 +124,7 @@ try {
       const stage = join(out, slug, "stage");
       await mkdir(stage, { recursive: true });
       const { entry, ...release } = plugin.npm
-        ? await buildFromNpm(plugin.npm, stage)
+        ? await buildFromNpm(slug, plugin.npm, stage)
         : await build(t3, plugin, stage);
       // A new build gets a new address. T3 loads provider code from its URL at every start.
       const directory = `${slug}/${release.releaseId}/${release.sha256.slice(0, 12)}/`;

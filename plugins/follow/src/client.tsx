@@ -13,6 +13,8 @@ import {
   currentFollowEntry,
   followActor,
   followedActor,
+  heldBackActivity,
+  preferredTarget,
   initialFollowSelection,
   type FollowSelection,
 } from "./follow.ts";
@@ -131,16 +133,22 @@ function FollowSession({ scope, activity, parts, actions, labels }: WorkspacePan
   const [selection, setSelection] = useState<FollowSelection>(initialFollowSelection);
   const actorId = followedActor(snapshot, selection);
   const entry = currentFollowEntry(snapshot, selection);
-  const targetIndex = selection.mode === "following" ? 0 : selection.targetIndex;
+  // The first target the host can open, such as a changed file rather than its diff; otherwise the
+  // first concrete one.
+  const openableTarget = (candidate: ActivityEntry | null) => {
+    const index =
+      candidate?.targets.findIndex(
+        (target) => target.kind !== "activity" && actions.canOpenResource?.(target) !== false,
+      ) ?? -1;
+    return index === -1 ? preferredTarget(candidate) : index;
+  };
+  const targetIndex = selection.mode === "following" ? openableTarget(entry) : selection.targetIndex;
   const resource = entry?.targets[targetIndex] ?? entry?.targets[0] ?? null;
   const available = snapshot.status !== "deleted";
   const actorEntries = snapshot.entries.filter((candidate) => candidate.actorId === actorId);
   const recent = actorEntries.slice(-visibleActivityLimit).toReversed();
   const latest = actorEntries.at(-1);
-  const newActivity =
-    selection.mode !== "following" &&
-    latest !== undefined &&
-    latest.id !== selection.latestActivityId;
+  const newActivity = heldBackActivity(snapshot, selection);
   const status = !available
     ? labels.unavailable
     : snapshot.status === "synchronizing"
@@ -155,7 +163,7 @@ function FollowSession({ scope, activity, parts, actions, labels }: WorkspacePan
   };
   const pauseForInteraction = () => {
     if (selection.mode === "following") {
-      capture(entry);
+      capture(entry, openableTarget(entry));
     }
   };
 
@@ -179,7 +187,7 @@ function FollowSession({ scope, activity, parts, actions, labels }: WorkspacePan
           <parts.ActionButton
             disabled={!available || entry === null}
             onClick={() => {
-              if (selection.mode === "following") capture(entry);
+              if (selection.mode === "following") capture(entry, openableTarget(entry));
               else setSelection(followActor(selection.actorId));
             }}
             data-testid="follow-toggle"
@@ -263,7 +271,7 @@ function FollowSession({ scope, activity, parts, actions, labels }: WorkspacePan
                   type="button"
                   className={styles.activityRow}
                   aria-pressed={entry?.id === candidate.id}
-                  onClick={() => capture(candidate, 0)}
+                  onClick={() => capture(candidate, openableTarget(candidate))}
                 >
                   <span
                     className={styles.activityDot}

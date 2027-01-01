@@ -1,16 +1,7 @@
 import { cp } from "node:fs/promises";
 import { definePlugin, featureVersions, loadApi } from "../../rslib.shared.ts";
-import { buildWorker, declareWorker } from "./scripts/worker.ts";
+import { buildWorker, declareWorker, targets } from "./scripts/worker.ts";
 import { identity, tlaRelease } from "./src/release.ts";
-
-const targets = [
-  { platform: "darwin", architecture: "arm64" },
-  { platform: "darwin", architecture: "x64" },
-  { platform: "linux", architecture: "arm64", libc: "glibc" },
-  { platform: "linux", architecture: "x64", libc: "glibc" },
-  { platform: "win32", architecture: "arm64" },
-  { platform: "win32", architecture: "x64" },
-] as const;
 
 const worker = "node_modules/.cache/worker";
 await buildWorker(worker);

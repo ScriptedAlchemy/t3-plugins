@@ -16,9 +16,24 @@ export function followActor(actorId: string | null): FollowSelection {
 
 export const initialFollowSelection = Object.freeze(followActor(null));
 
+/**
+ * A chosen agent that left the snapshot gives way to the default one, without forgetting the choice:
+ * it comes back when the agent does. A paused view keeps its agent, and so does a snapshot that is
+ * still loading its agents after a reconnect.
+ */
+function chosenActor(snapshot: ActivitySnapshot, selection: FollowSelection) {
+  const { actorId } = selection;
+  if (actorId === null) return null;
+  return selection.mode === "paused" ||
+    snapshot.status === "synchronizing" ||
+    snapshot.actors.some((actor) => actor.id === actorId)
+    ? actorId
+    : null;
+}
+
 export function followedActor(snapshot: ActivitySnapshot, selection: FollowSelection) {
   return (
-    selection.actorId ??
+    chosenActor(snapshot, selection) ??
     snapshot.actors.find(
       (actor) =>
         actor.environmentId === snapshot.scope.environmentId &&
@@ -47,11 +62,20 @@ export function currentFollowEntry(snapshot: ActivitySnapshot, selection: Follow
   );
 }
 
+/**
+ * The target an entry opens to: its first concrete one, such as the file it read, rather than the
+ * tool call itself, which the host can show but not open.
+ */
+export function preferredTarget(entry: ActivityEntry | null): number {
+  const index = entry?.targets.findIndex((target) => target.kind !== "activity") ?? -1;
+  return index === -1 ? 0 : index;
+}
+
 export function captureFollowEntry(
   selection: FollowSelection,
   entry: ActivityEntry | null,
   latestActivityId: string | undefined,
-  targetIndex = selection.mode === "following" ? 0 : selection.targetIndex,
+  targetIndex = selection.mode === "following" ? preferredTarget(entry) : selection.targetIndex,
 ): FollowSelection {
   if (entry === null) return selection;
   return {
@@ -62,4 +86,22 @@ export function captureFollowEntry(
     latestActivityId:
       selection.mode === "following" ? (latestActivityId ?? entry.id) : selection.latestActivityId,
   };
+}
+
+/**
+ * Whether anything the paused view holds back has changed: a newer entry, or a later version of the
+ * held one, such as its status or targets. Pausing keeps showing what the user was reading.
+ */
+export function heldBackActivity(snapshot: ActivitySnapshot, selection: FollowSelection) {
+  if (selection.mode !== "paused" || snapshot.status === "deleted") return false;
+  const { captured, latestActivityId } = selection;
+  const latest = snapshot.entries.findLast((entry) => entry.actorId === selection.actorId);
+  if (latest !== undefined && latest.id !== latestActivityId) return true;
+  const live = snapshot.entries.findLast((entry) => entry.id === captured.id);
+  return (
+    live !== undefined &&
+    (live.updatedAt !== captured.updatedAt ||
+      live.status !== captured.status ||
+      JSON.stringify(live.targets) !== JSON.stringify(captured.targets))
+  );
 }

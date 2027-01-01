@@ -7,7 +7,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { resolve, join, dirname } from "node:path";
 import { promisify } from "node:util";
-import { chromium } from "playwright";
+import { chromium, type BrowserContextOptions } from "playwright";
 import { resolveT3 } from "../../scripts/t3.ts";
 
 const run = promisify(execFile);
@@ -45,6 +45,20 @@ async function serveCPA(resources: AsyncDisposableStack) {
   resources.use(server);
   return { proxy: "http://127.0.0.1:" + port, requests };
 }
+
+/**
+ * The layouts every plugin surface must work in. Compact is a folded phone at the narrowest width T3
+ * Code supports, expanded an unfolded one. Both use touch, so `(pointer: coarse)` matches.
+ */
+export const layouts = {
+  desktop: { viewport: { width: 1600, height: 960 } },
+  compact: { viewport: { width: 320, height: 740 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 },
+  expanded: { viewport: { width: 720, height: 900 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
+} satisfies Record<string, BrowserContextOptions>;
+export type Layout = keyof typeof layouts;
+
+/** The publisher's plugin that indexes projects for code search, as PR Lens Explore uses it. */
+const codeSearchPlugin = "tracedecay/workspace";
 
 type Plugin = { pluginId: string; kind: string; url: string; slug: string; sha256: string; archives?: object };
 
@@ -122,10 +136,16 @@ export async function start() {
     for (const { pluginId, kind, url, slug, sha256, archives } of registry.plugins) {
       const path = resolve("out", url);
       if (archives) {
-        // Built and tested by its publisher, maybe for an older T3 Code. It must not hold back the plugins built here.
-        await cli("plugins", "feature", "stage", dirname(path), "--manifest-sha256", sha256).catch((error) =>
-          console.log(`::warning::This T3 Code cannot install ${pluginId}: ${error.stderr || error}`),
+        // Built by its publisher, maybe for an older T3 Code. A refusal must not hold back the plugins
+        // built here, but it runs beside them when it installs, and serves code search to PR Lens.
+        const enabled = await cli("plugins", "feature", "enable", dirname(path), "--manifest-sha256", sha256).then(
+          () => true,
+          (error) => {
+            console.log(`::warning::This T3 Code cannot install ${pluginId}: ${error.stderr || error}`);
+            return false;
+          },
         );
+        if (enabled && pluginId === codeSearchPlugin) env.T3CODE_PROJECT_CODE_PLUGIN = pluginId;
         continue;
       }
       if (url.endsWith("/federation-artifacts.json")) {
@@ -193,7 +213,7 @@ export async function start() {
     const auth = await context.request.post("/api/auth/browser-session", { data: { credential } });
     if (!auth.ok()) throw Error(await auth.text());
     const storageState = await context.storageState();
-    const open = async (title: string, files: Record<string, string> = {}) => {
+    const open = async (title: string, files: Record<string, string> = {}, layout: Layout = "desktop") => {
       const workspaceRoot = join(home, "projects", title);
       await fs.mkdir(workspaceRoot, { recursive: true });
       await run("git", ["init", "-q"], { cwd: workspaceRoot, env });
@@ -222,15 +242,12 @@ export async function start() {
         ),
       );
       if (result.status !== "completed") throw Error("Thread ended with status " + result.status);
-      const page = await browser.newPage({
-        baseURL: origin,
-        storageState,
-        viewport: { width: 1600, height: 960 },
-      });
+      const page = await browser.newPage({ baseURL: origin, storageState, ...layouts[layout] });
       await page.goto("/" + environmentId + "/" + result.threadId);
       return {
         page,
         workspaceRoot,
+        layout,
         scope: { projectId, environmentId, threadId: result.threadId },
         protocol: orchestrationProtocolVersion,
       };
