@@ -1,0 +1,28 @@
+{
+  "slug": "pr-lens",
+  "kind": "feature",
+  "title": "PR Lens",
+  "description": "Adds a review map with diagrams to the Code tab of a pull request.",
+  "publisher": "ScriptedAlchemy",
+  "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/pr-lens",
+  "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iIzFGOEE0QyIgZD0iTTAgMGg0OHY0OEgweiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjggMTAuOCkgc2NhbGUoMS4xKSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTMgN1Y1YTIgMiAwIDAgMSAyLTJoMiIvPjxwYXRoIGQ9Ik0xNyAzaDJhMiAyIDAgMCAxIDIgMnYyIi8+PHBhdGggZD0iTTIxIDE3djJhMiAyIDAgMCAxLTIgMmgtMiIvPjxwYXRoIGQ9Ik03IDIxSDVhMiAyIDAgMCAxLTItMnYtMiIvPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjMiLz48cGF0aCBkPSJtMTYgMTYtMS45LTEuOSIvPjwvZz48L3N2Zz4K",
+  "pluginId": "community/pr-lens",
+  "releaseId": "pr-lens-v6",
+  "hostApiVersion": "1",
+  "effectVersion": "4.2.0",
+  "sha256": "5b100f249cca1aea4bda0d1f7766a0520f4a4ff3cb3d467165bdc180d2e0055b",
+  "platforms": [
+    "darwin-arm64",
+    "darwin-x64",
+    "linux-arm64",
+    "linux-x64",
+    "win32-arm64",
+    "win32-x64"
+  ],
+  "url": "pr-lens/pr-lens-v6/5b100f249cca/package/lock.json",
+  "t3code": {
+    "ref": "v0.1.19-nightly.20270101.670",
+    "apiDigest": "a91e4d7ffa86d8f189eb42ad3ef01d7ff1637b6b1e5064ee177e109410f5cb43"
+  },
+  "publishedAt": "2027-01-01T02:58:11.341Z"
+}

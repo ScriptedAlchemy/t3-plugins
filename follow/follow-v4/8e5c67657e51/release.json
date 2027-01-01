@@ -1,0 +1,28 @@
+{
+  "slug": "follow",
+  "kind": "feature",
+  "title": "Follow",
+  "description": "Adds a panel that shows the file, browser tab, device, or pull request the agent is working on.",
+  "publisher": "ScriptedAlchemy",
+  "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/follow",
+  "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iI0QwM0Y1RSIgZD0iTTAgMGg0OHY0OEgweiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjggMTAuOCkgc2NhbGUoMS4xKSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PGxpbmUgeDE9IjIiIHgyPSI1IiB5MT0iMTIiIHkyPSIxMiIvPjxsaW5lIHgxPSIxOSIgeDI9IjIyIiB5MT0iMTIiIHkyPSIxMiIvPjxsaW5lIHgxPSIxMiIgeDI9IjEyIiB5MT0iMiIgeTI9IjUiLz48bGluZSB4MT0iMTIiIHgyPSIxMiIgeTE9IjE5IiB5Mj0iMjIiLz48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSI3Ii8+PGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iMyIvPjwvZz48L3N2Zz4K",
+  "pluginId": "t3/follow",
+  "releaseId": "follow-v4",
+  "hostApiVersion": "1",
+  "effectVersion": "4.2.0",
+  "sha256": "8e5c67657e51d756089363aa22acd7a14863385f2522b3eeb541135e3058b73d",
+  "platforms": [
+    "darwin-arm64",
+    "darwin-x64",
+    "linux-arm64",
+    "linux-x64",
+    "win32-arm64",
+    "win32-x64"
+  ],
+  "url": "follow/follow-v4/8e5c67657e51/package/lock.json",
+  "t3code": {
+    "ref": "v0.1.19-nightly.20270101.670",
+    "apiDigest": "a91e4d7ffa86d8f189eb42ad3ef01d7ff1637b6b1e5064ee177e109410f5cb43"
+  },
+  "publishedAt": "2027-01-01T02:58:11.343Z"
+}

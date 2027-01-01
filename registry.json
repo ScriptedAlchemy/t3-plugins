@@ -2,8 +2,8 @@
   "format": 1,
   "name": "T3 Code plugins",
   "t3code": {
-    "ref": "v0.1.19-nightly.20261231.669",
-    "apiDigest": "950a3522fa764ab5e01a521999665a0f1c754a7e4374a34401e5f25fb9b74dec"
+    "ref": "v0.1.19-nightly.20270101.670",
+    "apiDigest": "a91e4d7ffa86d8f189eb42ad3ef01d7ff1637b6b1e5064ee177e109410f5cb43"
   },
   "plugins": [
     {
@@ -37,9 +37,9 @@
       "publisher": "ScriptedAlchemy",
       "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/tool-output-search",
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iIzBFN0M4NiIgZD0iTTAgMGg0OHY0OEgweiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjggMTAuOCkgc2NhbGUoMS4xKSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTIxIDVIMyIvPjxwYXRoIGQ9Ik0xMCAxMkgzIi8+PHBhdGggZD0iTTEwIDE5SDMiLz48Y2lyY2xlIGN4PSIxNyIgY3k9IjE1IiByPSIzIi8+PHBhdGggZD0ibTIxIDE5LTEuOS0xLjkiLz48L2c+PC9zdmc+Cg==",
-      "sha256": "5dc5e81f33a6e88a5583bc4e390cea1aeac450ab77dca940c2391dc1a7472574",
+      "sha256": "2dc87c5a5527a315a23fc9611e07b698b4e7463cc069fb6191088d0157e45d7a",
       "pluginId": "t3/tool-output-search",
-      "releaseId": "tool-output-search-v2",
+      "releaseId": "tool-output-search-v3",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
       "platforms": [
@@ -50,7 +50,7 @@
         "linux-x64",
         "win32-x64"
       ],
-      "url": "tool-output-search/tool-output-search-v2/5dc5e81f33a6/federation-artifacts.json"
+      "url": "tool-output-search/tool-output-search-v3/2dc87c5a5527/federation-artifacts.json"
     },
     {
       "slug": "model-evaluations",
@@ -172,10 +172,10 @@
       "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/pr-lens",
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iIzFGOEE0QyIgZD0iTTAgMGg0OHY0OEgweiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjggMTAuOCkgc2NhbGUoMS4xKSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTMgN1Y1YTIgMiAwIDAgMSAyLTJoMiIvPjxwYXRoIGQ9Ik0xNyAzaDJhMiAyIDAgMCAxIDIgMnYyIi8+PHBhdGggZD0iTTIxIDE3djJhMiAyIDAgMCAxLTIgMmgtMiIvPjxwYXRoIGQ9Ik03IDIxSDVhMiAyIDAgMCAxLTItMnYtMiIvPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjMiLz48cGF0aCBkPSJtMTYgMTYtMS45LTEuOSIvPjwvZz48L3N2Zz4K",
       "pluginId": "community/pr-lens",
-      "releaseId": "pr-lens-v5",
+      "releaseId": "pr-lens-v6",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
-      "sha256": "6f9a385b7a6c57e0b8ce43c3c1e21bd3e2ee5bec2554dbb36e689e60084819ae",
+      "sha256": "5b100f249cca1aea4bda0d1f7766a0520f4a4ff3cb3d467165bdc180d2e0055b",
       "platforms": [
         "darwin-arm64",
         "darwin-x64",
@@ -184,7 +184,7 @@
         "win32-arm64",
         "win32-x64"
       ],
-      "url": "pr-lens/pr-lens-v5/6f9a385b7a6c/package/lock.json"
+      "url": "pr-lens/pr-lens-v6/5b100f249cca/package/lock.json"
     },
     {
       "slug": "follow",
@@ -195,10 +195,10 @@
       "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/follow",
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iI0QwM0Y1RSIgZD0iTTAgMGg0OHY0OEgweiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjggMTAuOCkgc2NhbGUoMS4xKSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PGxpbmUgeDE9IjIiIHgyPSI1IiB5MT0iMTIiIHkyPSIxMiIvPjxsaW5lIHgxPSIxOSIgeDI9IjIyIiB5MT0iMTIiIHkyPSIxMiIvPjxsaW5lIHgxPSIxMiIgeDI9IjEyIiB5MT0iMiIgeTI9IjUiLz48bGluZSB4MT0iMTIiIHgyPSIxMiIgeTE9IjE5IiB5Mj0iMjIiLz48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSI3Ii8+PGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iMyIvPjwvZz48L3N2Zz4K",
       "pluginId": "t3/follow",
-      "releaseId": "follow-v3",
+      "releaseId": "follow-v4",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
-      "sha256": "068f661e5e56800fd2d753c714bb64cbc83f1462ffeec4b09e7ad66f2aa7e241",
+      "sha256": "8e5c67657e51d756089363aa22acd7a14863385f2522b3eeb541135e3058b73d",
       "platforms": [
         "darwin-arm64",
         "darwin-x64",
@@ -207,7 +207,7 @@
         "win32-arm64",
         "win32-x64"
       ],
-      "url": "follow/follow-v3/068f661e5e56/package/lock.json"
+      "url": "follow/follow-v4/8e5c67657e51/package/lock.json"
     },
     {
       "slug": "linked-items",
@@ -217,9 +217,9 @@
       "publisher": "ScriptedAlchemy",
       "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/linked-items",
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iIzVCNUZDNyIgZD0iTTAgMGg0OHY0OEgweiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjggMTAuOCkgc2NhbGUoMS4xKSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTkgMTdIN0E1IDUgMCAwIDEgNyA3aDIiLz48cGF0aCBkPSJNMTUgN2gyYTUgNSAwIDEgMSAwIDEwaC0yIi8+PGxpbmUgeDE9IjgiIHgyPSIxNiIgeTE9IjEyIiB5Mj0iMTIiLz48L2c+PC9zdmc+Cg==",
-      "sha256": "98de976715fa4a43ea49de19ba9151e877d6450304f8ebe93b132cac053a0314",
+      "sha256": "f4540b05ce00d9a13d3c7867c8c46cb97272b4c0ac4fcaf6f3c4efc789b4fead",
       "pluginId": "t3/linked-items",
-      "releaseId": "linked-items-v3",
+      "releaseId": "linked-items-v4",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
       "platforms": [
@@ -230,7 +230,7 @@
         "linux-x64",
         "win32-x64"
       ],
-      "url": "linked-items/linked-items-v3/98de976715fa/federation-artifacts.json"
+      "url": "linked-items/linked-items-v4/f4540b05ce00/federation-artifacts.json"
     },
     {
       "slug": "managed-gh",

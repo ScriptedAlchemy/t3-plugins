@@ -9,7 +9,7 @@ body { font: 16px/1.5 system-ui; max-width: 48rem; margin: 3rem auto; padding: 0
 pre { overflow-x: auto; padding: 0.75rem; border: 1px solid #8886; border-radius: 6px; font-size: 13px; }
 </style>
 <h1>T3 Code plugins</h1>
-<p>Built for <strong>v0.1.19-nightly.20261231.669</strong>. In T3 Code, open <strong>Settings → Plugins</strong>. If your version doesn't have that page, run the commands below on the machine that runs T3 Code, then restart it. Plugins run with full access to that machine.</p>
+<p>Built for <strong>v0.1.19-nightly.20270101.670</strong>. In T3 Code, open <strong>Settings → Plugins</strong>. If your version doesn't have that page, run the commands below on the machine that runs T3 Code, then restart it. Plugins run with full access to that machine.</p>
 <p>Machine-readable list: <a href="registry.json">registry.json</a></p>
 <section>
 <h2>External history</h2>
@@ -20,8 +20,8 @@ pre { overflow-x: auto; padding: 0.75rem; border: 1px solid #8886; border-radius
 <section>
 <h2>Tool output search</h2>
 <p>Finds text in what tools returned in a project's past threads, for you and for agents.</p>
-<p><small>t3/tool-output-search · tool-output-search-v2 · darwin-arm64, linux-arm64, win32-arm64, darwin-x64, linux-x64, win32-x64</small></p>
-<pre>t3 plugins feature enable https://scriptedalchemy.github.io/t3-plugins/tool-output-search/tool-output-search-v2/5dc5e81f33a6/federation-artifacts.json --manifest-sha256 5dc5e81f33a6e88a5583bc4e390cea1aeac450ab77dca940c2391dc1a7472574</pre>
+<p><small>t3/tool-output-search · tool-output-search-v3 · darwin-arm64, linux-arm64, win32-arm64, darwin-x64, linux-x64, win32-x64</small></p>
+<pre>t3 plugins feature enable https://scriptedalchemy.github.io/t3-plugins/tool-output-search/tool-output-search-v3/2dc87c5a5527/federation-artifacts.json --manifest-sha256 2dc87c5a5527a315a23fc9611e07b698b4e7463cc069fb6191088d0157e45d7a</pre>
 </section>
 <section>
 <h2>Blind model evaluations</h2>
@@ -56,22 +56,22 @@ pre { overflow-x: auto; padding: 0.75rem; border: 1px solid #8886; border-radius
 <section>
 <h2>PR Lens</h2>
 <p>Adds a review map with diagrams to the Code tab of a pull request.</p>
-<p><small>community/pr-lens · pr-lens-v5 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
-<pre>curl -fsSL https://scriptedalchemy.github.io/t3-plugins/pr-lens/pr-lens-v5/6f9a385b7a6c/pr-lens.tar.gz | tar -xz
-t3 plugins feature add ./pr-lens --lock-sha256 6f9a385b7a6c57e0b8ce43c3c1e21bd3e2ee5bec2554dbb36e689e60084819ae</pre>
+<p><small>community/pr-lens · pr-lens-v6 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
+<pre>curl -fsSL https://scriptedalchemy.github.io/t3-plugins/pr-lens/pr-lens-v6/5b100f249cca/pr-lens.tar.gz | tar -xz
+t3 plugins feature add ./pr-lens --lock-sha256 5b100f249cca1aea4bda0d1f7766a0520f4a4ff3cb3d467165bdc180d2e0055b</pre>
 </section>
 <section>
 <h2>Follow</h2>
 <p>Adds a panel that shows the file, browser tab, device, or pull request the agent is working on.</p>
-<p><small>t3/follow · follow-v3 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
-<pre>curl -fsSL https://scriptedalchemy.github.io/t3-plugins/follow/follow-v3/068f661e5e56/follow.tar.gz | tar -xz
-t3 plugins feature add ./follow --lock-sha256 068f661e5e56800fd2d753c714bb64cbc83f1462ffeec4b09e7ad66f2aa7e241</pre>
+<p><small>t3/follow · follow-v4 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
+<pre>curl -fsSL https://scriptedalchemy.github.io/t3-plugins/follow/follow-v4/8e5c67657e51/follow.tar.gz | tar -xz
+t3 plugins feature add ./follow --lock-sha256 8e5c67657e51d756089363aa22acd7a14863385f2522b3eeb541135e3058b73d</pre>
 </section>
 <section>
 <h2>Linked items</h2>
 <p>Search a thread's linked pull requests and issues, hide pull requests by status, and sort by title or repository.</p>
-<p><small>t3/linked-items · linked-items-v3 · darwin-arm64, linux-arm64, win32-arm64, darwin-x64, linux-x64, win32-x64</small></p>
-<pre>t3 plugins feature enable https://scriptedalchemy.github.io/t3-plugins/linked-items/linked-items-v3/98de976715fa/federation-artifacts.json --manifest-sha256 98de976715fa4a43ea49de19ba9151e877d6450304f8ebe93b132cac053a0314</pre>
+<p><small>t3/linked-items · linked-items-v4 · darwin-arm64, linux-arm64, win32-arm64, darwin-x64, linux-x64, win32-x64</small></p>
+<pre>t3 plugins feature enable https://scriptedalchemy.github.io/t3-plugins/linked-items/linked-items-v4/f4540b05ce00/federation-artifacts.json --manifest-sha256 f4540b05ce00d9a13d3c7867c8c46cb97272b4c0ac4fcaf6f3c4efc789b4fead</pre>
 </section>
 <section>
 <h2>Managed GitHub CLI</h2>
