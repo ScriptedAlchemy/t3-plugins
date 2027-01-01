@@ -82,10 +82,10 @@
     }
   },
   {
-    "slug": "peekaboo",
+    "slug": "cua-driver",
     "kind": "feature",
-    "title": "Peekaboo",
-    "description": "Lets an agent see a Mac window you select and click in it. Needs the Peekaboo app."
+    "title": "Cua Driver",
+    "description": "Lets an agent see a Mac window you select and click in it. Installs Cua Driver on the Mac that runs T3 Code."
   },
   {
     "slug": "tla-ts",

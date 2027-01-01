@@ -12,19 +12,19 @@ const read = { ...operation, error: NativePreviewFailure } as const;
 const choice = Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(128));
 export const apps = defineFeatureOperation({
   ...read,
-  localId: "peekaboo_apps",
+  localId: "cua_apps",
   input: Schema.Struct({}),
   output: Schema.Array(Schema.Struct({ appId: choice, name: Schema.String })),
 });
 export const windows = defineFeatureOperation({
   ...read,
-  localId: "peekaboo_windows",
+  localId: "cua_windows",
   input: Schema.Struct({ appId: choice }),
   output: Schema.Array(Schema.Struct({ windowId: choice, title: Schema.String })),
 });
 export const observe = defineFeatureOperation({
   ...read,
-  localId: "peekaboo_observe",
+  localId: "cua_observe",
   input: Schema.Union([
     Schema.Struct({ windowId: choice, handle: Schema.optionalKey(Schema.Never) }),
     Schema.Struct({ handle: PluginPreviewHandle, windowId: Schema.optionalKey(Schema.Never) }),
@@ -33,7 +33,7 @@ export const observe = defineFeatureOperation({
 });
 export const stop = defineFeatureOperation({
   ...read,
-  localId: "peekaboo_stop",
+  localId: "cua_stop",
   input: PluginPreviewHandle,
   output: Schema.Struct({ stopped: Schema.Boolean }),
 });

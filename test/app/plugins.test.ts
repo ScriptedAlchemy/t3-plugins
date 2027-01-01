@@ -445,19 +445,22 @@ test("External history searches a configured home and verifies the original text
     expect(JSON.stringify(value)).toContain("History fixture 🐦");
   }));
 
-test("Peekaboo reports the missing Mac dependency", () =>
-  withT3("peekaboo", async (thread) => {
+test("Cua Driver reports what the Mac is missing", () =>
+  withT3("cua-driver", async (thread) => {
     if (process.platform === "linux") {
-      expect(app.peekabooError).toContain("No companion variant supports linux/");
+      expect(app.cuaDriverError).toContain("No companion variant supports linux/");
       return;
     }
     const config = await rpc(thread, "server.getConfig", {});
     expect(config.featurePlugins).toContainEqual(
-      expect.objectContaining({ pluginId: "t3/peekaboo", available: true }),
+      expect.objectContaining({ pluginId: "t3/cua-driver", available: true }),
     );
-    await thread.page.goto("/settings/plugins/t3/peekaboo");
+    await thread.page.goto("/settings/plugins/t3/cua-driver");
     await thread.page.getByRole("button", { name: "Manage access" }).click();
-    await thread.page.getByText(/Install the Peekaboo CLI|Open Peekaboo.app/).waitFor();
+    // The states are: no driver, a driver without its macOS grants, and a driver that is ready.
+    await thread.page
+      .getByText(/helper app is not installed|allow Cua Driver under|has the macOS permissions it needs/)
+      .waitFor();
   }));
 
 test("installing blind model evaluations exposes the judge without opting in", () =>

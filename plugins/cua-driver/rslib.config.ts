@@ -10,7 +10,7 @@ const variants = ["arm64", "x64"].map((architecture) => ({
 
 export default definePlugin("feature.json", { variants }, [
   {
-    name: "t3_peekaboo_node",
+    name: "t3_cua_driver_node",
     target: "node",
     output: "dist/darwin/node",
     exposes: { "./feature": "./src/server.ts" },

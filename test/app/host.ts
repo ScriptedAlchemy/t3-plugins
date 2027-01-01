@@ -79,6 +79,8 @@ export async function start() {
       HOME: home,
       T3CODE_HOME: home,
       TMPDIR: home,
+      // The Computer Use plugin installs Cua Driver into /Applications. Not on a test machine.
+      T3_CUA_DRIVER_INSTALL: "off",
     };
     const registry: { t3code: { ref: string }; plugins: Plugin[] } = JSON.parse(
       await fs.readFile("out/registry.json", "utf8"),
@@ -132,7 +134,7 @@ export async function start() {
         },
       }),
     );
-    let peekabooError = "";
+    let cuaDriverError = "";
     for (const { pluginId, kind, url, slug, sha256, archives } of registry.plugins) {
       const path = resolve("out", url);
       if (archives) {
@@ -152,8 +154,8 @@ export async function start() {
         try {
           await cli("plugins", "feature", "enable", dirname(path), "--manifest-sha256", sha256);
         } catch (error) {
-          if (process.platform !== "linux" || !["peekaboo", "codex-computer-use"].includes(slug)) throw error;
-          if (slug === "peekaboo") peekabooError = String(error);
+          if (process.platform !== "linux" || !["cua-driver", "codex-computer-use"].includes(slug)) throw error;
+          if (slug === "cua-driver") cuaDriverError = String(error);
         }
         continue;
       }
@@ -252,7 +254,7 @@ export async function start() {
         protocol: orchestrationProtocolVersion,
       };
     };
-    return { open, close: () => resources.disposeAsync(), requests, peekabooError };
+    return { open, close: () => resources.disposeAsync(), requests, cuaDriverError };
   } catch (e) {
     await resources.disposeAsync();
     throw e;

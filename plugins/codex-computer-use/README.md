@@ -14,7 +14,7 @@ Ask in plain language, for example "Use Calculator to multiply 7 by 6". Computer
 
 To keep an account from using it, set `enabled = false` in the `[plugins."computer-use@openai-bundled"]` table of its `config.toml`.
 
-While the Peekaboo plugin is installed, T3 Code uses that instead and does not call this one.
+While the Cua Driver plugin is installed, T3 Code uses that instead and does not call this one.
 
 ## Requirements
 
