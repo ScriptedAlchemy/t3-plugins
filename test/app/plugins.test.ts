@@ -114,16 +114,31 @@ test.each(surfaceLayouts)("Follow pauses on the agent's file read and resumes (%
       // Attach what it shows to the composer, then open the file where the host shows files.
       const attach = panel.getByTestId("follow-attach");
       const open = panel.getByTestId("follow-open");
-      await expectTouchReady(layout, panel, [attach, open]);
+      // Both must be usable before their size means anything; a disabled Open is the failure itself.
       await expect.poll(() => attach.isEnabled()).toBe(true);
+      await expect.poll(() => open.isEnabled(), { message: "Follow's Open is disabled" }).toBe(true);
+      await expectTouchReady(layout, panel, [attach, open]);
       await press(layout, attach);
+      // The attachment is confirmed before leaving the panel, which may close once the file opens.
       const feedback = panel.getByTestId("follow-attachment-status");
       await feedback.waitFor();
-      const attached = (await feedback.textContent()) ?? "";
+      expect(await feedback.textContent()).not.toMatch(/unavailable|could not|can't|cannot/i);
+      // Opening shows the file outside Follow, not only in Follow's own inline read of it.
+      const shownOutsideFollow = () =>
+        page.evaluate((text) => {
+          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const element = node.parentElement;
+            if (!element || !node.textContent?.includes(text)) continue;
+            if (element.closest('[data-testid="federated-follow-panel"]')) continue;
+            const { width, height } = element.getBoundingClientRect();
+            if (width > 0 && height > 0) return true;
+          }
+          return false;
+        }, "export const note = 22;");
+      expect(await shownOutsideFollow()).toBe(false);
       await press(layout, open);
-      await page.getByText("export const note = 22;", { exact: false }).last().waitFor();
-      expect(await feedback.textContent(), `attach said "${attached}"`).toBe(attached);
-      expect(attached).not.toMatch(/unavailable|could not|can't|cannot/i);
+      await expect.poll(shownOutsideFollow, { timeout: 15_000, message: "notes.ts opened outside Follow" }).toBe(true);
     },
     { "notes.ts": "export const note = 22;" },
     layout,
@@ -144,7 +159,10 @@ test.each(surfaceLayouts)("TraceDecay Agents opens as a workspace panel with tou
       const text = await panel.innerText();
       console.log(`TraceDecay Agents (${layout})\n${await panel.ariaSnapshot()}`);
       expect(text).not.toMatch(/unavailable|refused|not supported|open (it )?on (the )?desktop|something went wrong/i);
-      const controls = await panel.getByRole("button").filter({ visible: true }).all();
+      // A disabled control takes no tap, so only the ones a finger can use are measured.
+      const controls = [];
+      for (const control of await panel.getByRole("button").filter({ visible: true }).all())
+        if (await control.isEnabled()) controls.push(control);
       expect(controls.length).toBeGreaterThan(0);
       await expectTouchReady(layout, panel, controls.slice(0, 12));
     },
