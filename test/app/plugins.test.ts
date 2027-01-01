@@ -98,49 +98,62 @@ test("every installed browser surface is listed where the mobile apps look for i
     }
   }));
 
-test.each(surfaceLayouts)("Follow pauses on the agent's file read and resumes (%s)", (layout) =>
+test.each(surfaceLayouts)("Follow pauses on the agent's work, attaches it and opens the file it changed (%s)", (layout) =>
   withT3(
     "follow",
     async ({ page }) => {
       await press(layout, page.getByRole("button", { name: "Toggle right panel" }));
       await press(layout, page.getByRole("button", { name: "Follow", exact: true }));
       const panel = page.getByTestId("federated-follow-panel");
+      const attach = panel.getByTestId("follow-attach");
+      const open = panel.getByTestId("follow-open");
+
+      // Pause on the agent's read, then follow again.
       const read = panel.getByRole("button", { name: /Read .*notes\.ts/ });
       await expectTouchReady(layout, panel, [read]);
       await press(layout, read);
-      await panel.getByRole("region", { name: /notes\.ts/ }).waitFor();
+      await panel.getByTestId("follow-status").filter({ hasText: "Paused" }).waitFor();
       await press(layout, panel.getByRole("button", { name: "Resume" }));
       await panel.getByTestId("follow-status").filter({ hasText: "Following" }).waitFor();
-      // Attach what it shows to the composer, then open the file where the host shows files.
-      const attach = panel.getByTestId("follow-attach");
-      const open = panel.getByTestId("follow-open");
-      // Both must be usable before their size means anything; a disabled Open is the failure itself.
-      await expect.poll(() => attach.isEnabled()).toBe(true);
-      await expect.poll(() => open.isEnabled(), { message: "Follow's Open is disabled" }).toBe(true);
+
+      // A tool call that touched no file has nothing to open.
+      await press(layout, panel.getByRole("button", { name: "Plan the note" }));
+      await panel.getByRole("region", { name: "Plan the note" }).waitFor();
+      expect(await open.isDisabled()).toBe(true);
+
+      // A file change: its file attaches to the draft once, then opens in a viewer outside Follow.
+      // Only the file on disk has this line, not the change the conversation shows.
+      const marker = "export const marker = 'opened';";
+      // Neither inside Follow nor a container around it: Follow may show the same file inline.
+      const viewer = page
+        .locator(
+          ":is([role=region], [role=dialog], [role=tabpanel], pre, code):not([data-testid='federated-follow-panel'] *)",
+        )
+        .filter({ hasText: marker })
+        .filter({ hasNot: page.getByTestId("federated-follow-panel") });
+      expect(await viewer.count()).toBe(0);
+      await press(layout, panel.getByRole("button", { name: "Changed files" }));
+      // The change shows its diff first; the file is its own target.
+      const file = panel.getByRole("group", { name: "Changed files" }).getByRole("button", { name: /notes\.ts$/ });
+      if (await file.count()) await press(layout, file.last());
+      // The composer shows each attached file as a chip in the message box. On a phone the panel
+      // covers the composer, which then sits behind it, so hidden chips count too.
+      const attachments = page
+        .getByRole("textbox", { name: /^Message /, includeHidden: true })
+        .getByRole("button", { name: /^File attachment, /, includeHidden: true });
+      const before = await attachments.count();
+      await expect.poll(() => attach.isEnabled(), { timeout: 15_000 }).toBe(true);
+      await expect.poll(() => open.isEnabled(), { timeout: 15_000 }).toBe(true);
       await expectTouchReady(layout, panel, [attach, open]);
       await press(layout, attach);
-      // The attachment is confirmed before leaving the panel, which may close once the file opens.
-      const feedback = panel.getByTestId("follow-attachment-status");
-      await feedback.waitFor();
-      expect(await feedback.textContent()).not.toMatch(/unavailable|could not|can't|cannot/i);
-      // Opening shows the file outside Follow, not only in Follow's own inline read of it.
-      const shownOutsideFollow = () =>
-        page.evaluate((text) => {
-          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-            const element = node.parentElement;
-            if (!element || !node.textContent?.includes(text)) continue;
-            if (element.closest('[data-testid="federated-follow-panel"]')) continue;
-            const { width, height } = element.getBoundingClientRect();
-            if (width > 0 && height > 0) return true;
-          }
-          return false;
-        }, "export const note = 22;");
-      expect(await shownOutsideFollow()).toBe(false);
+      await expect.poll(async () => (await panel.getByTestId("follow-attachment-status").textContent()) ?? "").toMatch(/attached/i);
+      await expect.poll(() => attachments.count()).toBe(before + 1);
       await press(layout, open);
-      await expect.poll(shownOutsideFollow, { timeout: 15_000, message: "notes.ts opened outside Follow" }).toBe(true);
+      await expect.poll(() => viewer.first().isVisible(), { timeout: 15_000 }).toBe(true);
+      // Opening adds nothing to the draft.
+      expect(await attachments.count()).toBe(before + 1);
     },
-    { "notes.ts": "export const note = 22;" },
+    { "notes.ts": "export const note = 22;\nexport const marker = 'opened';\n" },
     layout,
   ));
 

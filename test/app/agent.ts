@@ -34,6 +34,43 @@ for await (const line of createInterface({ input: process.stdin })) {
           },
         },
       });
+      // A tool call that touches no file, so it has only an activity target.
+      send({
+        method: "session/update",
+        params: {
+          sessionId: params.sessionId,
+          update: {
+            sessionUpdate: "tool_call",
+            toolCallId: "plan",
+            title: "Plan the note",
+            kind: "think",
+            status: "completed",
+          },
+        },
+      });
+      // A file change, which the host turns into a file it can open.
+      send({
+        method: "session/update",
+        params: {
+          sessionId: params.sessionId,
+          update: {
+            sessionUpdate: "tool_call",
+            toolCallId: "edit",
+            title: "Edit notes.ts",
+            kind: "edit",
+            status: "completed",
+            locations: [{ path: process.cwd() + "/notes.ts", line: 1 }],
+            content: [
+              {
+                type: "diff",
+                path: process.cwd() + "/notes.ts",
+                oldText: "export const note = 21;",
+                newText: "export const note = 22;",
+              },
+            ],
+          },
+        },
+      });
     }
     if (project.endsWith("/tool-output-search")) {
       send({
