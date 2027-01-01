@@ -62,11 +62,20 @@ export function currentFollowEntry(snapshot: ActivitySnapshot, selection: Follow
   );
 }
 
+/**
+ * The target an entry opens to: its first concrete one, such as the file it read, rather than the
+ * tool call itself, which the host can show but not open.
+ */
+export function preferredTarget(entry: ActivityEntry | null): number {
+  const index = entry?.targets.findIndex((target) => target.kind !== "activity") ?? -1;
+  return index === -1 ? 0 : index;
+}
+
 export function captureFollowEntry(
   selection: FollowSelection,
   entry: ActivityEntry | null,
   latestActivityId: string | undefined,
-  targetIndex = selection.mode === "following" ? 0 : selection.targetIndex,
+  targetIndex = selection.mode === "following" ? preferredTarget(entry) : selection.targetIndex,
 ): FollowSelection {
   if (entry === null) return selection;
   return {

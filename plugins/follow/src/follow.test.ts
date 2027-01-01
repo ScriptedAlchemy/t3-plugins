@@ -8,6 +8,7 @@ import {
   followedActor,
   heldBackActivity,
   initialFollowSelection,
+  preferredTarget,
 } from "./follow.ts";
 
 const scope = { environmentId: "environment", projectId: "project", threadId: "thread" };
@@ -189,5 +190,23 @@ describe("follow selection", () => {
     expect(heldBackActivity(snapshot([failed]), followActor(null))).toBe(false);
     // Evicted from a truncated snapshot: nothing newer to report.
     expect(heldBackActivity({ ...snapshot([]), truncated: true }, paused)).toBe(false);
+  });
+
+  it("opens an entry at what it touched, not at the tool call, which cannot be opened", () => {
+    const read: ActivityEntry = {
+      ...entry("read"),
+      targets: [
+        { kind: "activity", ...scope, itemId: "read" },
+        { kind: "file", ...scope, path: "notes.ts" },
+      ],
+    };
+    expect(preferredTarget(read)).toBe(1);
+    expect(captureFollowEntry(initialFollowSelection, read, read.id)).toMatchObject({ targetIndex: 1 });
+    const opaque: ActivityEntry = { ...entry("tool"), targets: [{ kind: "activity", ...scope, itemId: "tool" }] };
+    expect(preferredTarget(opaque)).toBe(0);
+    expect(preferredTarget(null)).toBe(0);
+    // A target the user picked is kept.
+    const paused = captureFollowEntry(initialFollowSelection, read, read.id, 0);
+    expect(captureFollowEntry(paused, read, read.id)).toMatchObject({ targetIndex: 0 });
   });
 });

@@ -14,6 +14,7 @@ import {
   followActor,
   followedActor,
   heldBackActivity,
+  preferredTarget,
   initialFollowSelection,
   type FollowSelection,
 } from "./follow.ts";
@@ -132,7 +133,7 @@ function FollowSession({ scope, activity, parts, actions, labels }: WorkspacePan
   const [selection, setSelection] = useState<FollowSelection>(initialFollowSelection);
   const actorId = followedActor(snapshot, selection);
   const entry = currentFollowEntry(snapshot, selection);
-  const targetIndex = selection.mode === "following" ? 0 : selection.targetIndex;
+  const targetIndex = selection.mode === "following" ? preferredTarget(entry) : selection.targetIndex;
   const resource = entry?.targets[targetIndex] ?? entry?.targets[0] ?? null;
   const available = snapshot.status !== "deleted";
   const actorEntries = snapshot.entries.filter((candidate) => candidate.actorId === actorId);
@@ -261,7 +262,7 @@ function FollowSession({ scope, activity, parts, actions, labels }: WorkspacePan
                   type="button"
                   className={styles.activityRow}
                   aria-pressed={entry?.id === candidate.id}
-                  onClick={() => capture(candidate, 0)}
+                  onClick={() => capture(candidate, preferredTarget(candidate))}
                 >
                   <span
                     className={styles.activityDot}
