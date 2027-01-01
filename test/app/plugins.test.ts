@@ -131,11 +131,8 @@ test.each(surfaceLayouts)("Follow pauses on the agent's work, attaches it and op
         )
         .filter({ hasText: marker })
         .filter({ hasNot: page.getByTestId("federated-follow-panel") });
-      expect(await viewer.count()).toBe(0);
+      // Choosing the change alone must select its file: Follow picks the target the host can open.
       await press(layout, panel.getByRole("button", { name: "Changed files" }));
-      // The change shows its diff first; the file is its own target.
-      const file = panel.getByRole("group", { name: "Changed files" }).getByRole("button", { name: /notes\.ts$/ });
-      if (await file.count()) await press(layout, file.last());
       // The composer shows each attached file as a chip in the message box. On a phone the panel
       // covers the composer, which then sits behind it, so hidden chips count too.
       const attachments = page
@@ -148,6 +145,8 @@ test.each(surfaceLayouts)("Follow pauses on the agent's work, attaches it and op
       await press(layout, attach);
       await expect.poll(async () => (await panel.getByTestId("follow-attachment-status").textContent()) ?? "").toMatch(/attached/i);
       await expect.poll(() => attachments.count()).toBe(before + 1);
+      // Neither choosing the change nor attaching it opened the file; only Open may.
+      expect(await viewer.count()).toBe(0);
       await press(layout, open);
       await expect.poll(() => viewer.first().isVisible(), { timeout: 15_000 }).toBe(true);
       // Opening adds nothing to the draft.
