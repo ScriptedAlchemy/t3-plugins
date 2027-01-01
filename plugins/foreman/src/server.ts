@@ -8,7 +8,7 @@ import { implementFeatureOperation, type ServerFeaturePlugin } from "t3_api/feat
 import { defineFeatureSkillPack } from "t3_api/feature-skill-pack";
 import { requestFor } from "./coordinator.ts";
 import { Board } from "./model.ts";
-import { board, change, replaceWorker, screen, screenChange } from "./operations.ts";
+import { board, change, conflict, screen, screenChange } from "./operations.ts";
 import { join, pageKeys, split } from "./pages.ts";
 import { collection, domain, identity } from "./release.ts";
 import { decide, initial } from "./rules.ts";
@@ -17,7 +17,6 @@ import { guide, skills } from "./skills.ts";
 
 const isBoard = S.is(Board);
 const collectionId = collection.localId;
-const conflict = "Foreman changed. Refresh and review the current plan.";
 const reads = { reads: () => pageKeys.map((key) => ({ collectionId, key })) };
 
 type Row = { readonly record: { readonly value: unknown } | null; readonly revision: number };
@@ -83,31 +82,23 @@ const update = implementFeatureProjectCommand(
 );
 
 /** A phone form saves against the board as it is now. Each action checks its own task and attempt. */
-const fromScreen = (
-  definition: typeof screenChange | typeof replaceWorker,
-  fixed?: { readonly do: string },
-) =>
-  implementFeatureProjectCommand(
-    definition,
-    ({ command, logicalTime, records }) =>
-      Result.gen(function* () {
-        const { board, revision, size } = yield* stored(records);
-        const { actions, ...result } = yield* screenActions(
-          { ...command.parameters, ...fixed },
-          board,
-          logicalTime,
-        );
-        let next = board;
-        for (const action of actions) {
-          const decision = decide(next, action, logicalTime);
-          if (!decision.ok) return yield* Result.fail(decision.error);
-          next = decision.board;
-        }
-        return { projectWrites: [yield* save(size, revision, next)] as const, result };
-      }).pipe(Result.mapError((message) => ({ message }))),
-    undefined,
-    reads,
-  );
+const press = implementFeatureProjectCommand(
+  screenChange,
+  ({ command, logicalTime, records }) =>
+    Result.gen(function* () {
+      const { board, revision, size } = yield* stored(records);
+      const { actions, ...result } = yield* screenActions(command.parameters, board, logicalTime);
+      let next = board;
+      for (const action of actions) {
+        const decision = decide(next, action, logicalTime);
+        if (!decision.ok) return yield* Result.fail(decision.error);
+        next = decision.board;
+      }
+      return { projectWrites: [yield* save(size, revision, next)] as const, result };
+    }).pipe(Result.mapError((message) => ({ message }))),
+  undefined,
+  reads,
+);
 
 const pack = defineFeatureSkillPack({ prefix: "foreman" }).implement({
   version: identity.releaseId,
@@ -160,7 +151,7 @@ export const featurePlugin = {
       declaration: domain,
       state: S.Struct({}),
       initialState: {},
-      commands: [update, fromScreen(screenChange), fromScreen(replaceWorker, { do: "replace" })],
+      commands: [update, press],
       events: [],
       tasks: [],
     },

@@ -18,6 +18,20 @@ const attempt = { taskId: id, attempt: count };
 const receipt = S.String.check(S.isTrimmed(), S.isNonEmpty(), S.isMaxLength(512));
 const threadId = receipt;
 const claim = S.Struct({ threadId, key: name });
+const webUrl = S.String.check(S.isPattern(/^https?:\/\/\S+$/), S.isMaxLength(2048));
+/** Something an agent made. T3 opens it from the board. */
+export const Artifact = S.Union([
+  S.Struct({
+    kind: S.Literal("pull-request"),
+    repository: S.String.check(S.isPattern(/^[\w.-]+(\/[\w.-]+)+$/), S.isMaxLength(200)),
+    number: S.Int.check(S.isGreaterThan(0)),
+    url: webUrl,
+  }),
+  S.Struct({ kind: S.Literal("file"), path: receipt }),
+  S.Struct({ kind: S.Literal("url"), title: name, url: webUrl }),
+]);
+export type Artifact = typeof Artifact.Type;
+const made = S.Array(Artifact).check(S.isMaxLength(8));
 const decision = S.Literals(["accept", "reject"]);
 const scheduled = S.NullOr(name);
 export const Action = S.Union([
@@ -30,8 +44,18 @@ export const Action = S.Union([
   S.Struct({ type: S.Literal("dispatch"), taskId: id, threadId: S.optionalKey(threadId) }),
   S.Struct({ type: S.Literal("claim"), ...attempt, threadId }),
   S.Struct({ type: S.Literal("claimSchedule"), at: name, threadId }),
-  S.Struct({ type: S.Literal("link"), ...attempt, receipt }),
-  S.Struct({ type: S.Literal("report"), ...attempt, evidence: text }),
+  S.Struct({
+    type: S.Literal("link"),
+    ...attempt,
+    receipt,
+    threadId: S.optionalKey(threadId),
+  }),
+  S.Struct({
+    type: S.Literal("report"),
+    ...attempt,
+    evidence: text,
+    made: S.optionalKey(made),
+  }),
   S.Struct({ type: S.Literal("verify"), ...attempt, reviewer: name, decision, reason: text }),
   S.Struct({ type: S.Literal("replace"), ...attempt, owner: name, reason: text }),
 ]);
@@ -43,6 +67,11 @@ export const Task = S.Struct({
   status: S.Literals(["waiting", "unconfirmed", "running", "review", "accepted"]),
   receipt: S.NullOr(receipt),
   evidence: S.NullOr(text),
+  /** When the status last changed. Boards from foreman-v1 lack it. */
+  since: S.optionalKey(name),
+  /** The worker's own T3 thread. */
+  threadId: S.optionalKey(threadId),
+  made: S.optionalKey(made),
   claim: S.optionalKey(claim),
   priorReceipts: S.optionalKey(S.Array(receipt)),
   verdict: S.optionalKey(

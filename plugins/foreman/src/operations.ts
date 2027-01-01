@@ -2,7 +2,7 @@ import * as S from "effect/Schema";
 import { defineFeatureOperation, defineFeatureScreenOperation } from "t3_api/feature";
 import { defineFeatureCommand, defineFeatureScreenCommand } from "t3_api/feature-domain";
 import { Change, Snapshot } from "./model.ts";
-import { act, edit, read, show, swap } from "./release.ts";
+import { act, edit, read, show } from "./release.ts";
 
 const number = Snapshot.fields.revision;
 export const board = defineFeatureOperation({
@@ -50,4 +50,6 @@ export const change = defineFeatureCommand({
 
 export const screen = defineFeatureScreenOperation(show);
 export const screenChange = defineFeatureScreenCommand(act);
-export const replaceWorker = defineFeatureScreenCommand(swap);
+
+/** A change was prepared from an older board. Nothing was saved. */
+export const conflict = "Foreman changed. Refresh and review the current plan.";

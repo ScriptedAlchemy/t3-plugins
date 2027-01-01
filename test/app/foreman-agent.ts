@@ -99,12 +99,14 @@ export async function exerciseForeman(servers: StdioServer[], pack: string) {
       taskId: "pack",
       attempt: 1,
       receipt: child.taskId,
+      threadId: child.childThreadId,
     });
     const reported = await edit(linked.value.revision, {
       type: "report",
       taskId: "pack",
       attempt: 1,
       evidence: child.summary,
+      made: [{ kind: "url", title: "Build log", url: "https://example.com/log" }],
     });
     const gate = await edit(reported.value.revision, { type: "schedule", at });
     const claimed = await edit(gate.value.revision, { type: "claimSchedule", at, threadId });

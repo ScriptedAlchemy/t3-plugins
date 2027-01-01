@@ -1,12 +1,15 @@
-import type { Action, Board, Task } from "./model.ts";
+import { sentBack } from "./board.ts";
+import type { Action, Board } from "./model.ts";
+import { release } from "./release.ts";
 
 /** What the chat shows. T3 expands the skill for the agent, so its instructions stay out of the thread. */
-export const handoff = (task?: Task) =>
-  task
-    ? `$foreman:run Launch only ${task.id}, attempt ${task.attempt}.`
-    : "$foreman:run Start the next ready work.";
+export const handoff = "$foreman:run Start the next ready work.";
 
 export const planPrefix = "$foreman:plan ";
+/** The command as T3 lists it. */
+export const runTitle = release.contributions.find(
+  ({ localId }) => localId === "coordinate",
+)?.title;
 
 export function requestFor(board: Board, action: Action) {
   if (action.type === "claimSchedule" && board.scheduleClaim) {
@@ -24,7 +27,8 @@ export function requestFor(board: Board, action: Action) {
   }
   if (action.type === "claim" || action.type === "dispatch") {
     const task = board.tasks.find((t) => t.id === action.taskId);
-    if (task?.claim)
+    if (task?.claim) {
+      const returned = sentBack(task);
       return {
         tool: "delegate_task" as const,
         owner: task.owner,
@@ -32,9 +36,10 @@ export function requestFor(board: Board, action: Action) {
         args: {
           clientRequestId: task.claim.key,
           title: task.title,
-          task: `Foreman assignment ${task.id}, attempt ${task.attempt}. Return evidence for independent review.\n${task.brief}`,
+          task: `Foreman assignment ${task.id}, attempt ${task.attempt}. Return what you checked and links to anything you made, for independent review.\n${task.brief}${returned ? `\n\nThe last attempt was sent back: ${returned.reason}` : ""}`,
         },
       };
+    }
   }
   return null;
 }

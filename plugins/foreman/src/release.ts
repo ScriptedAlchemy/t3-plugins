@@ -18,21 +18,10 @@ export const edit = { localId: "change", scope: "project", version: "1" } as con
 /** What the phone screens read and change. T3 draws them with its own controls. */
 export const show = { localId: "screen", scope: "project", version: "1" } as const;
 export const act = { localId: "act", scope: "project", version: "1" } as const;
-export const swap = {
-  localId: "replace",
-  scope: "project",
-  version: "1",
-  confirm: {
-    title: "Replace this worker?",
-    message: "The task goes back to waiting. The current thread keeps running until you stop it.",
-    button: "Replace worker",
-    destructive: true,
-  },
-} as const;
 export const domain = {
   localId: "work",
   stateVersion: 1,
-  commands: [edit, act, swap],
+  commands: [edit, act],
   events: [],
   tasks: [],
 } as const;
@@ -42,12 +31,7 @@ export const screens = {
   home: "map",
   tasks: "tasks",
   task: "task",
-  addTask: "add-task",
-  editTask: "edit-task",
-  addWave: "add-wave",
-  replace: "replace-worker",
-  settings: "settings",
-  history: "history",
+  pace: "pace",
 } as const;
 const linked = (localId: string, title: string) =>
   ({ localId, title, operationId: show.localId, linkOnly: true }) as const;
@@ -61,23 +45,20 @@ export const release = {
     {
       localId: screens.home,
       title: "Foreman",
-      description: "Plan work for agents, follow it and review the results",
+      description: "Answer what needs you and see what it unlocks",
       operationId: show.localId,
       placements: ["sidebar"],
     },
     linked(screens.tasks, "Tasks"),
     linked(screens.task, "Task"),
-    linked(screens.addTask, "Add a task"),
-    linked(screens.editTask, "Edit task"),
-    linked(screens.addWave, "Add a wave"),
-    linked(screens.replace, "Replace worker"),
-    linked(screens.settings, "Foreman settings"),
-    linked(screens.history, "History"),
+    linked(screens.pace, "Starting work"),
   ],
   projectStorage: [collection],
   projectStorageWatch: "1",
   contributions: [
     { kind: "navigation.page", localId: screens.home, title: "Foreman", order: 40 },
+    // The same map beside the chat. On a phone it is the only place T3 draws a plugin's own view.
+    { kind: "workspace.panel", localId: "panel", title: "Foreman", order: 40 },
     {
       kind: "command",
       localId: "coordinate",
@@ -113,7 +94,7 @@ export const release = {
       commandVersion: edit.version,
       title: "Update Foreman program",
       description:
-        "Pass revision and one action. Add waves before tasks. Dispatch with threadId claims a ready task. Claim a UI reservation with claim. Use claimSchedule for a future time. Only a successful claim returns a T3 request. Reconcile with the claiming thread before any retry. Only after T3 accepts work, link its taskId and attempt to the returned receipt. Report evidence before independent verification. Schedule sets a time gate. Record scheduled with the T3 schedule receipt. This tool changes project records only. Never retry an unconfirmed launch blindly.",
+        "Pass revision and one action. Add waves before tasks. Dispatch with threadId claims a ready task. Claim a UI reservation with claim. Use claimSchedule for a future time. Only a successful claim returns a T3 request. Reconcile with the claiming thread before any retry. Only after T3 accepts work, link its taskId and attempt to the returned receipt and childThreadId. Report evidence and what was made before independent verification. Schedule sets a time gate. Record scheduled with the T3 schedule receipt. This tool changes project records only. Never retry an unconfirmed launch blindly.",
     },
   ],
   artifacts: {

@@ -26,18 +26,19 @@ function press(board: Board, parameters: Entries) {
   if (Result.isFailure(result)) throw new Error(result.failure);
   return run(board, ...result.success.actions);
 }
-const refusal = (board: Board, parameters: Entries) => {
+const outcome = (board: Board, parameters: Entries) => {
   const result = screenActions(parameters, board, now);
-  return Result.isFailure(result) ? result.failure : undefined;
+  return Result.isFailure(result) ? result.failure : result.success.message;
 };
-function view(board: Board, screenId: string, parameters: Entries = {}) {
-  const shown = screenView({ screenId, parameters }, board, now);
+function view(board: Board, screenId: string, parameters: Entries = {}, at = now) {
+  const shown = screenView({ screenId, parameters }, board, at);
   if (typeof shown === "string") throw new Error(shown);
   return admit(shown);
 }
 const items = (board: Board, screenId: string, parameters: Entries = {}) =>
   view(board, screenId, parameters).sections.flatMap((section) => section.items);
-const titles = (board: Board) => view(board, screens.home).sections.map(({ title }) => title);
+const titles = (board: Board, at = now) =>
+  view(board, screens.home, {}, at).sections.flatMap(({ title }) => title ?? []);
 /** The entries a phone would send for a button, with the form's own values beneath them. */
 function button(board: Board, screenId: string, parameters: Entries, label: string): Entries {
   const all = items(board, screenId, parameters);
@@ -49,129 +50,119 @@ function button(board: Board, screenId: string, parameters: Entries, label: stri
   return { ...values, ...found.parameters };
 }
 
-const fields = { title: "Build", owner: "Ada", brief: "Build it" };
-const one = press(initial, { do: "task", newWave: "First", ...fields });
-const many = (length: number) =>
-  Array.from({ length }, (_, index) => index + 1).reduce(
-    (board, n) => press(board, { do: "task", ...fields, wave: "W1", title: `Task ${n}` }),
-    press(initial, { do: "wave", title: "Only" }),
+const task = (id: string, title = `Task ${id}`, needs: string[] = []): Action => ({
+  type: "task",
+  id,
+  waveId: "W1",
+  title,
+  owner: "Ada",
+  brief: "Build it",
+  needs,
+});
+const plan = run(
+  initial,
+  { type: "wave", id: "W1", title: "Build" },
+  task("T1"),
+  task("T2", "Package it", ["T1"]),
+);
+const reported = (board: Board, id: string) =>
+  run(
+    board,
+    { type: "dispatch", taskId: id, threadId: "lead" },
+    { type: "link", taskId: id, attempt: 1, receipt: `receipt-${id}` },
+    {
+      type: "report",
+      taskId: id,
+      attempt: 1,
+      evidence: "All four checks passed.",
+      made: [
+        { kind: "pull-request", repository: "a/b", number: 12, url: "https://example.com/a/b/12" },
+      ],
+    },
   );
+const at = { task: "T1" };
 
 describe("phone screens", () => {
-  it("starts from nothing with one way to plan and one way to add work", () => {
+  it("says where to start when there is no plan", () => {
     expect(JSON.stringify(view(initial, screens.home))).toContain("Plan with Foreman");
-    expect(titles(initial)).not.toContain("Waves");
-    expect(one.waves).toEqual([{ id: "W1", title: "First" }]);
-    expect(one.tasks[0]).toMatchObject({ id: "T1", waveId: "W1", status: "waiting", needs: [] });
+    expect(titles(initial)).toEqual([]);
   });
 
-  it("carries a task from ready to verified using only its own buttons", () => {
-    const at = { task: "T1" };
-    expect(titles(one)).toContain("Ready");
-    const reserved = press(one, button(one, screens.task, at, "Reserve launch"));
-    expect(titles(reserved)).toContain("Needs you");
-    const running = press(reserved, {
-      ...button(reserved, screens.task, at, "Confirm launch"),
-      receipt: "task-1",
-    });
-    expect(titles(running)).toContain("Running");
-    const review = press(running, {
-      ...button(running, screens.task, at, "Send to review"),
-      evidence: "Passed",
-    });
-    const submit = button(review, screens.task, at, "Submit review");
-    const done = press(review, submit);
+  it("asks only about work that needs a person, in the words the map uses", () => {
+    expect(titles(plan)).toEqual(["Queued", "Stages"]);
+    expect(JSON.stringify(view(plan, screens.home))).toContain("1 task can start now");
+    const launched = run(plan, { type: "dispatch", taskId: "T1", threadId: "lead" });
+    expect(titles(launched)).toContain("Running");
+    expect(titles(launched, "2027-01-01T12:03:00.000Z")).toContain("Needs you");
+    expect(titles(reported(plan, "T1"))).toContain("Needs you");
+  });
+
+  it("picks nothing in advance and says what an answer does before it is sent", () => {
+    const review = reported(plan, "T1");
+    const shown = JSON.stringify(view(review, screens.task, at));
+    expect(shown).toContain("All four checks passed.");
+    expect(shown).toContain("Pull request #12");
+    expect(shown).toContain("Accept: Unlocks Package it.");
+    const confirm = button(review, screens.task, at, "Confirm");
+    expect(outcome(review, confirm)).toBe("Choose Accept or Send back first.");
+    expect(outcome(review, { ...confirm, answer: "reject" })).toBe(
+      "Write what has to change first.",
+    );
+    const accept = { ...confirm, answer: "accept" };
+    expect(outcome(review, accept)).toBe("Accepted. Package it is queued now.");
+    const done = press(review, accept);
     expect(done.tasks[0]?.status).toBe("accepted");
-    expect(JSON.stringify(view(done, screens.home))).toContain("Every task is verified");
-    expect(refusal(review, { ...submit, decision: "reject" })).toMatch(/why it goes back/);
-    expect(refusal(review, { ...submit, reviewer: "" })).toBe("Fill in Your name.");
-    const back = press(review, {
-      ...submit,
-      decision: "reject",
-      reviewer: "Eli",
-      reason: "Missing test",
-    });
+    expect(outcome(done, { ...accept, attempt: "7" })).toMatch(/no longer waiting/);
+    const back = press(review, { ...confirm, answer: "reject", reason: "Missing test" });
     expect(back.tasks[0]?.status).toBe("waiting");
+    expect(JSON.stringify(view(back, screens.task, at))).toContain("Missing test");
   });
 
-  it("remembers the last reviewer, but never offers a worker their own review", () => {
-    const review = (board: Board, id: string) =>
-      run(
-        board,
-        { type: "dispatch", taskId: id },
-        { type: "link", taskId: id, attempt: 1, receipt: `task-${id}` },
-        { type: "report", taskId: id, attempt: 1, evidence: "Passed" },
-      );
-    const named = (board: Board, id: string) =>
-      button(board, screens.task, { task: id }, "Submit review")["reviewer"];
-    const first = review(many(2), "T1");
-    expect(named(first, "T1")).toBe("Phone reviewer");
-    const submit = button(first, screens.task, { task: "T1" }, "Submit review");
-    const second = review(press(first, { ...submit, reviewer: "Eli" }), "T2");
-    expect(named(second, "T2")).toBe("Eli");
-    const self = review(press(first, { ...submit, reviewer: "Bo" }), "T2");
-    const owned = { ...self, tasks: self.tasks.map((task) => ({ ...task, owner: "Bo" })) };
-    expect(named(owned, "T2")).toBe("Phone reviewer");
-  });
-
-  it("refuses a button from an older attempt", () => {
-    const reserved = press(one, { do: "dispatch", task: "T1" });
-    const old = button(reserved, screens.task, { task: "T1" }, "Confirm launch");
-    const replaced = press(reserved, {
-      do: "replace",
-      task: "T1",
-      attempt: "1",
-      owner: "Bo",
-      reason: "x",
-    });
-    const again = press(replaced, { do: "dispatch", task: "T1" });
-    const late = press(again, { ...old, receipt: "late" });
-    expect(late.tasks[0]).toMatchObject({ status: "unconfirmed", attempt: 2, receipt: null });
-  });
-
-  it("does not save an edit over someone else's change", () => {
-    const edit = button(one, screens.editTask, { task: "T1" }, "Save task");
-    expect(press(one, { ...edit, title: "Mine" }).tasks[0]?.title).toBe("Mine");
-    const changed = press(one, { ...edit, title: "Theirs" });
-    expect(refusal(changed, { ...edit, title: "Mine" })).toMatch(/changed this task/);
+  it("ends with what was made", () => {
+    const all = ["T1", "T2"].reduce(
+      (board, id) =>
+        press(reported(board, id), {
+          do: "answer",
+          answer: "accept",
+          reason: "",
+          task: id,
+          attempt: "1",
+        }),
+      plan,
+    );
+    expect(JSON.stringify(view(all, screens.home))).toContain("All 2 done");
+    expect(titles(all)).toEqual(["Stages", "What was made"]);
   });
 
   it("pauses, resumes, resizes and sets a start time", () => {
-    const paused = press(one, button(one, screens.settings, {}, "Pause new work"));
+    const paused = press(plan, button(plan, screens.pace, {}, "Pause new work"));
     expect(paused.paused).toBe(true);
-    expect(titles(paused)).not.toContain("Ready");
-    expect(press(paused, button(paused, screens.settings, {}, "Resume new work")).paused).toBe(
-      false,
-    );
-    expect(press(one, { do: "configure", title: "Ship", capacity: "5" })).toMatchObject({
-      title: "Ship",
-      capacity: 5,
-    });
-    const later = press(one, button(one, screens.settings, {}, "Set start time"));
+    expect(JSON.stringify(view(paused, screens.home))).not.toContain("can start now");
+    expect(press(paused, button(paused, screens.pace, {}, "Resume")).paused).toBe(false);
+    expect(press(plan, { do: "capacity", capacity: "5" }).capacity).toBe(5);
+    expect(outcome(plan, { do: "capacity", capacity: "99" })).toMatch(/out of range/);
+    const later = press(plan, button(plan, screens.pace, {}, "Set start time"));
     expect(later.at).toBe("2027-01-01T13:00:00.000Z");
-    expect(press(later, button(later, screens.settings, {}, "Clear start time")).at).toBeNull();
+    expect(press(later, button(later, screens.pace, {}, "Clear start time")).at).toBeNull();
   });
 
-  it("explains blank, oversized and unknown entries", () => {
-    expect(refusal(one, { do: "task", title: " ", owner: "A", brief: "" })).toBe(
-      "Fill in Task and Brief.",
-    );
-    expect(refusal(one, { do: "task", ...fields, wave: "W1", brief: "x".repeat(3000) })).toMatch(
-      /too long/,
-    );
+  it("refuses unknown entries and screens", () => {
     for (const name of ["", "constructor", "toString"])
-      expect(refusal(one, { do: name })).toBeTruthy();
+      expect(Result.isFailure(screenActions({ do: name }, plan, now))).toBe(true);
     for (const id of ["constructor", "nope"])
       expect(
-        typeof screenView({ screenId: screens.tasks, parameters: { status: id } }, one, now),
+        typeof screenView({ screenId: screens.tasks, parameters: { show: id } }, plan, now),
       ).toBe("string");
   });
 
   it("keeps every screen of a large board valid and within the host's reply limit", () => {
     const long = "🐦 é".repeat(40).slice(0, 128).trim();
+    const ids = Array.from({ length: 60 }, (_, index) => `T${index + 1}`);
     const big = run(
-      many(60),
+      initial,
+      { type: "wave", id: "W1", title: long },
       { type: "configure", title: long, capacity: 32 },
+      ...ids.map((id) => task(id, long)),
       { type: "wave", id: "W2", title: long },
       {
         type: "task",
@@ -180,22 +171,16 @@ describe("phone screens", () => {
         title: long,
         owner: long,
         brief: "é".repeat(2048),
-        needs: many(60)
-          .tasks.slice(0, 32)
-          .map(({ id }) => id),
+        needs: ids.slice(0, 32),
       },
     );
     for (const [screenId, parameters] of [
       [screens.home, {}],
-      [screens.tasks, { status: "ready" }],
-      [screens.tasks, { wave: "W2" }],
+      [screens.tasks, { show: "queued" }],
+      [screens.tasks, { stage: "W2" }],
       [screens.task, { task: "T61" }],
-      [screens.addTask, {}],
-      [screens.editTask, { task: "T61" }],
-      [screens.addWave, {}],
-      [screens.replace, { task: "T61" }],
-      [screens.settings, {}],
-      [screens.history, {}],
+      [screens.task, { task: "T1" }],
+      [screens.pace, {}],
     ] as const)
       expect(Buffer.byteLength(JSON.stringify(view(big, screenId, parameters)))).toBeLessThan(
         60_000,
@@ -208,7 +193,7 @@ describe("phone screens", () => {
         else if (item.label === "More tasks") walk({ ...item.parameters });
       }
     };
-    walk({ status: "ready" });
+    walk({ show: "queued" });
     expect(seen.size).toBe(60);
   });
 

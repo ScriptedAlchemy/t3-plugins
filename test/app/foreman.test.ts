@@ -17,6 +17,35 @@ async function open(thread: Thread) {
   await page.goto("/extensions/t3/foreman/map?" + new URLSearchParams(scope));
 }
 
+/** Opens the map beside the chat, as people use it. */
+async function beside({ page }: Thread) {
+  await page.getByRole("button", { name: "Toggle right panel" }).click();
+  await page.getByRole("button", { name: "Foreman", exact: true }).last().click();
+  const panel = page.getByRole("region", { name: "Workspace panel: Foreman" });
+  await panel.waitFor();
+  return panel;
+}
+
+const task = (id: string, title: string, needs: string[] = []) => ({
+  type: "task",
+  id,
+  title,
+  waveId: "W1",
+  owner: "Ada",
+  needs,
+  brief: "Build it",
+});
+/** One result to check, and one task that waits for it. */
+const review = [
+  { type: "configure", title: "Release", capacity: 2 },
+  { type: "wave", id: "W1", title: "Build" },
+  task("T1", "Package the remote"),
+  task("T2", "Smoke test", ["T1"]),
+  { type: "dispatch", taskId: "T1" },
+  { type: "link", taskId: "T1", attempt: 1, receipt: "fixture-task" },
+  { type: "report", taskId: "T1", attempt: 1, evidence: "All four checks passed." },
+];
+
 async function api(thread: Thread) {
   const { featurePlugins } = await rpc(thread, "server.getConfig", {});
   const { pluginId, generation, releaseId, available } = featurePlugins.find(
@@ -107,6 +136,10 @@ test("Foreman agent discovers the tools and records a disabled T3 schedule", asy
     });
     expect(board.waves[0].title).toBe("From agent");
     expect(board.scheduleReceipt).toBeTruthy();
+    const panel = await beside(thread);
+    await panel.getByRole("button", { name: "Build log" }).waitFor();
+    await panel.getByRole("button", { name: "fixture's thread" }).click();
+    await page.getByText("Foreman assignment pack, attempt 1.").first().waitFor();
   } catch (error) {
     console.log((await thread.page.locator("body").ariaSnapshot()).slice(-3500));
     throw error;
@@ -116,85 +149,63 @@ test("Foreman agent discovers the tools and records a disabled T3 schedule", asy
 });
 
 test.each(["desktop", "compact", "expanded"] as const)(
-  "Foreman persists reviewed work and receives project changes (%s)",
+  "an answer needs two presses, says what it unlocked and survives a reload (%s)",
   async (layout) => {
     const thread = await app.open("foreman-" + layout, {}, layout);
     const { page } = thread;
     const button = (name: string | RegExp) =>
       page.getByRole("button", { name, exact: typeof name === "string" });
-    const field = (name: string) => page.getByLabel(name, { exact: true });
     const { read, edit } = await api(thread);
     try {
       await open(thread);
-      await field("Wave name").fill("Build");
-      await button("Add wave").click();
-      await field("Task name").fill("Check remote");
-      await field("Worker").fill("Builder");
-      await field("Brief").fill("Check the packaged plugin");
-      await page
-        .getByRole("form", { name: "New task" })
-        .getByRole("button", { name: "Add task" })
-        .click();
-      await field("Task name").waitFor({ state: "detached" });
-      const { revision, board } = await read();
-      expect(board.tasks[0].title).toBe("Check remote");
-      const id = randomUUID();
-      const pause = { type: "pause", paused: true };
-      expect((await edit(revision, pause, id)).replayed).toBe(false);
-      expect((await edit(revision, pause, id)).replayed).toBe(true);
-      await expect(edit(revision, { type: "dispatch", taskId: "T1" })).rejects.toThrow(
-        /changed|conflict/i,
-      );
-      await button("Resume dispatch").click();
-      await button("Pause dispatch").waitFor();
+      await page.getByText("No plan yet").waitFor();
+      let revision = 0;
+      for (const action of review) revision = (await edit(revision, action)).value.revision;
       const map = page.getByRole("region", { name: "Work map" });
-      await map.waitFor();
-      expect(
-        await map.evaluate((node) => node.getBoundingClientRect().right <= window.innerWidth + 1),
-      ).toBe(true);
-      const search = map.getByRole("searchbox", { name: "Find task or worker" });
-      await search.fill("Check remote");
-      await search.press("Enter");
-      await button("Trace dependencies").click();
-      await button("Back to waves").click();
-      // The narrow map is one column, so it has nothing to zoom.
-      if (layout !== "compact") {
-        await button("Zoom in").click();
-        await map.getByText("115%").waitFor();
-        await button("Fit map").click();
-        await map.getByText("100%").first().waitFor();
-      }
-      await button("List").click();
-      await button(/T1.*Check remote/).click();
-      await button("Reserve launch").click();
-      await page.getByText("Record a receipt", { exact: true }).click();
-      await field("T3 receipt").fill("fixture-task");
-      await button("Record receipt").click();
-      await field("Evidence").fill("Pack passed");
-      await button("Send to review").click();
-      await field("Reviewer").fill("Verifier");
-      await page.getByRole("combobox", { name: "Verdict" }).selectOption("accept");
-      await page
-        .getByRole("form", { name: "Review T1" })
-        .getByLabel("Reason")
-        .fill("Inspected pack");
-      await button("Record verdict").click();
-      await button(/T1.*Verified/).waitFor();
-      await page.reload();
-      await button("Agents").click();
-      await page.getByText("No work is assigned to an agent right now.").waitFor();
-      await button("List").click();
-      await button(/T1.*Verified/).waitFor();
-      await button("History").click();
-      await page
-        .getByText(/Inspected pack/)
-        .first()
-        .waitFor();
+      await map.getByRole("button", { name: /Package the remote.*result to check/s }).waitFor();
+      const sideways = () =>
+        page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(await sideways()).toBeLessThanOrEqual(0);
+      const details = page.getByRole("complementary", { name: "Details" });
+      await details.getByText("All four checks passed.").waitFor();
+      expect(await button("Confirm").count()).toBe(0);
+      await button(/^Send back/).click();
+      expect(await button("Confirm").isDisabled()).toBe(true);
+      const accept = button(/^Accept/);
+      expect(await accept.innerText()).toContain("Unlocks Smoke test.");
+      await accept.click();
+      expect((await read()).board.tasks[0].status).toBe("review");
+      await button("Confirm").click();
+      await details.getByText("Smoke test is queued now.").waitFor();
       expect((await read()).board.tasks[0]).toMatchObject({
         status: "accepted",
-        evidence: "Pack passed",
-        attempt: 1,
+        verdict: { reviewer: "The user", decision: "accept" },
       });
+      if (layout === "desktop") {
+        const find = page.getByRole("searchbox", { name: "Find a task or agent" });
+        await find.fill("smoke");
+        await map
+          .getByRole("button", { name: /Package the remote/ })
+          .waitFor({ state: "detached" });
+        await find.fill("");
+        await button("Zoom in").click();
+        await button("List").click();
+        await page
+          .getByRole("region", { name: "Work list" })
+          .getByRole("button", { name: /Package the remote.*Done/s })
+          .waitFor();
+      }
+      await button(/^Starting work/).click();
+      await details.getByRole("button", { name: "Pause" }).click();
+      await details.getByText("New work is paused", { exact: true }).waitFor();
+      await button("More agents").click();
+      await expect
+        .poll(async () => (await read()).board)
+        .toMatchObject({ paused: true, capacity: 3 });
+      await page.reload();
+      await button("Starting work: Paused").waitFor();
+      await page.getByText(/1 of 2 done · paused/).waitFor();
+      expect(await sideways()).toBeLessThanOrEqual(0);
     } catch (error) {
       console.log((await page.locator("body").ariaSnapshot()).slice(-2400));
       throw error;
@@ -204,55 +215,48 @@ test.each(["desktop", "compact", "expanded"] as const)(
   },
 );
 
-test("an agent cannot redirect a pending edit or dispatch in the browser", async () => {
+test("a live change neither loses a half-written answer nor lets it land on a newer attempt", async () => {
   const thread = await app.open("foreman-conflicts");
   const { page } = thread;
+  page.setDefaultTimeout(7_000);
   try {
     const { edit, read } = await api(thread);
-    const task = {
-      type: "task",
-      id: "one",
-      title: "Original",
-      waveId: "first",
-      owner: "A",
-      needs: [],
-      brief: "Build",
-    };
-    await edit(0, { type: "wave", id: "first", title: "Wave" });
-    await edit(1, task);
-    await edit(2, { ...task, id: "two", title: "Other" });
-    await open(thread);
-    const button = (name: string | RegExp) =>
-      page.getByRole("button", { name, exact: typeof name === "string" });
-    await button("List").click();
-    await button(/one.*Original/).click();
-    await page.getByText("Edit task", { exact: true }).click();
-    const title = page.getByLabel("Task name", { exact: true });
-    await title.fill("Local draft");
-    await edit(3, { ...task, title: "Agent edit" });
-    await button("Reset to current").waitFor();
-    expect(await title.inputValue()).toBe("Local draft");
-    expect(await button("Save task").isDisabled()).toBe(true);
-    await button("Reset to current").click();
-    expect(await title.inputValue()).toBe("Agent edit");
-    await button("Dispatch").click();
-    const form = page.getByRole("form", { name: "Dispatch work" });
-    const select = form.getByRole("combobox");
-    await select.selectOption("two");
+    for (const [revision, action] of review.entries()) await edit(revision, action);
+    const panel = await beside(thread);
+    const button = (name: string | RegExp) => panel.getByRole("button", { name });
+    await button(/^Send back/).click();
+    const reason = panel.getByRole("textbox");
+    await reason.fill("The Linux build fails.");
+    await edit(7, task("T3", "Write notes"));
+    await panel.getByText("0 of 3 done").first().waitFor();
+    expect(await reason.inputValue()).toBe("The Linux build fails.");
+    await button("Confirm").click();
+    await panel.getByText("Sent back.").waitFor();
     const id = randomUUID();
-    const launch = { type: "dispatch", taskId: "two", threadId: "coordinator-A" };
-    const reserved = await edit(4, launch, id);
-    const replay = await edit(4, launch, id);
+    const launch = { type: "dispatch", taskId: "T1", threadId: "coordinator-A" };
+    const reserved = await edit(9, launch, id);
+    const replay = await edit(9, launch, id);
     expect(replay.replayed).toBe(true);
     expect(replay.value.request).toEqual(reserved.value.request);
-    expect(replay.value.request.tool).toBe("delegate_task");
+    expect(reserved.value.request.args.task).toContain("The Linux build fails.");
     await expect(
-      edit(5, { type: "claim", taskId: "two", attempt: 1, threadId: "coordinator-B" }),
+      edit(10, { type: "claim", taskId: "T1", attempt: 2, threadId: "coordinator-B" }),
     ).rejects.toThrow(/claimed/);
-    await form.getByText(/two is no longer available/).waitFor();
-    expect(await select.inputValue()).toBe("");
-    expect(await form.getByRole("button", { name: "Reserve launch" }).isDisabled()).toBe(true);
-    expect((await read()).board.tasks[0].status).toBe("waiting");
+    await edit(10, { type: "link", taskId: "T1", attempt: 2, receipt: "second" });
+    await edit(11, { type: "report", taskId: "T1", attempt: 2, evidence: "Linux passes now." });
+    await panel
+      .getByRole("button", { name: /Package the remote/ })
+      .first()
+      .click();
+    await panel.getByText("Linux passes now.").waitFor();
+    await button(/^Accept/).click();
+    // Another agent takes the work back while the answer is on the screen.
+    await edit(12, { type: "replace", taskId: "T1", attempt: 2, owner: "Bo", reason: "Stuck" });
+    await button("Confirm").waitFor({ state: "detached" });
+    expect((await read()).board.tasks[0]).toMatchObject({ status: "waiting", owner: "Bo" });
+  } catch (error) {
+    console.log((await page.locator("body").ariaSnapshot()).slice(-3500));
+    throw error;
   } finally {
     await page.close();
   }
@@ -303,24 +307,19 @@ test("a phone screen and the web page share one board", async () => {
       title: "Foreman",
       placements: ["sidebar"],
     });
-    const { show, press, read } = await api(thread);
-    expect(JSON.stringify(await show("map"))).toContain("Nothing planned yet");
-    const task = { title: "From a phone", owner: "Ada", brief: "Check it" };
-    const added = await press("act", { do: "task", newWave: "First", ...task });
-    expect(added.value).toEqual({ message: "Task added.", close: true });
+    const { show, press, read, edit } = await api(thread);
+    expect(JSON.stringify(await show("map"))).toContain("No plan yet");
+    for (const [revision, action] of review.entries()) await edit(revision, action);
     await open(thread);
-    await page.getByText("From a phone").first().waitFor();
-    await press("act", { do: "dispatch", task: "T1", attempt: "0" });
-    await page.getByText("1 launch is unconfirmed").waitFor();
-    await expect(press("act", { do: "link", task: "T1", attempt: "1" })).rejects.toThrow(
-      /Fill in T3 task ID/,
-    );
-    // The host asks first, so a call that does not say it was confirmed is refused.
-    const swap = { task: "T1", attempt: "1", owner: "Bo", reason: "No answer" };
-    await expect(press("replace", swap)).rejects.toThrow();
-    expect((await read()).board.tasks[0]).toMatchObject({ owner: "Ada", status: "unconfirmed" });
-    await press("replace", swap, { confirmed: true });
-    expect((await read()).board.tasks[0]).toMatchObject({ owner: "Bo", status: "waiting" });
+    await page.getByText("All four checks passed.").waitFor();
+    expect(JSON.stringify(await show("task", { task: "T1" }))).toContain("Unlocks Smoke test.");
+    const answer = { do: "answer", task: "T1", attempt: "1", reason: "" };
+    await expect(press("act", { ...answer, answer: "" })).rejects.toThrow(/Choose Accept/);
+    const sent = await press("act", { ...answer, answer: "accept" });
+    expect(sent.value).toEqual({ message: "Accepted. Smoke test is queued now." });
+    // The question opened by itself, so it gives way once someone answers it elsewhere.
+    await page.getByText("Nothing here waits on you").waitFor();
+    expect((await read()).board.tasks[0].status).toBe("accepted");
   } finally {
     await page.close();
   }
