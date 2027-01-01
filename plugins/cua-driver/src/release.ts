@@ -3,7 +3,7 @@ import type { FeaturePluginRelease } from "t3_api/feature-release";
 
 export const identity = {
   pluginId: "t3/cua-driver",
-  releaseId: "cua-driver-v1",
+  releaseId: "cua-driver-v2",
   hostApiVersion: "1",
 } as const;
 export const preview = { localId: "window", version: "1", title: "Cua Driver" };
@@ -29,7 +29,7 @@ export const release = {
   previews: [preview],
   // T3 Code keeps the user's access switch for a plugin that clicks native windows, and lets
   // the named operation end a session whatever that access is.
-  nativeInput: { preview: preview.localId, stop: "cua_stop" },
+  nativeInput: { preview: preview.localId, stop: "cua_stop", continues: ["steer"] },
   contexts: [instructions],
   contributions: [],
   tools: [

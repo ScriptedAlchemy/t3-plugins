@@ -62,7 +62,7 @@ A click succeeds when the driver confirms it, or when the window looks different
 | `driver-incompatible` | Another app is at the driver's path, or the driver answered in a form this release does not know. |
 | `driver-unavailable` | The daemon did not start or answer, after one restart. |
 
-Stop cancels pending work and invalidates every outstanding choice and observation. Finishing a run also ends its session. To use the companion again after Stop, wait for the current run to finish, then send a new message in this thread.
+Stop cancels pending work and invalidates every outstanding choice and observation. Finishing a run also ends its session. To use Cua Driver again after Stop or a server restart, send a new request from web, desktop or mobile in this thread. You can send it while the agent is still working. The agent must select the window again and get a fresh observation. A restart notice, scheduled task or message from another agent cannot reopen access.
 
 ## Integration and verification
 
