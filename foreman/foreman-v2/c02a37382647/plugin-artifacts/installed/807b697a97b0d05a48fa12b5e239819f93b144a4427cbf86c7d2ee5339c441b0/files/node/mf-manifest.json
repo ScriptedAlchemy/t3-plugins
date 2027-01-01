@@ -1,0 +1,155 @@
+{
+  "id": "t3_foreman_node",
+  "name": "t3_foreman_node",
+  "metaData": {
+    "name": "t3_foreman_node",
+    "type": "app",
+    "buildInfo": {
+      "buildVersion": "local",
+      "buildName": "@t3tools/plugin-foreman"
+    },
+    "remoteEntry": {
+      "name": "remoteEntry.js",
+      "path": "",
+      "type": "commonjs-module"
+    },
+    "types": {
+      "path": "",
+      "name": "",
+      "zip": "",
+      "api": ""
+    },
+    "globalName": "t3_foreman_node",
+    "pluginVersion": "2.9.7",
+    "publicPath": ""
+  },
+  "shared": [
+    {
+      "id": "t3_foreman_node:effect/Clock",
+      "name": "effect/Clock",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": "",
+      "shareScope": "default"
+    },
+    {
+      "id": "t3_foreman_node:effect/Effect",
+      "name": "effect/Effect",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": "",
+      "shareScope": "default"
+    },
+    {
+      "id": "t3_foreman_node:effect/Result",
+      "name": "effect/Result",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": "",
+      "shareScope": "default"
+    },
+    {
+      "id": "t3_foreman_node:effect/Schema",
+      "name": "effect/Schema",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": "",
+      "shareScope": "default"
+    }
+  ],
+  "remotes": [
+    {
+      "federationContainerName": "t3_api",
+      "moduleName": "feature-domain",
+      "alias": "t3_api",
+      "entry": "t3:plugin-api"
+    },
+    {
+      "federationContainerName": "t3_api",
+      "moduleName": "feature-project-storage",
+      "alias": "t3_api",
+      "entry": "t3:plugin-api"
+    },
+    {
+      "federationContainerName": "t3_api",
+      "moduleName": "feature-server",
+      "alias": "t3_api",
+      "entry": "t3:plugin-api"
+    },
+    {
+      "federationContainerName": "t3_api",
+      "moduleName": "feature-skill-pack",
+      "alias": "t3_api",
+      "entry": "t3:plugin-api"
+    },
+    {
+      "federationContainerName": "t3_api",
+      "moduleName": "feature",
+      "alias": "t3_api",
+      "entry": "t3:plugin-api"
+    }
+  ],
+  "exposes": [
+    {
+      "id": "t3_foreman_node:feature",
+      "name": "feature",
+      "assets": {
+        "js": {
+          "sync": [
+            "__federation_expose_featuret3_foreman_node.js"
+          ],
+          "async": []
+        },
+        "css": {
+          "sync": [],
+          "async": []
+        }
+      },
+      "path": "./feature"
+    }
+  ]
+}
