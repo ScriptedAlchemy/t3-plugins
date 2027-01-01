@@ -1,5 +1,11 @@
 [
   {
+    "slug": "foreman",
+    "kind": "feature",
+    "title": "Foreman",
+    "description": "Plan waves of work, coordinate T3 agents and review assignment evidence across threads in a project."
+  },
+  {
     "slug": "external-history",
     "kind": "feature",
     "title": "External history",

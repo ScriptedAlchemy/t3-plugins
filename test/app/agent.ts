@@ -1,5 +1,7 @@
+import { exerciseForeman, type StdioServer } from "./foreman-agent.ts";
 import { spawnSync } from "node:child_process";
 import { createInterface } from "node:readline";
+let servers: StdioServer[] = [];
 const send = (data: object) => console.log(JSON.stringify({ jsonrpc: "2.0", ...data }));
 // Each surface runs once per layout, in a project named for both.
 const project = process.cwd().replace(/-(desktop|compact|expanded)$/, "");
@@ -9,7 +11,8 @@ for await (const line of createInterface({ input: process.stdin })) {
   let result = {};
   if (method === "initialize")
     result = { protocolVersion: 1, agentCapabilities: {}, authMethods: [] };
-  if (method === "session/new")
+  if (method === "session/new") {
+    servers = params.mcpServers ?? [];
     result = {
       sessionId: crypto.randomUUID(),
       models: {
@@ -17,6 +20,7 @@ for await (const line of createInterface({ input: process.stdin })) {
         availableModels: [{ modelId: "default", name: "Stub" }],
       },
     };
+  }
   if (method === "session/prompt") {
     if (project.endsWith("/follow")) {
       send({
@@ -97,7 +101,11 @@ for await (const line of createInterface({ input: process.stdin })) {
         },
       });
     }
-    const text = project.endsWith("/managed-gh")
+    const coordinate = project.endsWith("/foreman-agent") &&
+      JSON.stringify(params.prompt).includes("Coordinate the current project's Foreman program");
+    const text = coordinate
+      ? await exerciseForeman(servers).catch(error => String(error))
+      : project.endsWith("/managed-gh")
       ? ["12", "12 --watch"].map((args) => spawnSync(`gh pr checks ${args}`, { shell: true, encoding: "utf8" }).stderr).join("\n")
       : "ACP fixture replied";
     send({
