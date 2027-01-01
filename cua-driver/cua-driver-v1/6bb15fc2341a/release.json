@@ -1,0 +1,24 @@
+{
+  "slug": "cua-driver",
+  "kind": "feature",
+  "title": "Cua Driver",
+  "description": "Lets an agent see a Mac window you select and click in it. Installs Cua Driver on the Mac that runs T3 Code.",
+  "publisher": "ScriptedAlchemy",
+  "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/cua-driver",
+  "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iIzE0MTYxRiIgZD0iTTAgMGg0OHY0OEgweiIvPjxwYXRoIGZpbGw9IiNmZmYiIGQ9Ik0xNSA5LjV2MjdsNi42LTYuMSA0LjUgMTAuMSA0LjMtMS45LTQuNS0xMGg5LjF6Ii8+PC9zdmc+Cg==",
+  "sha256": "6bb15fc2341a69665f42ad2f11cb6f51fad5048b6cf9386ec6733987f81486de",
+  "pluginId": "t3/cua-driver",
+  "releaseId": "cua-driver-v1",
+  "hostApiVersion": "1",
+  "effectVersion": "4.2.0",
+  "platforms": [
+    "darwin-arm64",
+    "darwin-x64"
+  ],
+  "url": "cua-driver/cua-driver-v1/6bb15fc2341a/federation-artifacts.json",
+  "t3code": {
+    "ref": "v0.1.19-nightly.20270101.671",
+    "apiDigest": "e7f05ae7ad5c940e326b77338223f9de130d32cf930fb60f1ea6ea129d2d617a"
+  },
+  "publishedAt": "2027-01-01T07:41:32.745Z"
+}

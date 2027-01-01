@@ -2,8 +2,8 @@
   "format": 1,
   "name": "T3 Code plugins",
   "t3code": {
-    "ref": "v0.1.19-nightly.20270101.670",
-    "apiDigest": "a91e4d7ffa86d8f189eb42ad3ef01d7ff1637b6b1e5064ee177e109410f5cb43"
+    "ref": "v0.1.19-nightly.20270101.671",
+    "apiDigest": "e7f05ae7ad5c940e326b77338223f9de130d32cf930fb60f1ea6ea129d2d617a"
   },
   "plugins": [
     {
@@ -283,23 +283,23 @@
       "url": "tracedecay/tracedecay-v1.0.0-beta.163/c5a8f5094b91/federation-artifacts.json"
     },
     {
-      "slug": "peekaboo",
+      "slug": "cua-driver",
       "kind": "feature",
-      "title": "Peekaboo",
-      "description": "Lets an agent see a Mac window you select and click in it. Needs the Peekaboo app.",
+      "title": "Cua Driver",
+      "description": "Lets an agent see a Mac window you select and click in it. Installs Cua Driver on the Mac that runs T3 Code.",
       "publisher": "ScriptedAlchemy",
-      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/peekaboo",
-      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iIzZENEJDNCIgZD0iTTAgMGg0OHY0OEgweiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjggMTAuOCkgc2NhbGUoMS4xKSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTkgMTBoLjAxIi8+PHBhdGggZD0iTTE1IDEwaC4wMSIvPjxwYXRoIGQ9Ik0xMiAyYTggOCAwIDAgMC04IDh2MTJsMy0zIDIuNSAyLjVMMTIgMTlsMi41IDIuNUwxNyAxOWwzIDNWMTBhOCA4IDAgMCAwLTgtOHoiLz48L2c+PC9zdmc+Cg==",
-      "sha256": "00fb0d2d5ebbd9573c0b5372e9e2ed8aa9fbf4ac2ae54b387057a263d87bce2c",
-      "pluginId": "t3/peekaboo",
-      "releaseId": "peekaboo-v6",
+      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/cua-driver",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iIzE0MTYxRiIgZD0iTTAgMGg0OHY0OEgweiIvPjxwYXRoIGZpbGw9IiNmZmYiIGQ9Ik0xNSA5LjV2MjdsNi42LTYuMSA0LjUgMTAuMSA0LjMtMS45LTQuNS0xMGg5LjF6Ii8+PC9zdmc+Cg==",
+      "sha256": "6bb15fc2341a69665f42ad2f11cb6f51fad5048b6cf9386ec6733987f81486de",
+      "pluginId": "t3/cua-driver",
+      "releaseId": "cua-driver-v1",
       "hostApiVersion": "1",
       "effectVersion": "4.2.0",
       "platforms": [
         "darwin-arm64",
         "darwin-x64"
       ],
-      "url": "peekaboo/peekaboo-v6/00fb0d2d5ebb/federation-artifacts.json"
+      "url": "cua-driver/cua-driver-v1/6bb15fc2341a/federation-artifacts.json"
     },
     {
       "slug": "tla-ts",
