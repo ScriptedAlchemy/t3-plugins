@@ -1,685 +1,382 @@
-import {
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type PointerEvent,
-  type ReactNode,
-} from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import {
-  currentWave,
-  dependents,
-  findTask,
-  findWave,
+  ago,
+  looks,
   matches,
-  statuses,
-  statusLabel,
+  progress,
+  states,
   tasksIn,
-  withStatus,
-  type Focus,
-  type Status,
+  type State,
+  type Survey,
 } from "./board.ts";
-import type { Board, Task } from "./model.ts";
-import { Icon, IconButton, paged, Pager, stateLabel } from "./parts.tsx";
-import { TaskDetail, type Commands } from "./TaskDetail.tsx";
 import css from "./foreman.module.css";
+import { Icon } from "./icons.tsx";
+import type { Task, Wave } from "./model.ts";
 
-const pageSize = 5;
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+/** Phones show the map under three tabs, as T3's workflow runs do. */
+export type Scope = "needs" | "running" | "all";
 
-type Tone = "wire" | "steel" | "blue" | "gold" | "teal";
-type Edge = { from: string; to: string; tone: Tone; strong?: boolean; dashed?: boolean };
-type Line = readonly [x: number, y: number, X: number, Y: number];
+type MapProps = {
+  readonly view: Survey;
+  readonly selected: Task | undefined;
+  readonly onSelect: (id: string) => void;
+  readonly scope: Scope;
+  readonly query: string;
+  /** Stages sit beside their tasks when there is room, and above them when there is not. */
+  readonly beside: boolean;
+  readonly zoom: number;
+};
 
-const sameLines = (a: readonly (Line | undefined)[], b: readonly (Line | undefined)[]) =>
-  a.length === b.length &&
-  a.every((line, i) => line === b[i] || line?.every((value, j) => value === b[i]?.[j]));
+/** A stage with more tasks than this folds the ones nobody asked about. */
+const crowded = 6;
+const needsPerson = (state: State) => state === "result" || state === "unsure";
+const isWorking = (state: State) => state === "working" || state === "starting";
 
-function Wires({ edges, arrows }: { readonly edges: readonly Edge[]; readonly arrows: boolean }) {
-  const svg = useRef<SVGSVGElement>(null);
-  const [lines, setLines] = useState<readonly (Line | undefined)[]>([]);
-  const draw = useEffectEvent(() => {
-    const scene = svg.current?.parentElement;
-    if (!scene) return;
-    const box = scene.getBoundingClientRect();
-    const scale = box.width / scene.offsetWidth || 1;
-    const nodes = new Map(
-      [...scene.querySelectorAll<HTMLElement>("[data-node]")]
-        .filter((node) => node.offsetWidth)
-        .map((node) => [node.dataset.node, node.getBoundingClientRect()]),
-    );
-    const at = (value: number, origin: number) => Math.round(((value - origin) / scale) * 2) / 2;
-    const next = edges.map((edge): Line | undefined => {
-      const from = nodes.get(edge.from);
-      const to = nodes.get(edge.to);
-      if (!from || !to) return;
-      const x = at(from.right, box.left);
-      const y = at(from.top + from.height / 2, box.top);
-      const X = at(to.left, box.left);
-      const Y = at(to.top + to.height / 2, box.top);
-      return X > x ? [x, y, X, Y] : undefined;
-    });
-    setLines((current) => (sameLines(current, next) ? current : next));
-  });
-  // Any render can move a node. An unchanged result does not render again.
-  useLayoutEffect(() => draw());
-  useEffect(() => {
-    const scene = svg.current?.parentElement;
-    if (!scene) return;
-    const observer = new ResizeObserver(() => draw());
-    observer.observe(scene);
-    return () => observer.disconnect();
-  }, []);
+function toggled(set: ReadonlySet<string>, key: string) {
+  const next = new Set(set);
+  if (!next.delete(key)) next.add(key);
+  return next;
+}
+
+const Bar = ({ tasks, view }: { readonly tasks: readonly Task[]; readonly view: Survey }) => (
+  <span className={css.bar} aria-hidden="true">
+    {tasks
+      .map(view.state)
+      .toSorted((a, b) => progress.indexOf(a) - progress.indexOf(b))
+      .map((state, index) => (
+        <i key={index} data-state={state} data-tone={looks[state].tone} />
+      ))}
+  </span>
+);
+
+function Node(props: {
+  readonly task: Task;
+  readonly view: Survey;
+  readonly selected: boolean;
+  readonly related: boolean;
+  readonly onSelect: (id: string) => void;
+}) {
+  const { task, view } = props;
+  const state = view.state(task);
+  const look = looks[state];
+  const age = isWorking(state) && task.since ? ` · ${ago(task.since, view.now)}` : "";
   return (
-    <svg ref={svg} className={css.wires} aria-hidden="true">
-      {edges.map(({ from, to, tone, strong, dashed }, index) => {
-        const line = lines[index];
-        if (!line) return null;
-        const [x, y, X, Y] = line;
-        const bend = (X - x) * 0.56;
-        return (
-          <g key={`${from}>${to}`} data-tone={tone}>
-            <path
-              d={`M${x} ${y} C${x + bend} ${y} ${X - bend} ${Y} ${X} ${Y}`}
-              strokeWidth={strong ? 2 : 1.25}
-              strokeDasharray={dashed ? "4 4" : undefined}
-            />
-            <circle cx={x} cy={y} r={strong ? 3 : 2.2} />
-            {arrows ? (
-              <path className={css.arrowhead} d={`M${X} ${Y}l-7 -3.5v7z`} />
-            ) : (
-              <circle cx={X} cy={Y} r={2.2} />
-            )}
-          </g>
-        );
-      })}
-    </svg>
+    <button
+      type="button"
+      className={css.node}
+      data-task={task.id}
+      data-state={state}
+      data-tone={look.tone}
+      data-related={props.related || undefined}
+      aria-pressed={props.selected}
+      onClick={() => props.onSelect(task.id)}
+    >
+      <span className={css.nodeRow}>
+        <Icon name={state} />
+        <span>
+          <b>{task.title}</b>
+          <small>
+            {task.owner}
+            {"why" in look ? "" : ` · ${look.label}${age}`}
+          </small>
+        </span>
+      </span>
+      {"why" in look && (
+        <span className={css.warn}>
+          <Icon name="alert" />
+          {look.label} · {look.why}
+        </span>
+      )}
+    </button>
   );
 }
 
-function Column(props: {
-  readonly title: string;
-  readonly action?: ReactNode;
-  readonly children: ReactNode;
-}) {
+type Row =
+  | { readonly kind: "task"; readonly task: Task }
+  | {
+      readonly kind: "stack";
+      readonly key: string;
+      readonly state: State;
+      readonly amount: number;
+      readonly open: boolean;
+    };
+
+/** The lines between stages, tasks and what the chosen task needs and unlocks, measured from the page. */
+function useWires(beside: boolean, selected: Task | undefined, tasks: readonly Task[]) {
+  const root = useRef<HTMLDivElement>(null);
+  const [wires, setWires] = useState({ tree: "", waiting: "", done: "", open: "", ends: "" });
+  const draw = useCallback(() => {
+    const wrap = root.current;
+    if (!wrap) return;
+    const box = (element: HTMLElement) => {
+      let left = 0;
+      let top = 0;
+      for (
+        let at: Element | null = element;
+        at instanceof HTMLElement && at !== wrap;
+        at = at.offsetParent
+      ) {
+        left += at.offsetLeft;
+        top += at.offsetTop;
+      }
+      const { offsetWidth: width, offsetHeight: height } = element;
+      return {
+        left,
+        top,
+        right: left + width,
+        bottom: top + height,
+        x: left + width / 2,
+        y: top + height / 2,
+      };
+    };
+    const next = { tree: "", waiting: "", done: "", open: "", ends: "" };
+    let previous: ReturnType<typeof box> | undefined;
+    for (const stage of wrap.querySelectorAll<HTMLElement>("[data-stage]")) {
+      const head = stage.querySelector<HTMLElement>("[data-stage-head]");
+      if (!head) continue;
+      const from = box(head);
+      const rail = beside ? from.x : from.left + 13;
+      if (previous) next.tree += `M${rail} ${previous.bottom}V${from.top}`;
+      for (const row of stage.querySelectorAll<HTMLElement>("[data-row]")) {
+        const to = box(row);
+        const middle = (from.right + to.left) / 2;
+        const path = beside
+          ? `M${from.right} ${from.y}C${middle} ${from.y} ${middle} ${to.y} ${to.left} ${to.y}`
+          : `M${rail} ${from.bottom}V${to.y - 6}Q${rail} ${to.y} ${rail + 6} ${to.y}H${to.left}`;
+        if (row.dataset["needs"]) next.waiting += path;
+        else next.tree += path;
+      }
+      previous = from;
+    }
+    const at = (id: string) =>
+      [...wrap.querySelectorAll<HTMLElement>("[data-task]")].find(
+        ({ dataset }) => dataset["task"] === id,
+      );
+    if (selected)
+      for (const from of tasks)
+        for (const to of tasks) {
+          const joined = to.needs.includes(from.id);
+          if (!joined || (from.id !== selected.id && to.id !== selected.id)) continue;
+          const [start, end] = [at(from.id), at(to.id)];
+          if (!start || !end) continue;
+          const [a, b] = [box(start), box(end)];
+          const bend = Math.max(a.right, b.right) + Math.min(20, 8 + Math.abs(b.y - a.y) / 10);
+          const path = `M${a.right} ${a.y}C${bend} ${a.y} ${bend} ${b.y} ${b.right} ${b.y}`;
+          next[from.status === "accepted" ? "done" : "open"] += path;
+          next.ends += `M${b.right} ${b.y}h0`;
+        }
+    setWires((old) =>
+      (["tree", "waiting", "done", "open", "ends"] as const).every((key) => old[key] === next[key])
+        ? old
+        : next,
+    );
+  }, [beside, selected, tasks]);
+
+  // Any change on the map can move a row, so every render measures again.
+  useLayoutEffect(draw);
+  useLayoutEffect(() => {
+    const wrap = root.current;
+    if (!wrap) return;
+    const observer = new ResizeObserver(draw);
+    observer.observe(wrap);
+    return () => observer.disconnect();
+  }, [draw]);
+  return { root, wires };
+}
+
+export function WorkMap(props: MapProps) {
+  const { view, selected, onSelect, scope, query, beside, zoom } = props;
+  const { board } = view;
+  const [openStages, setOpenStages] = useState<ReadonlySet<string>>(new Set());
+  const [openStacks, setOpenStacks] = useState<ReadonlySet<string>>(new Set());
+  const { root, wires } = useWires(beside, selected, board.tasks);
+  const scroller = useRef<HTMLDivElement>(null);
+  const id = selected?.id;
+
+  useLayoutEffect(() => {
+    const area = scroller.current;
+    if (!area) return;
+    const reveal = () => {
+      const node = area.querySelector('[data-task][aria-pressed="true"]');
+      if (!node) return;
+      const [inner, outer] = [node.getBoundingClientRect(), area.getBoundingClientRect()];
+      const room = Math.max(0, Math.min(40, (outer.height - inner.height) / 2));
+      if (inner.top < outer.top) area.scrollTop -= outer.top - inner.top + room;
+      else if (inner.bottom > outer.bottom) area.scrollTop += inner.bottom - outer.bottom + room;
+    };
+    reveal();
+    // The details below take their room after the map is drawn, and the keyboard takes more.
+    const observer = new ResizeObserver(reveal);
+    observer.observe(area);
+    return () => observer.disconnect();
+  }, [id, beside, scope]);
+
+  const related = (task: Task) =>
+    !!selected && (selected.needs.includes(task.id) || task.needs.includes(selected.id));
+  const pinned = (task: Task) => task.id === id || related(task) || needsPerson(view.state(task));
+  const searching = query.trim() !== "";
+
+  function stage(wave: Wave) {
+    const tasks = tasksIn(board, wave.id);
+    const whole =
+      !searching &&
+      (openStages.has(wave.id) ||
+        scope === "all" ||
+        (view.phase === "planned" && board.tasks.length <= 12));
+    const rows: Row[] = [];
+    for (const state of states) {
+      const members = tasks.filter((task) => view.state(task) === state);
+      const one = (task: Task): Row => ({ kind: "task", task });
+      if (!whole) {
+        const shown = (task: Task) =>
+          searching
+            ? matches(view, task, query)
+            : pinned(task) || (scope !== "needs" && isWorking(state));
+        rows.push(...members.filter(shown).map(one));
+        continue;
+      }
+      const rest = members.filter((task) => !pinned(task));
+      rows.push(...members.filter(pinned).map(one));
+      if (tasks.length <= crowded || rest.length < 2) {
+        rows.push(...rest.map(one));
+        continue;
+      }
+      const key = `${wave.id} ${state}`;
+      const open = openStacks.has(key);
+      rows.push({ kind: "stack", key, state, amount: rest.length, open });
+      if (open) rows.push(...rest.map(one));
+    }
+    const needs = tasks.filter((task) => needsPerson(view.state(task))).length;
+    const done = tasks.filter(({ status }) => status === "accepted").length;
+    return (
+      <section key={wave.id} className={css.stage} data-stage aria-label={wave.title}>
+        <button
+          type="button"
+          className={css.stageHead}
+          data-stage-head
+          aria-expanded={whole}
+          onClick={() => setOpenStages((set) => toggled(set, wave.id))}
+        >
+          <b>{wave.title}</b>
+          <Icon name="chevron" />
+          <small>
+            {done} of {tasks.length} done
+            {needs > 0 && (
+              <span className={css.badge} data-tone="warning">
+                {needs}
+                <span className={css.hidden}> need you</span>
+              </span>
+            )}
+          </small>
+          <Bar tasks={tasks} view={view} />
+        </button>
+        {rows.length > 0 && (
+          <div className={css.rows}>
+            {rows.map((row) =>
+              row.kind === "task" ? (
+                <div
+                  key={row.task.id}
+                  data-row
+                  data-needs={needsPerson(view.state(row.task)) || undefined}
+                >
+                  <Node
+                    task={row.task}
+                    view={view}
+                    selected={row.task.id === id}
+                    related={related(row.task)}
+                    onSelect={onSelect}
+                  />
+                </div>
+              ) : (
+                <button
+                  key={row.key}
+                  type="button"
+                  className={css.stack}
+                  data-row
+                  data-tone={looks[row.state].tone}
+                  aria-expanded={row.open}
+                  onClick={() => setOpenStacks((set) => toggled(set, row.key))}
+                >
+                  <Icon name={row.state} />
+                  {row.amount} {looks[row.state].label.toLowerCase()}
+                  <Icon name="chevron" />
+                </button>
+              ),
+            )}
+          </div>
+        )}
+      </section>
+    );
+  }
+
   return (
-    <div className={css.column} role="group" aria-label={props.title}>
-      <div className={css.columnHead}>
-        <span>{props.title}</span>
-        {props.action}
+    <div ref={scroller} className={css.map} role="region" aria-label="Work map">
+      <div
+        ref={root}
+        className={css.canvas}
+        data-beside={beside}
+        style={zoom === 1 ? undefined : { zoom }}
+      >
+        <svg className={css.wires} aria-hidden="true">
+          <path d={wires.tree} />
+          <path d={wires.waiting} data-tone="warning" />
+          <path d={wires.done} data-link="done" />
+          <path d={wires.open} data-link="open" />
+          <path d={wires.ends} data-link="end" />
+        </svg>
+        {board.waves.map(stage)}
       </div>
-      {props.children}
     </div>
   );
 }
 
-const Mini = ({ tasks }: { readonly tasks: readonly Task[] }) => (
-  <span className={css.mini}>
-    {statuses.map((status) => {
-      const count = withStatus(tasks, status).length;
-      return count > 0 && <i key={status} data-status={status} style={{ flex: count }} />;
-    })}
-  </span>
-);
-
-const groupHint: Readonly<Record<Status, string>> = {
-  accepted: "Evidence accepted",
-  running: "Receipt recorded",
-  review: "Needs a verdict",
-  unconfirmed: "No receipt yet",
-  waiting: "Not dispatched",
-};
-
-function folds(tasks: readonly Task[], status: Status) {
-  const count = withStatus(tasks, status).length;
-  return tasks.length > pageSize && count > (status === "unconfirmed" ? 2 : 1);
-}
-
-type Move = "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown";
-const moves: Readonly<Record<Move, readonly [number, number]>> = {
-  ArrowLeft: [-1, 0],
-  ArrowRight: [1, 0],
-  ArrowUp: [0, -1],
-  ArrowDown: [0, 1],
-};
-
-function nearestNode(scene: HTMLElement, from: HTMLElement, [dx, dy]: readonly [number, number]) {
-  const center = (node: HTMLElement) => {
-    const box = node.getBoundingClientRect();
-    return [box.x + box.width / 2, box.y + box.height / 2] as const;
-  };
-  const [x, y] = center(from);
-  let best: HTMLElement | undefined;
-  let bestScore = Infinity;
-  for (const node of scene.querySelectorAll<HTMLElement>("[data-node]")) {
-    if (!node.offsetWidth) continue;
-    const [u, v] = center(node);
-    const along = (u - x) * dx + (v - y) * dy;
-    const score = along + 2 * Math.abs((u - x) * dy + (v - y) * dx);
-    if (along > 1 && score < bestScore) [best, bestScore] = [node, score];
-  }
-  return best;
-}
-
-const home = { scale: 1, x: 0, y: 0 };
-const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, value));
-
-export function WorkMap(
-  props: Commands & {
-    readonly focus: Focus;
-    readonly onFocus: (focus: Focus) => void;
-    readonly onAddWave: () => void;
-    readonly onAddTask: (waveId: string) => void;
-    readonly onList: (waveId: string, status: Status | "") => void;
-    readonly onHistory: (taskId: string) => void;
-    readonly children: ReactNode;
-  },
-) {
-  const { board, focus, onFocus } = props;
-  const focused = focus.kind === "task" ? findTask(board, focus.id) : undefined;
-  const [lastWave, setLastWave] = useState(focused?.waveId ?? currentWave(board)?.id);
-  const waveId = focus.kind === "wave" ? focus.id : (focused?.waveId ?? lastWave);
-  const wave = (waveId && findWave(board, waveId)) || currentWave(board);
-  const local = wave ? tasksIn(board, wave.id) : [];
-
-  const place = (task: Task | undefined) => {
-    const tasks = task ? tasksIn(board, task.waveId) : [];
-    if (!task || !folds(tasks, task.status)) return { group: undefined, page: 0 };
-    const index = withStatus(tasks, task.status).findIndex(({ id }) => id === task.id);
-    return { group: task.status, page: Math.floor(index / pageSize) };
-  };
-  const [opened, setOpened] = useState<{ group: Status | undefined; page: number }>(() =>
-    place(focused),
-  );
-  const [centerId, setCenterId] = useState<string>();
-  const [pages, setPages] = useState({ before: 0, after: 0 });
-  const center = centerId === undefined ? undefined : findTask(board, centerId);
-
-  const [view, setView] = useState(home);
-  const stage = useRef<HTMLDivElement>(null);
-  const scene = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ id: number; x: number; y: number }>(undefined);
-  const [query, setQuery] = useState("");
-
-  const pan = (next: typeof home) => {
-    const width = scene.current?.offsetWidth ?? 0;
-    const height = scene.current?.offsetHeight ?? 0;
-    const spare = Math.abs(next.scale - 1);
-    setView({
-      scale: next.scale,
-      x: clamp(next.x, width * (0.32 + spare)),
-      y: clamp(next.y, height * (0.38 + spare)),
-    });
-  };
-  const zoom = (delta: number) => {
-    const scale = Math.min(2.4, Math.max(0.65, view.scale + delta));
-    const ratio = scale / view.scale;
-    const width = stage.current?.offsetWidth ?? 0;
-    const height = stage.current?.offsetHeight ?? 0;
-    pan({
-      scale,
-      x: view.x * ratio + (width * (1 - ratio)) / 2,
-      y: view.y * ratio + (height * (1 - ratio)) / 2,
-    });
-  };
-
-  const showWave = (id: string, group?: Status) => {
-    setLastWave(id);
-    setOpened({ group, page: 0 });
-    onFocus({ kind: "wave", id });
-  };
-  const reveal = (task: Task) => {
-    setCenterId(undefined);
-    setLastWave(task.waveId);
-    setOpened(place(task));
-    onFocus({ kind: "task", id: task.id });
-    setView(home);
-  };
-  const trace = (task: Task | undefined) => {
-    if (!task) return;
-    setCenterId(task.id);
-    setPages({ before: 0, after: 0 });
-    onFocus({ kind: "task", id: task.id });
-    setView(home);
-  };
-
-  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    const target = event.target as HTMLElement;
-    if (event.metaKey || event.ctrlKey || event.altKey || target.closest("input")) return;
-    if (event.key === "0") setView(home);
-    else if (event.key === "+" || event.key === "=") zoom(0.15);
-    else if (event.key === "-") zoom(-0.15);
-    else {
-      const node = target.closest<HTMLElement>("[data-node]");
-      const move = moves[event.key as Move];
-      if (!node || !move || !scene.current || !stage.current) return;
-      const next = nearestNode(scene.current, node, move);
-      if (next) {
-        next.focus({ preventScroll: true });
-        const box = next.getBoundingClientRect();
-        const frame = stage.current.getBoundingClientRect();
-        pan({
-          scale: view.scale,
-          x:
-            view.x +
-            Math.max(0, frame.left - box.left + 5) -
-            Math.max(0, box.right - frame.right + 5),
-          y:
-            view.y +
-            Math.max(0, frame.top - box.top + 5) -
-            Math.max(0, box.bottom - frame.bottom + 5),
-        });
-        next.scrollIntoView({ block: "nearest" });
-      }
-    }
-    event.preventDefault();
-  };
-  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.button || (event.target as HTMLElement).closest("button")) return;
-    drag.current = { id: event.pointerId, x: event.clientX - view.x, y: event.clientY - view.y };
-    event.currentTarget.setPointerCapture(event.pointerId);
-  };
-  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    const start = drag.current;
-    if (start?.id === event.pointerId)
-      pan({ scale: view.scale, x: event.clientX - start.x, y: event.clientY - start.y });
-  };
-  const endDrag = () => {
-    drag.current = undefined;
-  };
-
-  const leaf = (task: Task, extra?: string) => (
-    <button
-      key={task.id}
-      type="button"
-      data-node={`task:${task.id}`}
-      data-status={task.status}
-      className={css.node}
-      aria-pressed={focused?.id === task.id}
-      onClick={() => onFocus({ kind: "task", id: task.id })}
-    >
-      <span className={css.nodeTop}>
-        <span className={css.kind}>
-          <Icon name={task.status} />
-          {stateLabel(board, task)}
-        </span>
-        <span className={css.mono}>{task.id}</span>
-      </span>
-      <b>{task.title}</b>
-      <span className={css.label}>{extra ?? task.owner}</span>
-    </button>
-  );
-
-  const edges: Edge[] = [];
-  let columns: ReactNode;
-  if (center) {
-    const before = board.tasks.filter(({ id }) => center.needs.includes(id));
-    const after = dependents(board, center.id);
-    const middle = `task:${center.id}`;
-    for (const { id, status } of before) {
-      const met = status === "accepted";
-      edges.push({
-        from: `task:${id}`,
-        to: middle,
-        tone: met ? "teal" : "gold",
-        strong: true,
-        dashed: !met,
-      });
-    }
-    for (const { id } of after) {
-      const met = center.status === "accepted";
-      edges.push({
-        from: middle,
-        to: `task:${id}`,
-        tone: met ? "teal" : "steel",
-        strong: true,
-        dashed: !met,
-      });
-    }
-    const side = (title: string, tasks: readonly Task[], key: "before" | "after", none: string) => {
-      const { page, shown } = paged(tasks, pages[key], pageSize);
-      return (
-        <Column title={title}>
-          {shown.map((task) =>
-            leaf(task, `${task.owner} · ${findWave(board, task.waveId)?.title ?? ""}`),
-          )}
-          {!tasks.length && <div className={css.void}>{none}</div>}
-          <Pager
-            page={page}
-            size={pageSize}
-            total={tasks.length}
-            onPage={(next) => setPages({ ...pages, [key]: next })}
-          />
-        </Column>
-      );
-    };
-    columns = (
-      <>
-        {side("Prerequisites", before, "before", "No prerequisites")}
-        <Column title="Current task">{leaf(center, findWave(board, center.waveId)?.title)}</Column>
-        {side("Dependents", after, "after", "No dependent tasks")}
-      </>
-    );
-  } else {
-    const verified = withStatus(board.tasks, "accepted").length;
-    const percent = board.tasks.length ? Math.floor((verified / board.tasks.length) * 100) : 0;
-    const open = opened.group && folds(local, opened.group) ? opened.group : undefined;
-    const members = open ? withStatus(local, open) : [];
-    const { page, shown } = paged(members, opened.page, pageSize);
-    for (const { id } of board.waves) {
-      const chosen = id === wave?.id;
-      edges.push({
-        from: "program",
-        to: `wave:${id}`,
-        tone: chosen ? "blue" : "wire",
-        strong: chosen,
-      });
-    }
-    if (wave) {
-      const from = `wave:${wave.id}`;
-      for (const { id, status } of local) {
-        const chosen = id === focused?.id;
-        const dashed = status === "unconfirmed";
-        edges.push({
-          from,
-          to: `task:${id}`,
-          tone: dashed ? "gold" : chosen ? "blue" : "steel",
-          strong: chosen,
-          dashed,
-        });
-      }
-      for (const status of statuses) edges.push({ from, to: `group:${status}`, tone: "steel" });
-    }
-    columns = (
-      <>
-        <Column title="Program">
-          <button
-            type="button"
-            data-node="program"
-            className={`${css.node} ${css.sum}`}
-            aria-pressed={focus.kind === "program"}
-            onClick={() => onFocus({ kind: "program" })}
-          >
-            <span
-              className={css.ring}
-              style={{ backgroundImage: `conic-gradient(var(--teal) ${percent}%, var(--line) 0)` }}
-            >
-              <b>{percent}%</b>
-            </span>
-            <b>
-              {verified} of {board.tasks.length} verified
-            </b>
-            <span className={css.label}>{plural(board.waves.length, "wave")}</span>
-          </button>
-        </Column>
-        <Column
-          title="Waves"
-          action={
-            <button type="button" onClick={props.onAddWave}>
-              Add wave
-            </button>
-          }
-        >
-          {board.waves.map(({ id, title }, index) => {
-            const tasks = tasksIn(board, id);
-            const lost = withStatus(tasks, "unconfirmed").length;
-            return (
-              <button
-                key={id}
-                type="button"
-                data-node={`wave:${id}`}
-                className={css.node}
-                aria-pressed={id === wave?.id && focus.kind !== "program"}
-                onClick={() => showWave(id)}
-              >
-                <span className={css.nodeTop}>
-                  <b>
-                    <span className={css.order}>{String(index + 1).padStart(2, "0")}</span> {title}
-                  </b>
-                  <span className={css.mono}>
-                    {withStatus(tasks, "accepted").length}/{tasks.length}
-                  </span>
-                </span>
-                <Mini tasks={tasks} />
-                {lost > 0 && (
-                  <span className={css.band}>
-                    <Icon name="unconfirmed" />
-                    {lost} unconfirmed
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </Column>
-        <Column
-          title={open ? statusLabel[open] : "Assignments"}
-          action={
-            open ? (
-              <button type="button" onClick={() => setOpened({ group: undefined, page: 0 })}>
-                Collapse
-              </button>
-            ) : (
-              wave && (
-                <button type="button" onClick={() => props.onAddTask(wave.id)}>
-                  Add here
-                </button>
-              )
-            )
-          }
-        >
-          {open
-            ? shown.map((task) => leaf(task))
-            : statuses.toReversed().flatMap((status) => {
-                const bucket = withStatus(local, status);
-                if (!folds(local, status)) return bucket.map((task) => leaf(task));
-                return (
-                  <button
-                    key={status}
-                    type="button"
-                    data-node={`group:${status}`}
-                    data-status={status}
-                    className={css.node}
-                    aria-expanded={false}
-                    onClick={() => wave && showWave(wave.id, status)}
-                  >
-                    <span className={css.nodeTop}>
-                      <span className={css.kind}>
-                        <Icon name={status} />
-                        <b>{statusLabel[status]}</b>
-                      </span>
-                      <span className={css.stackmark}>{bucket.length}</span>
-                    </span>
-                    <span className={css.label}>{groupHint[status]}</span>
-                  </button>
-                );
-              })}
-          {!local.length && <div className={css.void}>No tasks in this wave</div>}
-          <Pager
-            page={page}
-            size={pageSize}
-            total={members.length}
-            onPage={(next) => setOpened({ group: open, page: next })}
-          />
-        </Column>
-      </>
-    );
-  }
-
-  const found = query.trim()
-    ? board.tasks.filter((task) => matches(board, task, query)).slice(0, 12)
-    : [];
-  const pick = (task: Task | undefined) => {
-    if (!task) return;
-    setQuery("");
-    reveal(task);
-  };
-
+export function WorkList(props: Pick<MapProps, "view" | "selected" | "onSelect" | "query">) {
+  const { view, selected, onSelect, query } = props;
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   return (
-    <>
-      <section className={css.board} aria-label="Work map" onKeyDown={onKeyDown}>
-        <div className={css.controls}>
-          <div
-            className={css.find}
-            onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget)) setQuery("");
-            }}
-          >
-            <Icon name="search" />
-            <input
-              type="search"
-              autoComplete="off"
-              placeholder="Find task or worker"
-              aria-label="Find task or worker"
-              value={query}
-              onChange={(event) => setQuery(event.currentTarget.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") setQuery("");
-                if (event.key === "Enter") pick(found[0]);
-              }}
-            />
-            {query.trim() && (
-              <div className={css.results} role="group" aria-label="Search results">
-                {found.map((task) => (
-                  // Safari does not focus a clicked button, so the press must not blur the field first.
+    <div className={css.list} role="region" aria-label="Work list">
+      {view.board.waves.map((wave) => {
+        const tasks = tasksIn(view.board, wave.id);
+        const shown = tasks.filter((task) => matches(view, task, query));
+        const open = !closed.has(wave.id);
+        return (
+          <section key={wave.id} aria-label={wave.title}>
+            <button
+              type="button"
+              className={css.listHead}
+              aria-expanded={open}
+              onClick={() => setClosed((set) => toggled(set, wave.id))}
+            >
+              {wave.title}
+              <small>
+                {tasks.filter(({ status }) => status === "accepted").length} of {tasks.length} done
+              </small>
+              <Icon name="chevron" />
+            </button>
+            {open &&
+              shown.map((task) => {
+                const state = view.state(task);
+                return (
                   <button
                     key={task.id}
                     type="button"
-                    onPointerDown={(event) => event.preventDefault()}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => pick(task)}
+                    className={css.row}
+                    data-tone={looks[state].tone}
+                    aria-pressed={task.id === selected?.id}
+                    onClick={() => onSelect(task.id)}
                   >
-                    <span className={css.mono}>{task.id}</span>
-                    <span className={css.clip}>{task.title}</span>
-                    <span className={css.state} data-status={task.status}>
-                      {stateLabel(board, task)}
+                    <Icon name={state} />
+                    <span>
+                      {task.title} <small>· {task.owner}</small>
                     </span>
+                    <small>{looks[state].label}</small>
                   </button>
-                ))}
-                {!found.length && <p className={css.empty}>No matches</p>}
-              </div>
-            )}
-          </div>
-          <div className={css.switcher} role="group" aria-label="Map view">
-            <button
-              type="button"
-              aria-pressed={!center}
-              onClick={() => (focused ? reveal(focused) : setCenterId(undefined))}
-            >
-              Waves
-            </button>
-            <button
-              type="button"
-              aria-pressed={!!center}
-              disabled={!board.tasks.length}
-              onClick={() =>
-                trace(
-                  focused ??
-                    local.find(({ status }) => status !== "accepted") ??
-                    local[0] ??
-                    board.tasks[0],
-                )
-              }
-            >
-              Dependencies
-            </button>
-          </div>
-          <div className={css.zoom}>
-            <IconButton label="Zoom out" icon="minus" onClick={() => zoom(-0.15)} />
-            <span className={css.mono}>{Math.round(view.scale * 100)}%</span>
-            <IconButton label="Zoom in" icon="plus" onClick={() => zoom(0.15)} />
-            <IconButton label="Fit map" icon="fit" onClick={() => setView(home)} />
-          </div>
-        </div>
-        <div
-          ref={stage}
-          className={css.stage}
-          data-zoomed={view.scale > 1}
-          style={{
-            backgroundPosition: `${view.x}px ${view.y}px`,
-            backgroundSize: `${20 * view.scale}px ${20 * view.scale}px`,
-          }}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-          onLostPointerCapture={endDrag}
-        >
-          <div
-            ref={scene}
-            className={css.scene}
-            data-mode={center ? "dependencies" : "waves"}
-            style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
-          >
-            <Wires edges={edges} arrows={!!center} />
-            {columns}
-          </div>
-        </div>
-        {props.children}
-      </section>
-      {focused ? (
-        <TaskDetail {...props} task={focused}>
-          <button
-            type="button"
-            className={css.button}
-            onClick={() => (center?.id === focused.id ? reveal(focused) : trace(focused))}
-          >
-            <Icon name="map" />
-            {center?.id === focused.id ? "Back to waves" : "Trace dependencies"}
-          </button>
-          <button type="button" className={css.button} onClick={() => props.onHistory(focused.id)}>
-            <Icon name="history" />
-            View history
-          </button>
-        </TaskDetail>
-      ) : (
-        focus.kind === "wave" &&
-        wave && (
-          <WaveDetail
-            title={wave.title}
-            tasks={local}
-            onList={(status) => props.onList(wave.id, status)}
-          />
-        )
-      )}
-    </>
-  );
-}
-
-function WaveDetail(props: {
-  readonly title: string;
-  readonly tasks: readonly Task[];
-  readonly onList: (status: Status | "") => void;
-}) {
-  return (
-    <section className={css.panel} aria-label={`Wave ${props.title}`}>
-      <div className={css.line}>
-        <h2>{props.title}</h2>
-        <button type="button" className={css.button} onClick={() => props.onList("")}>
-          View task list
-        </button>
-      </div>
-      <div className={css.ops}>
-        {statuses.map((status) => {
-          const count = withStatus(props.tasks, status).length;
-          return (
-            count > 0 && (
-              <button
-                key={status}
-                type="button"
-                className={css.button}
-                data-status={status}
-                onClick={() => props.onList(status)}
-              >
-                <Icon name={status} />
-                {count} {statusLabel[status].toLowerCase()}
-              </button>
-            )
-          );
-        })}
-      </div>
-    </section>
+                );
+              })}
+          </section>
+        );
+      })}
+    </div>
   );
 }

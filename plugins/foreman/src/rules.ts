@@ -41,8 +41,13 @@ function changeTask(
 ): Decision {
   const tasks = board.tasks.map((other) => {
     if (other.id !== task.id) return other;
-    const { claim: _, ...unclaimed } = other;
-    return { ...(patch.status === "waiting" ? unclaimed : other), ...patch };
+    // A task that waits again keeps nothing of the attempt that ended.
+    const { claim: _, threadId: __, made: ___, ...fresh } = other;
+    return {
+      ...(patch.status === "waiting" ? fresh : other),
+      ...(patch.status && patch.status !== other.status && { since: now }),
+      ...patch,
+    };
   });
   return change(board, now, message, { tasks }, task.id);
 }
@@ -157,6 +162,7 @@ function decideAttempt(
       return changeTask(board, now, `Started ${label}: ${action.receipt}`, task, {
         status: "running",
         receipt: action.receipt,
+        ...(action.threadId && { threadId: action.threadId }),
       });
     }
     case "report": {
@@ -166,6 +172,7 @@ function decideAttempt(
         return changeTask(board, now, `Report for ${label}: ${action.evidence}`, task, {
           status: "review",
           evidence: action.evidence,
+          ...(action.made && { made: action.made }),
         });
       }
       if (current && task.evidence === action.evidence) return unchanged(board);

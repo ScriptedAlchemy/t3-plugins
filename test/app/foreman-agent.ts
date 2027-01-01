@@ -1,4 +1,6 @@
 import { spawn } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { createInterface } from "node:readline";
 
 export type StdioServer = {
@@ -8,7 +10,8 @@ export type StdioServer = {
   env: { name: string; value: string }[];
 };
 
-export async function exerciseForeman(servers: StdioServer[]) {
+export async function exerciseForeman(servers: StdioServer[], pack: string) {
+  const skill = await readFile(join(pack, "skills/run/SKILL.md"), "utf8");
   const server = servers.find((entry) => entry.name === "t3-code");
   if (!server?.command) throw new Error("Missing T3 agent bridge");
   const bridge = spawn(server.command, server.args, {
@@ -56,6 +59,9 @@ export async function exerciseForeman(servers: StdioServer[]) {
       if (!tools.some((t: { name: string }) => t.name === name)) throw new Error("Missing " + name);
     }
     const { value } = await call(read, { input: {} });
+    const guided = await call(read, { input: { guide: true } });
+    if ("guide" in value || !skill.endsWith(guided.value.guide + "\n"))
+      throw new Error("The skill and the board guide differ");
     const edit = async (revision: number, action: object) =>
       call(write, { commandId: crypto.randomUUID(), input: { revision, action } });
     const wave = await edit(value.revision, { type: "wave", id: "first", title: "From agent" });
@@ -93,17 +99,20 @@ export async function exerciseForeman(servers: StdioServer[]) {
       taskId: "pack",
       attempt: 1,
       receipt: child.taskId,
+      threadId: child.childThreadId,
     });
     const reported = await edit(linked.value.revision, {
       type: "report",
       taskId: "pack",
       attempt: 1,
       evidence: child.summary,
+      made: [{ kind: "url", title: "Build log", url: "https://example.com/log" }],
     });
     const gate = await edit(reported.value.revision, { type: "schedule", at });
     const claimed = await edit(gate.value.revision, { type: "claimSchedule", at, threadId });
     const scheduleRequest = claimed.value.request;
     if (scheduleRequest.tool !== "schedule_task") throw new Error("Invalid schedule");
+    if (scheduleRequest.args.prompt.length > 300) throw new Error("The wake message is too long");
     const scheduled = await call(scheduleRequest.tool, { ...scheduleRequest.args, enabled: false });
     if (scheduled.enabled !== false) throw new Error("Expected a disabled schedule");
     await edit(claimed.value.revision, {

@@ -1,14 +1,22 @@
 import * as S from "effect/Schema";
-import { defineFeatureOperation } from "t3_api/feature";
-import { defineFeatureCommand } from "t3_api/feature-domain";
+import { defineFeatureOperation, defineFeatureScreenOperation } from "t3_api/feature";
+import { defineFeatureCommand, defineFeatureScreenCommand } from "t3_api/feature-domain";
 import { Change, Snapshot } from "./model.ts";
-import { edit, read } from "./release.ts";
+import { act, edit, read, show } from "./release.ts";
 
 const number = Snapshot.fields.revision;
 export const board = defineFeatureOperation({
   ...read,
-  input: S.Struct({ page: S.optionalKey(number), revision: S.optionalKey(number) }),
-  output: S.Struct({ ...Snapshot.fields, next: S.NullOr(number) }),
+  input: S.Struct({
+    page: S.optionalKey(number),
+    revision: S.optionalKey(number),
+    guide: S.optionalKey(S.Boolean),
+  }),
+  output: S.Struct({
+    ...Snapshot.fields,
+    next: S.NullOr(number),
+    guide: S.optionalKey(S.String),
+  }),
   error: S.String,
 });
 
@@ -39,3 +47,9 @@ export const change = defineFeatureCommand({
   }),
   error: S.String,
 });
+
+export const screen = defineFeatureScreenOperation(show);
+export const screenChange = defineFeatureScreenCommand(act);
+
+/** A change was prepared from an older board. Nothing was saved. */
+export const conflict = "Foreman changed. Refresh and review the current plan.";

@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFeatureClient, type FeatureProjectScope } from "t3_api/feature-client";
-import type { PluginPageProps, UiPlugin } from "t3_api/ui";
-import { Coordinator } from "./Coordinator.tsx";
+import type { PluginPageProps, UiPlugin, WorkspacePanelProps, WorkspaceResource } from "t3_api/ui";
+import { planWithForeman, runForeman } from "./commands.ts";
+import type { Opener, Target } from "./Detail.tsx";
 import { Foreman } from "./Foreman.tsx";
-import { handoff } from "./coordinator.ts";
+import css from "./foreman.module.css";
 import type { Action, Board, Snapshot } from "./model.ts";
-import { board, change } from "./operations.ts";
+import { board, change, conflict } from "./operations.ts";
 import { join } from "./pages.ts";
 import { collection, domain, identity } from "./release.ts";
 
 function Program({
   projectId,
   environmentId,
-}: Pick<FeatureProjectScope, "projectId" | "environmentId">) {
+  opener,
+}: Pick<FeatureProjectScope, "projectId" | "environmentId"> & { readonly opener?: Opener }) {
   const client = useFeatureClient();
   const scope = useMemo(
     () => ({ type: "project", projectId, environmentId }) as const,
@@ -25,6 +27,7 @@ function Program({
   const [offline, setOffline] = useState(false);
   const [connection, reconnect] = useState(0);
   const pending = useRef(false);
+  const latest = useRef<Snapshot>(undefined);
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -49,8 +52,9 @@ function Program({
         page = result.value.next;
       }
       setReadError("");
-      const snapshot = { board: join(parts), revision };
-      setCurrent((old) => (old && old.revision > snapshot.revision ? old : snapshot));
+      if (latest.current && latest.current.revision > revision) return;
+      latest.current = { board: join(parts), revision };
+      setCurrent(latest.current);
     },
     [client, scope],
   );
@@ -74,37 +78,44 @@ function Program({
     return () => controller.abort();
   }, [client, scope, connection, load]);
 
-  async function apply(action: Action) {
-    if (!current || pending.current) return false;
+  /** Each answer names its own task and attempt, so it still means the same on a newer board. */
+  async function send(action: Action) {
+    if (pending.current) return false;
     pending.current = true;
     setBusy(true);
     setError("");
     try {
-      const options = { scope, commandId: crypto.randomUUID() };
-      const input = { revision: current.revision, action };
-      const send = () => client.command(identity, domain.localId, change, input, options);
-      const first = await send();
-      const result = !first.ok && first.uncertain && first.retryable ? await send() : first;
-      if (!result.ok)
-        setError(
-          result.uncertain
-            ? "Save unconfirmed. Check the current plan."
-            : (result.pluginError ?? result.code),
-        );
-      await load();
-      return result.ok;
+      for (let tries = 0; latest.current && tries < 3; tries++) {
+        const options = { scope, commandId: crypto.randomUUID() };
+        const input = { revision: latest.current.revision, action };
+        const once = () => client.command(identity, domain.localId, change, input, options);
+        const first = await once();
+        const result = !first.ok && first.uncertain && first.retryable ? await once() : first;
+        await load();
+        if (result.ok) return true;
+        if (result.uncertain) {
+          setError("T3 did not confirm that. Check the board before you try again.");
+          return false;
+        }
+        if (result.pluginError !== conflict) {
+          setError(result.pluginError ?? result.code);
+          return false;
+        }
+      }
+      setError("The board keeps changing. Try again in a moment.");
+      return false;
     } finally {
       pending.current = false;
       setBusy(false);
     }
   }
 
+  const problem = error || readError || (offline ? "Live updates stopped." : "");
   return (
-    <>
-      {(offline || error || readError) && (
-        <div role="alert">
-          {offline && "Live updates disconnected. "}
-          {error || readError}{" "}
+    <div className={css.shell}>
+      {problem && (
+        <div role="alert" className={css.problem}>
+          <span>{problem}</span>
           <button
             type="button"
             onClick={() => {
@@ -117,11 +128,21 @@ function Program({
         </div>
       )}
       {current ? (
-        <Foreman board={current.board} busy={busy} apply={apply} handoff={handoff} />
+        <Foreman
+          board={current.board}
+          busy={busy}
+          send={send}
+          opener={opener}
+          inThread={opener !== undefined}
+        />
       ) : (
-        !error && !readError && <p role="status">Loading Foreman…</p>
+        !problem && (
+          <p role="status" className={css.loading}>
+            Loading Foreman…
+          </p>
+        )
       )}
-    </>
+    </div>
   );
 }
 
@@ -133,7 +154,41 @@ function Page({ scope: { environmentId, projectId } }: PluginPageProps) {
       projectId={projectId}
     />
   ) : (
-    <p>Open Foreman from a project.</p>
+    <p className={css.loading}>Open Foreman from a project.</p>
+  );
+}
+
+function resourceOf(target: Target, scope: WorkspacePanelProps["scope"]): WorkspaceResource {
+  const { environmentId, threadId, projectId } = scope;
+  const here = { environmentId, threadId };
+  if (target.kind === "thread") return { ...here, kind: "thread", targetThreadId: target.threadId };
+  const { item } = target;
+  switch (item.kind) {
+    case "pull-request":
+      return { ...here, ...item, projectId };
+    case "file":
+      return { ...here, ...item, threadId: target.threadId ?? threadId };
+    case "url":
+      return { ...here, kind: "url", url: item.url };
+  }
+}
+
+function Panel({ scope, actions }: WorkspacePanelProps) {
+  const { environmentId, projectId, threadId } = scope;
+  const opener = useMemo<Opener>(
+    () => ({
+      can: (target) => actions.canOpenResource?.(resourceOf(target, scope)) ?? true,
+      open: (target) => void actions.openResource(resourceOf(target, scope)),
+    }),
+    [actions, scope],
+  );
+  return (
+    <Program
+      key={JSON.stringify([environmentId, projectId, threadId])}
+      environmentId={environmentId}
+      projectId={projectId}
+      opener={opener}
+    />
   );
 }
 
@@ -141,17 +196,19 @@ export const uiPlugin = {
   ...identity,
   target: "web",
   contributions: [
-    { localId: "start", kind: "toolbar", Component: Coordinator },
     { localId: "map", kind: "navigation.page", Component: Page },
+    { localId: "panel", kind: "workspace.panel", Component: Panel },
     {
       localId: "coordinate",
       kind: "command",
-      available: ({ composer }) =>
-        !!composer?.projectId && !!composer.threadId && !composer.isRunning,
-      async execute({ actions }) {
-        if (!(await actions?.startTurn({ text: handoff() })))
-          throw new Error("Foreman could not start a coordinator.");
-      },
+      available: ({ composer }) => !!composer?.projectId,
+      execute: ({ composer, actions }) => runForeman(composer, actions),
+    },
+    {
+      localId: "plan",
+      kind: "command",
+      available: ({ composer }) => !!composer?.projectId,
+      execute: ({ composer, actions }) => planWithForeman(composer, actions),
     },
   ],
 } satisfies UiPlugin;

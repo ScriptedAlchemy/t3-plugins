@@ -1,608 +1,292 @@
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import {
-  currentWave,
+  clock,
   findTask,
-  isOpen,
-  matches,
-  statuses,
-  statusLabel,
-  tasksIn,
-  withStatus,
-  type Focus,
-  type Status,
+  looks,
+  statusLine,
+  survey,
+  type Receipt,
+  type State,
+  type Survey,
 } from "./board.ts";
-import { DispatchForm, ProgramForm, ScheduleForm, TaskForm, WaveForm } from "./forms.tsx";
-import type { Board, Task } from "./model.ts";
-import {
-  Claim,
-  Handoff,
-  Icon,
-  IconButton,
-  paged,
-  Pager,
-  State,
-  Time,
-  type IconName,
-} from "./parts.tsx";
-import { TaskDetail, type Commands } from "./TaskDetail.tsx";
-import { WorkMap } from "./WorkMap.tsx";
+import { Overview, PaceDetail, TaskDetail, type Opener, type Send } from "./Detail.tsx";
 import css from "./foreman.module.css";
+import { Icon } from "./icons.tsx";
+import type { Board } from "./model.ts";
+import { WorkList, WorkMap, type Scope } from "./WorkMap.tsx";
 
-const tabs = [
-  ["Map", "map"],
-  ["List", "list"],
-  ["Agents", "agents"],
-  ["Schedule", "calendar"],
-  ["History", "history"],
-] as const satisfies readonly (readonly [string, IconName])[];
-type Tab = (typeof tabs)[number][0];
-type Drawer =
-  | { readonly kind: "program" | "wave" | "dispatch" }
-  | { readonly kind: "task"; readonly waveId: string | undefined };
-const drawerTitle = {
-  program: "Program settings",
-  wave: "Add a wave",
-  dispatch: "Dispatch work",
-  task: "Add a task",
-};
-
-const rowsPerPage = 10;
-const maxTimer = 2 ** 31 - 1;
-
-function useStartTime(at: string | null) {
-  const [turn, tick] = useReducer((count: number) => count + 1, 0);
+/** Ages and start times move on without a change to the board. */
+function useNow() {
+  const [now, setNow] = useState(() => new Date().toISOString());
   useEffect(() => {
-    const left = at === null ? NaN : Date.parse(at) - Date.now();
-    if (!(left > 0)) return;
-    const timer = setTimeout(tick, Math.min(left + 50, maxTimer));
-    return () => clearTimeout(timer);
-  }, [at, turn]);
+    const timer = setInterval(() => setNow(new Date().toISOString()), 20_000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
 }
 
-function initialFocus(board: Board): Focus {
-  const lost = board.tasks.find(({ status }) => status === "unconfirmed");
-  if (lost) return { kind: "task", id: lost.id };
-  const wave = board.tasks.length ? currentWave(board) : undefined;
-  return wave ? { kind: "wave", id: wave.id } : { kind: "program" };
+/** T3 opens its side panel narrow, so the details sit beside the map only when both fit. */
+type Layout = "phone" | "stacked" | "wide";
+function useLayout() {
+  const root = useRef<HTMLDivElement>(null);
+  const [layout, setLayout] = useState<Layout>("stacked");
+  useLayoutEffect(() => {
+    const element = root.current;
+    if (!element) return;
+    const measure = () => {
+      const width = element.clientWidth;
+      setLayout(width < 460 ? "phone" : width < 800 ? "stacked" : "wide");
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return { root, layout };
 }
 
-function Rows(
-  props: Commands & {
-    readonly tasks: readonly Task[];
-    readonly empty: string;
-    readonly byOwner?: boolean;
-    readonly onMap: (id: string) => void;
-    readonly onHistory: (id: string) => void;
-  },
-) {
-  const { board, tasks } = props;
-  const [wanted, setPage] = useState(0);
-  const [openId, setOpenId] = useState<string>();
-  const { page, shown } = paged(tasks, wanted, rowsPerPage);
-  // An open row stays when a live change moves it out of this list, so unsaved entries survive.
-  const moved =
-    openId && !shown.some(({ id }) => id === openId) ? findTask(board, openId) : undefined;
-  if (!tasks.length && !moved) return <p className={css.empty}>{props.empty}</p>;
+function Status({ view }: { readonly view: Survey }) {
+  const { text, need } = statusLine(view);
   return (
-    <>
-      <ul className={css.rows}>
-        {(moved ? [...shown, moved] : shown).map((task) => {
-          const open = openId === task.id;
-          return (
-            <li key={task.id}>
-              <button
-                type="button"
-                className={css.row}
-                aria-expanded={open}
-                onClick={() => setOpenId(open ? undefined : task.id)}
-              >
-                <span className={css.mono}>{task.id}</span>
-                <span className={css.clip}>{props.byOwner ? task.owner : task.title}</span>
-                <span className={`${css.clip} ${css.secondary}`}>
-                  {props.byOwner ? task.title : task.owner}
-                </span>
-                <State board={board} task={task} />
-                <Icon name={open ? "down" : "right"} />
-              </button>
-              {open && (
-                <TaskDetail {...props} task={task}>
-                  <button type="button" className={css.button} onClick={() => props.onMap(task.id)}>
-                    <Icon name="map" />
-                    Show on map
-                  </button>
-                  <button
-                    type="button"
-                    className={css.button}
-                    onClick={() => props.onHistory(task.id)}
-                  >
-                    <Icon name="history" />
-                    View history
-                  </button>
-                </TaskDetail>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      <Pager
-        page={page}
-        size={rowsPerPage}
-        total={tasks.length}
-        onPage={(next) => {
-          setOpenId(undefined);
-          setPage(next);
-        }}
-      />
-    </>
+    <p className={css.status}>
+      {text}
+      {need && (
+        <>
+          {" · "}
+          <b>{need}</b>
+        </>
+      )}
+    </p>
   );
 }
 
-function WaveBars(props: {
-  readonly board: Board;
-  readonly waveId: string;
-  readonly onWave: (waveId: string) => void;
-}) {
-  const { board, waveId, onWave } = props;
-  const largest = Math.max(1, ...board.waves.map(({ id }) => tasksIn(board, id).length));
-  return (
-    <section className={css.panel} aria-label="Waves">
-      {board.waves.map(({ id, title }, index) => {
-        const tasks = tasksIn(board, id);
-        return (
-          <button
-            key={id}
-            type="button"
-            className={css.wave}
-            aria-pressed={id === waveId}
-            onClick={() => onWave(id === waveId ? "" : id)}
-          >
-            <span className={css.mono}>{String(index + 1).padStart(2, "0")}</span>
-            <span className={css.clip}>{title}</span>
-            <span className={css.track}>
-              <span className={css.bar} style={{ width: `${(tasks.length / largest) * 100}%` }}>
-                {statuses.map((status) => {
-                  const count = withStatus(tasks, status).length;
-                  return (
-                    count > 0 && <i key={status} data-status={status} style={{ flex: count }} />
-                  );
-                })}
-              </span>
-            </span>
-            <span className={css.mono}>
-              {withStatus(tasks, "accepted").length}/{tasks.length}
-            </span>
-          </button>
-        );
-      })}
-    </section>
-  );
-}
+const legend: readonly (readonly [State, readonly State[]])[] = [
+  ["done", ["done"]],
+  ["working", ["working", "starting"]],
+  ["result", ["result", "unsure"]],
+  ["queued", ["queued"]],
+  ["waiting", ["waiting"]],
+];
+const zooms = [0.8, 1, 1.25];
 
-function Legend(props: {
-  readonly board: Board;
-  readonly selected: Status | "";
-  readonly onStatus: (status: Status) => void;
+function Switch<Value extends string>(props: {
+  readonly label: string;
+  readonly value: Value;
+  readonly options: readonly (readonly [Value, string, number?])[];
+  readonly onChange: (value: Value) => void;
 }) {
   return (
-    <div className={css.legend} role="group" aria-label="Filter by state">
-      {statuses.map((status) => (
+    <div className={css.switch} role="group" aria-label={props.label}>
+      {props.options.map(([value, label, amount]) => (
         <button
-          key={status}
+          key={value}
           type="button"
-          data-status={status}
-          aria-pressed={props.selected === status}
-          onClick={() => props.onStatus(status)}
+          aria-pressed={props.value === value}
+          onClick={() => props.onChange(value)}
         >
-          <i className={css.dot} />
-          <b>{withStatus(props.board.tasks, status).length}</b> {statusLabel[status]}
+          {label}
+          {amount !== undefined && (
+            <span
+              className={css.badge}
+              data-tone={value === "needs" && amount ? "warning" : undefined}
+            >
+              {amount}
+            </span>
+          )}
         </button>
       ))}
     </div>
   );
 }
 
-function History(props: {
+export function Foreman(props: {
   readonly board: Board;
-  readonly taskId: string | undefined;
-  readonly onAll: () => void;
+  readonly busy: boolean;
+  readonly send: Send;
+  readonly opener: Opener | undefined;
+  readonly inThread: boolean;
 }) {
-  const { board, taskId } = props;
-  const [wanted, setPage] = useState(0);
-  const events = board.history.filter((entry) => !taskId || entry.taskId === taskId).toReversed();
-  const { page, shown } = paged(events, wanted, 20);
-  return (
-    <section aria-label="History">
-      {taskId && (
-        <div className={`${css.line} ${css.note}`}>
-          <b>
-            {taskId} · {findTask(board, taskId)?.title}
-          </b>
-          <button type="button" className={css.button} onClick={props.onAll}>
-            All events
-          </button>
-        </div>
-      )}
-      {!events.length && <p className={css.empty}>No events yet.</p>}
-      <ol className={css.events}>
-        {shown.map((entry, index) => (
-          <li key={events.length - page * 20 - index}>
-            <Time iso={entry.at} />
-            <span className={css.prose}>{entry.message}</span>
-          </li>
-        ))}
-      </ol>
-      <Pager page={page} size={20} total={events.length} onPage={setPage} />
-    </section>
-  );
-}
-
-export type ForemanProps = Commands;
-
-export function Foreman(props: ForemanProps) {
-  const { board, busy, apply, handoff } = props;
-  useStartTime(board.at);
-  const [tab, setTab] = useState<Tab>("Map");
-  const [focus, setFocus] = useState(() => initialFocus(board));
-  const [mapTurn, remountMap] = useReducer((count: number) => count + 1, 0);
-  const [drawer, setDrawer] = useState<Drawer>();
+  const { board, busy, send, opener, inThread } = props;
+  const now = useNow();
+  const view = useMemo(() => survey(board, now), [board, now]);
+  const { root, layout } = useLayout();
+  const [chosen, setChosen] = useState<{ readonly id: string; readonly opened?: true }>();
+  const [pane, setPane] = useState(false);
+  const [receipt, setReceipt] = useState<Receipt & { readonly taskId: string }>();
+  const [scope, setScope] = useState<Scope>(() => (view.needs.length ? "needs" : "running"));
+  const [shown, setShown] = useState<"map" | "list">("map");
   const [query, setQuery] = useState("");
-  const [waveId, setWaveId] = useState("");
-  const [status, setStatus] = useState<Status | "">("");
-  const [owner, setOwner] = useState("");
-  const [historyTask, setHistoryTask] = useState<string>();
-  const panel = useRef<HTMLElement>(null);
-  const trigger = useRef<Element>(null);
+  const [zoom, setZoom] = useState(1);
 
-  useEffect(() => {
-    if (!drawer) return;
-    panel.current?.scrollIntoView({ block: "nearest" });
-    panel.current?.focus({ preventScroll: true });
-  }, [drawer]);
+  // The first question opens by itself. It then stays, so a new one cannot take its place mid-answer.
+  // Once someone else settles it, the next one may.
+  const task = findTask(board, chosen?.id);
+  const [first] = view.needs;
+  const settled = chosen?.opened && task && !receipt && !view.needs.includes(task);
+  if (!pane && (settled || (!task && first))) setChosen(first && { id: first.id, opened: true });
 
-  const open = (next: Drawer) => {
-    trigger.current = document.activeElement;
-    setDrawer(next);
+  const select = (id: string | undefined) => {
+    setReceipt(undefined);
+    setPane(false);
+    setChosen(id === undefined ? undefined : { id });
   };
-  const close = () => {
-    setDrawer(undefined);
-    if (trigger.current instanceof HTMLElement) trigger.current.focus({ preventScroll: true });
-  };
-  const showOnMap = (id: string) => {
-    setFocus({ kind: "task", id });
-    setTab("Map");
-    remountMap();
-  };
-  const showHistory = (id: string | undefined) => {
-    setHistoryTask(id);
-    setTab("History");
-  };
-  const showList = (wave: string, state: Status | "") => {
-    setQuery("");
-    setWaveId(wave);
-    setStatus(state);
-    setTab("List");
-  };
+  const shape = `${css.root} ${inThread ? "" : css.page}`;
+  const phone = layout === "phone";
+  const pace = board.paused
+    ? "Paused"
+    : view.later
+      ? `Starts ${clock(view.later, now)}`
+      : view.startable.length
+        ? `${view.startable.length} to start`
+        : "Start or pause";
+  const paceIcon = board.paused ? "pause" : view.later ? "queued" : "play";
+  const common = { view, opener, busy, send, inThread, onSelect: select };
+  const shared = { view, selected: pane ? undefined : task, onSelect: select, query };
+  const step = zooms.indexOf(zoom);
 
-  const verified = withStatus(board.tasks, "accepted").length;
-  const lost = withStatus(board.tasks, "unconfirmed");
-  const used = lost.length + withStatus(board.tasks, "running").length;
-  const future = board.at !== null && Date.parse(board.at) > Date.now();
-  const active = board.tasks.filter(isOpen);
-  const owners = [...new Set(active.map((task) => task.owner))].sort();
-  const chosenOwner = owners.includes(owner) ? owner : "";
-  const filtered = board.tasks.filter(
-    (task) =>
-      (!waveId || task.waveId === waveId) &&
-      (!status || task.status === status) &&
-      matches(board, task, query),
-  );
-  const navigation = { onMap: showOnMap, onHistory: showHistory };
-  const common = { board, busy, apply };
-  const coordinator = (
-    <Handoff label="Copy coordinator handoff" text={handoff()}>
-      Give this to the T3 agent that coordinates the program. Foreman records decisions. That agent
-      launches threads and schedules in T3.
-    </Handoff>
-  );
-
-  return (
-    <div className={css.root}>
-      <header className={css.head}>
-        <div className={css.brand}>
-          <Icon name="mark" />
-          Foreman
-        </div>
-        <div className={css.ops}>
-          <button
-            type="button"
-            className={css.button}
-            aria-label={board.paused ? "Resume dispatch" : "Pause dispatch"}
-            disabled={busy}
-            onClick={() => void apply({ type: "pause", paused: !board.paused })}
-          >
-            <Icon name={board.paused ? "play" : "pause"} />
-            {board.paused ? "Resume" : "Pause"}
-          </button>
-          <button
-            type="button"
-            className={css.button}
-            disabled={!board.waves.length}
-            onClick={() =>
-              open({
-                kind: "task",
-                waveId: focus.kind === "wave" ? focus.id : currentWave(board)?.id,
-              })
-            }
-          >
-            <Icon name="plus" />
-            Add task
-          </button>
-          <button
-            type="button"
-            className={css.primary}
-            disabled={!board.tasks.length}
-            onClick={() => open({ kind: "dispatch" })}
-          >
-            Dispatch
-          </button>
-        </div>
-      </header>
-
-      <div className={css.hero}>
-        <div>
-          <h1>
-            {board.title}{" "}
-            <IconButton
-              label="Edit program"
-              icon="edit"
-              onClick={() => open({ kind: "program" })}
-            />
-          </h1>
-          <div className={css.facts}>
-            <span className={board.paused ? css.gold : css.teal}>
-              {board.paused
-                ? "Dispatch paused"
-                : future
-                  ? "Waiting for start time"
-                  : "Dispatch open"}
-            </span>
-            <span>
-              {verified} of {board.tasks.length} verified
-            </span>
-            {board.at && (
-              <span>
-                {future ? "Starts" : "Start time"} <Time iso={board.at} />
-                {!board.scheduleReceipt && " · no receipt recorded"}
-              </span>
-            )}
-          </div>
-        </div>
-        <div className={css.capacity}>
-          <span>
-            Worker slots{" "}
-            <b>
-              {used}/{board.capacity}
-            </b>
-          </span>
-          <meter min={0} max={board.capacity} value={used} aria-label="Worker slots in use" />
+  if (view.phase === "empty")
+    return (
+      <div ref={root} className={shape} data-layout={layout}>
+        <div className={css.calm}>
+          <Icon name="map" />
+          <b>No plan yet</b>
+          <p>
+            Say what you want done in {inThread ? "the" : "a"} thread. Foreman turns it into a plan
+            and starts nothing until you say so.
+          </p>
         </div>
       </div>
-
-      {drawer && (
-        <section
-          ref={panel}
-          tabIndex={-1}
-          className={css.panel}
-          aria-label={drawerTitle[drawer.kind]}
-        >
-          <div className={css.line}>
-            <h2>{drawerTitle[drawer.kind]}</h2>
-            <IconButton label="Close" icon="close" onClick={close} />
-          </div>
-          {drawer.kind === "program" && <ProgramForm {...common} onDone={close} />}
-          {drawer.kind === "wave" && <WaveForm {...common} onDone={close} />}
-          {drawer.kind === "task" && (
-            <TaskForm key={drawer.waveId} {...common} waveId={drawer.waveId} onDone={close} />
+    );
+  return (
+    <div ref={root} className={shape} data-layout={layout}>
+      <div className={css.main}>
+        <header className={css.head}>
+          <h1>{board.title}</h1>
+          {phone ? (
+            <Status view={view} />
+          ) : (
+            <Switch
+              label="View"
+              value={shown}
+              options={[
+                ["map", "Map"],
+                ["list", "List"],
+              ]}
+              onChange={setShown}
+            />
           )}
-          {drawer.kind === "dispatch" && (
-            <DispatchForm
-              {...common}
-              onReserved={(task) => {
-                setDrawer(undefined);
-                showOnMap(task.id);
+          {view.phase !== "done" && (
+            <button
+              type="button"
+              className={css.button}
+              data-kind={phone ? undefined : "quiet"}
+              aria-pressed={pane}
+              aria-label={`Starting work: ${pace}`}
+              onClick={() => {
+                setReceipt(undefined);
+                setPane(!pane);
               }}
+            >
+              <Icon name={paceIcon} />
+              {pace}
+            </button>
+          )}
+        </header>
+        {phone && view.phase === "active" && (
+          <div className={css.tabs}>
+            <Switch
+              label="Show"
+              value={scope}
+              options={[
+                ["needs", "Needs you", view.needs.length],
+                ["running", "Running", view.withState("working", "starting").length],
+                ["all", "All", board.tasks.length],
+              ]}
+              onChange={setScope}
             />
-          )}
-        </section>
-      )}
-
-      <nav className={css.tabs} aria-label="Foreman views">
-        {tabs.map(([name, icon]) => (
-          <button
-            key={name}
-            type="button"
-            aria-current={tab === name ? "page" : undefined}
-            onClick={() => {
-              setHistoryTask(undefined);
-              setTab(name);
-            }}
-          >
-            <Icon name={icon} />
-            {name}
-          </button>
-        ))}
-        {lost[0] && (
-          <button
-            type="button"
-            className={css.attention}
-            onClick={() => lost[0] && showOnMap(lost[0].id)}
-          >
-            <Icon name="unconfirmed" />
-            {lost.length} unconfirmed
-          </button>
-        )}
-      </nav>
-
-      {tab === "Map" && !board.waves.length && !drawer && (
-        <section className={css.panel} aria-label="Set up program">
-          <h2>Set up the program</h2>
-          <p className={css.hint}>Name it and choose how many workers may run at once.</p>
-          <ProgramForm {...common} />
-          <h2>Add the first wave</h2>
-          <p className={css.hint}>A wave is a stage of work. Tasks go inside it.</p>
-          <WaveForm {...common} />
-        </section>
-      )}
-      {tab === "Map" && board.waves.length > 0 && (
-        <>
-          <WorkMap
-            key={mapTurn}
-            {...props}
-            focus={focus}
-            onFocus={setFocus}
-            onAddWave={() => open({ kind: "wave" })}
-            onAddTask={(wave) => open({ kind: "task", waveId: wave })}
-            onList={showList}
-            onHistory={showHistory}
-          >
-            <Legend board={board} selected="" onStatus={(next) => showList("", next)} />
-          </WorkMap>
-          {!board.tasks.length && !drawer && (
-            <section className={css.panel} aria-label="Add the first task">
-              <h2>Add the first task</h2>
-              <TaskForm {...common} />
-            </section>
-          )}
-          {board.tasks.length > 0 && focus.kind === "program" && (
-            <section className={css.panel} aria-label="Program">
-              <h2>{board.title}</h2>
-              {coordinator}
-            </section>
-          )}
-        </>
-      )}
-
-      {tab === "List" && (
-        <>
-          {board.waves.length > 0 && <WaveBars board={board} waveId={waveId} onWave={setWaveId} />}
-          <Legend
-            board={board}
-            selected={status}
-            onStatus={(next) => setStatus(next === status ? "" : next)}
-          />
-          <div className={css.filters}>
-            <input
-              type="search"
-              aria-label="Search work"
-              placeholder="Find task or worker"
-              value={query}
-              onChange={(event) => setQuery(event.currentTarget.value)}
-            />
-            {(query || waveId || status) && (
-              <button type="button" className={css.button} onClick={() => showList("", "")}>
-                Clear filters
-              </button>
-            )}
           </div>
-          <Rows
-            key={`${waveId}:${status}:${query}`}
-            {...props}
-            {...navigation}
-            tasks={filtered}
-            empty={board.tasks.length ? "No matching tasks." : "No tasks yet."}
-          />
-        </>
-      )}
-
-      {tab === "Agents" && (
-        <>
-          <p className={css.note}>
-            Workers named on reserved, running and in-review tasks. Foreman does not check whether
-            they are online.
-          </p>
-          {owners.length > 1 && (
-            <div className={css.ops} role="group" aria-label="Filter by worker">
-              {owners.map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  className={css.button}
-                  aria-pressed={name === chosenOwner}
-                  onClick={() => setOwner(name === chosenOwner ? "" : name)}
-                >
-                  {name} <b>{active.filter((task) => task.owner === name).length}</b>
-                </button>
-              ))}
+        )}
+        <div className={css.frame}>
+          {!phone && (
+            <div className={css.toolbar}>
+              <label className={css.find}>
+                <Icon name="search" />
+                <input
+                  type="search"
+                  placeholder="Find a task"
+                  aria-label="Find a task or agent"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </label>
+              <Status view={view} />
             </div>
           )}
-          <Rows
-            key={chosenOwner}
-            {...props}
-            {...navigation}
-            byOwner
-            tasks={active.filter((task) => !chosenOwner || task.owner === chosenOwner)}
-            empty="No work is assigned to an agent right now."
-          />
-        </>
-      )}
-
-      {tab === "Schedule" && (
-        <>
-          <section className={css.panel} aria-label="Start time">
-            <div className={css.line}>
-              <h2>Program start time</h2>
-              {board.at && (
-                <span className={board.scheduleReceipt ? css.hint : css.gold}>
-                  {board.scheduleReceipt ? "Receipt recorded" : "No receipt recorded"}
+          {shown === "list" && !phone ? (
+            <WorkList {...shared} />
+          ) : (
+            <WorkMap
+              {...shared}
+              query={phone ? "" : query}
+              scope={phone ? (view.phase === "active" ? scope : "all") : "running"}
+              beside={!phone}
+              zoom={phone ? 1 : zoom}
+            />
+          )}
+          {!phone && (
+            <div className={css.toolbar} data-end>
+              <p className={css.legend}>
+                {legend.map(([state, members]) => (
+                  <span key={state} data-tone={looks[state].tone}>
+                    <Icon name={state} />
+                    {view.withState(...members).length} {looks[state].label}
+                  </span>
+                ))}
+              </p>
+              {shown === "map" && (
+                <span className={css.stepper} role="group" aria-label="Zoom">
+                  <button
+                    type="button"
+                    aria-label="Zoom out"
+                    disabled={step <= 0}
+                    onClick={() => setZoom(zooms[step - 1] ?? 1)}
+                  >
+                    <Icon name="minus" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Zoom in"
+                    disabled={step >= zooms.length - 1}
+                    onClick={() => setZoom(zooms[step + 1] ?? 1)}
+                  >
+                    <Icon name="plus" />
+                  </button>
+                  <button type="button" aria-label="Actual size" onClick={() => setZoom(1)}>
+                    <Icon name="fit" />
+                  </button>
                 </span>
               )}
             </div>
-            <p className={css.hint}>
-              No task can be dispatched before this time. A T3 agent creates the schedule that
-              starts the coordinator.
-            </p>
-            {board.scheduleReceipt && (
-              <div className={css.facts}>
-                <span>
-                  Unverified receipt <span className={css.mono}>{board.scheduleReceipt}</span>
-                </span>
-                <span>
-                  Supplied by a user or agent. Changing the time does not cancel the schedule in T3.
-                </span>
-              </div>
-            )}
-            {board.scheduleClaim && (
-              <div className={css.facts}>
-                <Claim claim={board.scheduleClaim} />
-                {!board.scheduleReceipt && (
-                  <span>
-                    The schedule may already exist in T3. Check that thread before creating another.
-                  </span>
-                )}
-              </div>
-            )}
-            <ScheduleForm {...common} />
-            {coordinator}
-          </section>
-          <h2 className={css.section}>Not dispatched</h2>
-          <Rows
-            {...props}
-            {...navigation}
-            tasks={withStatus(board.tasks, "waiting")}
-            empty="No tasks are waiting."
+          )}
+        </div>
+      </div>
+      <aside className={css.detail} aria-label="Details">
+        {pane ? (
+          <PaceDetail {...common} onClose={() => setPane(false)} />
+        ) : task ? (
+          <TaskDetail
+            {...common}
+            key={task.id}
+            task={task}
+            receipt={receipt?.taskId === task.id ? receipt : undefined}
+            onSent={(sent) => setReceipt({ ...sent, taskId: task.id })}
+            onClose={() => select(undefined)}
           />
-        </>
-      )}
-
-      {tab === "History" && (
-        <History
-          key={historyTask}
-          board={board}
-          taskId={historyTask}
-          onAll={() => setHistoryTask(undefined)}
-        />
-      )}
+        ) : (
+          <Overview {...common} />
+        )}
+      </aside>
     </div>
   );
 }
