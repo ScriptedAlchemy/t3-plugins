@@ -13,7 +13,7 @@ export type Slot =
 /** One slot for each agent that the plan may use: tasks at work, then free ones with what starts there next. */
 export function slots(view: Survey): readonly Slot[] {
   const { board, busy, next, questions } = view;
-  const ended = ({ progress }: Task) => progress.is === "working" && progress.ended !== undefined;
+  const ended = (task: Task) => view.workerActivity(task) === "ended";
   const used = [...busy]
     .sort((a, b) => Number(ended(a)) - Number(ended(b)))
     .map((task): Slot => ({ is: ended(task) ? "ended" : "working", task }));

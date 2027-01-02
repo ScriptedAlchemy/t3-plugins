@@ -135,7 +135,7 @@ function Question(
   return (
     <div className={css.question}>
       <Icon name="asks" />
-      <span>{text}</span>
+      <span data-asked>{text}</span>
       {target ? (
         <button
           type="button"
@@ -213,7 +213,7 @@ function Box(
   },
 ) {
   const { view, onSelect, task, is, line } = props;
-  const icons = { next: "clock", answer: "asks", working: "working", ended: "working" } as const;
+  const icons = { next: "clock", answer: "asks", working: "working", ended: "checking" } as const;
   return (
     <button
       type="button"

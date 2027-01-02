@@ -31,6 +31,14 @@ describe("one slot for each agent", () => {
     expect(results(survey(checked, noon)).map(({ id }) => id)).toEqual(["a"]);
     expect(results(survey(over, noon))).toEqual([]);
   });
+  it("goes by what the worker does, whatever is asked about its task", () => {
+    const both = as(lead, going, ...T.launch("a"), T.dispatch("b"));
+    // b is only being started, and that holds a place as well.
+    expect(told(both)).toEqual(["working a", "working b"]);
+    expect(told(as(lead, both, T.ask("a")))).toEqual(["working a", "working b"]);
+    const over = T.ended(as(lead, both, T.ask("a")), T.worker("a"), after(1));
+    expect(told(over)).toEqual(["working b", "ended a"]);
+  });
   it("offers a free slot to the task that only waits for an answer", () => {
     const asked = as(lead, going, T.ask("a"), ...T.launch("b"));
     expect(told(asked)).toEqual(["working b", "answer a"]);

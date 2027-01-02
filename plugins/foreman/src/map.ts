@@ -1,6 +1,7 @@
 import type { Survey } from "./board.ts";
 import {
   focusOn,
+  type Band,
   type Focus,
   type Font,
   type Graph,
@@ -61,6 +62,10 @@ export function lights(view: Survey, { selected, pointed, finds }: Attention): F
 }
 
 const ranks: readonly Strength[] = ["faded", "plain", "lit"];
+/** How far a stage is: in short where it is folded, or where its name runs up the edge of a phone. */
+export const stageWords = ({ done, total }: Pick<Band, "done" | "total">, short = false) =>
+  total ? `${done} of ${total}${short ? "" : " done"}` : "0 tasks";
+
 type Lines = Graph["lines"];
 export interface Stroke {
   readonly key: string;

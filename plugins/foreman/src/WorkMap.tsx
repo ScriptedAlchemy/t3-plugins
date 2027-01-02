@@ -27,7 +27,16 @@ import {
   type Words,
 } from "./graph.ts";
 import { Icon, type IconName } from "./icons.tsx";
-import { fitted, lights, nets, nextCard, remember, reveal, type Direction } from "./map.ts";
+import {
+  fitted,
+  lights,
+  nets,
+  nextCard,
+  remember,
+  reveal,
+  stageWords,
+  type Direction,
+} from "./map.ts";
 import type { Task } from "./model.ts";
 
 /** Phones have three tabs, as T3's workflow runs do. Each points out some tasks and hides none. */
@@ -214,8 +223,7 @@ function Stage(props: {
   readonly onStage: MapProps["onStage"];
 }) {
   const { band, odd, tall, onStage } = props;
-  const { id, title, done, total, bar, folded, head } = band;
-  const amount = !total ? "0 tasks" : `${done} of ${total}${folded || tall ? "" : " done"}`;
+  const { id, title, bar, folded, head } = band;
   return (
     <section
       className={css.band}
@@ -229,7 +237,7 @@ function Stage(props: {
         data-stage={id}
         data-folded={folded || undefined}
         aria-expanded={!folded}
-        aria-label={`${title}, ${total ? `${done} of ${total} done` : amount}`}
+        aria-label={`${title}, ${stageWords(band)}`}
         title={`${title} · ${folded ? "Show" : "Hide"} its tasks`}
         style={
           {
@@ -242,7 +250,7 @@ function Stage(props: {
         <span className={css.stageName}>
           <b>{title}</b>
           <Icon name="chevron" />
-          <small>{amount}</small>
+          <small>{stageWords(band, folded || tall)}</small>
         </span>
         <span className={css.bar}>
           {bar.map(({ state, checking }, at) => (

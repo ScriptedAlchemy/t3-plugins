@@ -2,7 +2,16 @@ import { describe, expect, it } from "@rstest/core";
 import { survey } from "./board.ts";
 import { board16, board48, fixed } from "./examples.ts";
 import { focusOn, layoutGraph, type Font } from "./graph.ts";
-import { fitted, lights, nets, nextCard, remember, reveal, zoomed } from "./map.ts";
+import {
+  fitted,
+  lights,
+  nets,
+  nextCard,
+  remember,
+  reveal,
+  stageWords,
+  zoomed,
+} from "./map.ts";
 import { noon } from "./testing.ts";
 
 const view = survey(board16, noon);
@@ -85,6 +94,13 @@ describe("the lines", () => {
       tasks.length,
     );
   });
+});
+
+it("says how far a stage is, and that one has no tasks yet", () => {
+  const some = { done: 2, total: 5 };
+  expect([stageWords(some), stageWords(some, true)]).toEqual(["2 of 5 done", "2 of 5"]);
+  const none = { done: 0, total: 0 };
+  expect([stageWords(none), stageWords(none, true)]).toEqual(["0 tasks", "0 tasks"]);
 });
 
 describe("the arrow keys", () => {
