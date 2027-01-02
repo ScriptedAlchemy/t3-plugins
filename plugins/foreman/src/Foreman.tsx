@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { findTask, statusLine, survey, type Survey } from "./board.ts";
+import { findTask, matches, statusLine, survey, type Survey } from "./board.ts";
 import {
   Options,
   Overview,
@@ -11,8 +11,10 @@ import {
 } from "./Detail.tsx";
 import css from "./foreman.module.css";
 import { Icon } from "./icons.tsx";
+import { zoomed } from "./map.ts";
 import type { Board } from "./model.ts";
-import { WorkList, WorkMap, type Scope } from "./WorkMap.tsx";
+import { slots } from "./overview.ts";
+import { WorkList, WorkMap, type Scope, type Zoom } from "./WorkMap.tsx";
 
 /** Ages and start times move on without a change to the board. */
 function useNow() {
@@ -24,7 +26,7 @@ function useNow() {
   return now;
 }
 
-/** T3 opens its side panel narrow, so the details sit beside the map only when both fit. */
+/** T3 opens its side panel narrow. The details sit beside the map only when it can still flow sideways. */
 type Layout = "phone" | "stacked" | "wide";
 function useLayout() {
   const root = useRef<HTMLDivElement>(null);
@@ -34,7 +36,7 @@ function useLayout() {
     if (!element) return;
     const measure = () => {
       const width = element.clientWidth;
-      setLayout(width < 460 ? "phone" : width < 800 ? "stacked" : "wide");
+      setLayout(width < 460 ? "phone" : width < 1000 ? "stacked" : "wide");
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -59,9 +61,23 @@ function Status({ view }: { readonly view: Survey }) {
   );
 }
 
-const zooms = [0.8, 1, 1.25];
-/** From here on a plan no longer fits at a glance, and finding a task takes tools. */
-const large = 12;
+/** One mark for each agent that the plan may use. */
+function Agents({ view }: { readonly view: Survey }) {
+  const { capacity } = view.board;
+  const marks = slots(view).flatMap((slot) =>
+    slot.is === "free" ? Array<"free">(slot.amount).fill("free") : slot.is,
+  );
+  return (
+    <p className={css.agents}>
+      <span className={css.marks} aria-hidden="true">
+        {marks.map((is, at) => (
+          <i key={at} data-is={is} />
+        ))}
+      </span>
+      {view.busy.length} of {capacity} agents in use
+    </p>
+  );
+}
 
 function Switch<Value extends string>(props: {
   readonly label: string;
@@ -93,25 +109,35 @@ function Switch<Value extends string>(props: {
   );
 }
 
-function Zoom({ zoom, onZoom }: { readonly zoom: number; readonly onZoom: (to: number) => void }) {
-  const step = zooms.indexOf(zoom);
+function Stepper(props: { readonly zoom: Zoom; readonly onZoom: (to: Zoom) => void }) {
+  const { zoom, onZoom } = props;
+  const now = zoom === "fit" ? 1 : zoom;
+  const [out, closer] = [zoomed(now, -1), zoomed(now, 1)];
   return (
     <span className={css.stepper} role="group" aria-label="Zoom">
       <button
         type="button"
         aria-label="Zoom out"
-        disabled={step <= 0}
-        onClick={() => onZoom(zooms[step - 1] ?? 1)}
+        disabled={out === undefined}
+        onClick={() => onZoom(out ?? now)}
       >
         <Icon name="minus" />
       </button>
       <button
         type="button"
         aria-label="Zoom in"
-        disabled={step >= zooms.length - 1}
-        onClick={() => onZoom(zooms[step + 1] ?? 1)}
+        disabled={closer === undefined}
+        onClick={() => onZoom(closer ?? now)}
       >
         <Icon name="plus" />
+      </button>
+      <button
+        type="button"
+        aria-label="Fit the map"
+        title="Show the whole plan"
+        onClick={() => onZoom("fit")}
+      >
+        <Icon name="fit" />
       </button>
     </span>
   );
@@ -131,10 +157,15 @@ export function Foreman(props: {
   const [chosen, setChosen] = useState<string>();
   const [options, setOptions] = useState(false);
   const [full, setFull] = useState(false);
-  const [scope, setScope] = useState<Scope>(() => (view.needs ? "asks" : "working"));
+  const [scope, setScope] = useState<Scope>("all");
   const [shown, setShown] = useState<"map" | "list">("map");
   const [query, setQuery] = useState("");
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoom] = useState<Zoom>(1);
+  const [stages, setStages] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const putStage = useCallback(
+    (id: string, open: boolean) => setStages((old) => new Map(old).set(id, open)),
+    [],
+  );
 
   const task = findTask(board, chosen);
   const select = (id: string | undefined) => {
@@ -149,10 +180,10 @@ export function Foreman(props: {
   };
 
   const phone = layout === "phone";
-  const big = board.tasks.length > large;
   const shape = `${css.root} ${threadId ? "" : css.page}`;
   const common: Shared = { view, opener, busy, send, threadId, onSelect: select };
   const shared = { view, selected: options ? undefined : task, onSelect: select, query };
+  const found = board.tasks.filter((one) => matches(view, one, query)).length;
   const working = view.phase === "running" || view.phase === "stopped";
 
   if (!board.tasks.length && !view.left.length) {
@@ -181,7 +212,10 @@ export function Foreman(props: {
       <div className={css.main}>
         <header className={css.head}>
           <h1>{board.title}</h1>
-          <Status view={view} />
+          <div className={css.counts}>
+            <Status view={view} />
+            {working && <Agents view={view} />}
+          </div>
           {view.phase !== "done" && (
             <button
               type="button"
@@ -210,39 +244,41 @@ export function Foreman(props: {
           </div>
         )}
         <div className={css.frame}>
-          {!phone && big && (
-            <div className={css.toolbar}>
-              <label className={css.find}>
-                <Icon name="search" />
-                <input
-                  type="search"
-                  placeholder="Find a task"
-                  aria-label="Find a task or agent"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                />
-              </label>
-              {shown === "map" && <Zoom zoom={zoom} onZoom={setZoom} />}
-              <Switch
-                label="View"
-                value={shown}
-                options={[
-                  ["map", "Map"],
-                  ["list", "List"],
-                ]}
-                onChange={setShown}
+          <div className={css.toolbar}>
+            <label className={css.find}>
+              <Icon name="search" />
+              <input
+                type="search"
+                placeholder="Find a task"
+                aria-label="Find a task or agent"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
               />
-            </div>
-          )}
-          {shown === "list" && big && !phone ? (
-            <WorkList {...shared} />
+              {query.trim() && <small role="status">{found || "None"}</small>}
+            </label>
+            {/* A phone's map always has the width of the screen, and its buttons need the room. */}
+            {shown === "map" && !phone && <Stepper zoom={zoom} onZoom={setZoom} />}
+            <Switch
+              label="View"
+              value={shown}
+              options={[
+                ["map", "Map"],
+                ["list", "List"],
+              ]}
+              onChange={setShown}
+            />
+          </div>
+          {shown === "list" ? (
+            <WorkList {...shared} scope={phone && working ? scope : "all"} />
           ) : (
             <WorkMap
               {...shared}
-              query={phone || !big ? "" : query}
-              scope={phone && !working ? "all" : phone ? scope : big ? "working" : "all"}
-              beside={!phone}
-              zoom={phone || !big ? 1 : zoom}
+              scope={phone && working ? scope : "all"}
+              zoom={phone ? 1 : zoom}
+              onZoom={setZoom}
+              stages={stages}
+              onStage={putStage}
+              phone={phone}
             />
           )}
         </div>

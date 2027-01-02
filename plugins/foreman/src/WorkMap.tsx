@@ -1,26 +1,510 @@
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+  type RefObject,
+} from "react";
 
-import { looks, matches, progress, states, tasksIn, type State, type Survey } from "./board.ts";
+import { findTask, looks, matches, tasksIn, type Survey } from "./board.ts";
 import css from "./foreman.module.css";
-import { Icon } from "./icons.tsx";
-import type { Task, Wave } from "./model.ts";
+import {
+  layoutGraph,
+  type as sizes,
+  type Band,
+  type Card,
+  type Graph,
+  type LineKind,
+  type Measure,
+  type Rect,
+  type Strength,
+  type Words,
+} from "./graph.ts";
+import { Icon, type IconName } from "./icons.tsx";
+import { fitted, lights, nets, nextCard, remember, reveal, type Direction } from "./map.ts";
+import type { Task } from "./model.ts";
 
-/** Phones show the map under three tabs, as T3's workflow runs do. */
+/** Phones have three tabs, as T3's workflow runs do. Each points out some tasks and hides none. */
 export type Scope = "asks" | "working" | "all";
+/** How large the map is drawn, or the wish to see all of it. */
+export type Zoom = number | "fit";
 
 type MapProps = {
   readonly view: Survey;
   readonly selected: Task | undefined;
-  readonly onSelect: (id: string) => void;
+  readonly onSelect: (id: string | undefined) => void;
   readonly scope: Scope;
   readonly query: string;
-  /** Stages sit beside their tasks when there is room, and above them when there is not. */
-  readonly beside: boolean;
-  readonly zoom: number;
+  readonly zoom: Zoom;
+  readonly onZoom: (to: number) => void;
+  /** The stages that the person opened or closed by hand. */
+  readonly stages: ReadonlyMap<string, boolean>;
+  readonly onStage: (id: string, open: boolean) => void;
+  /** A phone has no room to spare, so the legend scrolls with the map. */
+  readonly phone: boolean;
 };
 
-/** A stage with more tasks than this folds the ones nobody asked about. */
-const crowded = 6;
+const place = ({ x, y, width, height }: Rect): CSSProperties => ({
+  ...{ left: x, top: y, width, height },
+});
+
+/** The heaviest weight that each size has on a card, so that no line gets wider than it was measured. */
+const weights = { title: 600, small: 500 } as const;
+/** Measures text as this element would show it. */
+function measureIn(element: HTMLElement): Measure {
+  const pen = document.createElement("canvas").getContext("2d")!;
+  const { fontFamily, letterSpacing } = getComputedStyle(element);
+  if ("letterSpacing" in pen && letterSpacing !== "normal") pen.letterSpacing = letterSpacing;
+  return remember((text, font) => {
+    pen.font = `${weights[font]} ${sizes[font].size}px ${fontFamily}`;
+    return pen.measureText(text).width;
+  });
+}
+
+/** How wide the map may be and how wide its text is, again whenever either can have changed. */
+function useRoom(area: RefObject<HTMLDivElement | null>) {
+  const [width, setWidth] = useState(0);
+  const [measure, setMeasure] = useState<Measure>();
+  useLayoutEffect(() => {
+    const element = area.current;
+    if (!element) return;
+    const resize = () => setWidth(element.clientWidth);
+    const read = () => setMeasure(() => measureIn(element));
+    resize();
+    read();
+    const observer = new ResizeObserver(resize);
+    observer.observe(element);
+    document.fonts.addEventListener("loadingdone", read);
+    return () => {
+      observer.disconnect();
+      document.fonts.removeEventListener("loadingdone", read);
+    };
+  }, [area]);
+  return { width, measure };
+}
+
+/** Cards slide when the work moves on. A new width or a new font puts them in place at once. */
+function useStill(graph: Graph | undefined, measure: Measure | undefined) {
+  const [last, setLast] = useState({ graph, measure, still: true });
+  if (last.graph !== graph) {
+    const same = last.graph?.width === graph?.width && last.measure === measure;
+    setLast({ graph, measure, still: !same });
+  }
+  return last.still;
+}
+
+const Lines = ({ lines }: { readonly lines: readonly string[] }) =>
+  lines.map((line, at) => (
+    <span key={at} className={css.line}>
+      {line}{" "}
+    </span>
+  ));
+
+interface NodeProps {
+  readonly card: Card;
+  readonly icon: IconName;
+  readonly label: string;
+  readonly hint: string | undefined;
+  /** How long an agent has been at it, where that fits. */
+  readonly age: string;
+  readonly strength: Strength;
+  readonly selected: boolean;
+}
+const Node = memo(function Node(props: NodeProps) {
+  const { card, icon, label, hint, age, strength, selected } = props;
+  const { state, checking, folded, text } = card;
+  const todo = state === "todo";
+  const question = text.find(({ role }) => role === "question");
+  const words = (role: Words["role"]) => text.filter((one) => one.role === role);
+  const rest = text.filter(({ role }) => role !== "title" && role !== "question");
+  return (
+    <button
+      type="button"
+      className={folded ? css.mark : css.node}
+      data-task={card.id}
+      data-state={state}
+      data-checking={checking || undefined}
+      data-tone={looks[state].tone}
+      data-strength={strength}
+      data-soon={icon === "clock" || undefined}
+      aria-pressed={selected}
+      aria-label={label}
+      title={hint}
+      style={place(card)}
+    >
+      {folded ? (
+        <Icon name={icon} />
+      ) : (
+        <>
+          <span className={css.nodeRow}>
+            {!todo && <Icon name={icon} />}
+            <span>
+              {words("title").map(({ lines }, at) => (
+                <b key={at}>
+                  <Lines lines={lines} />
+                </b>
+              ))}
+              {rest.length > 0 && (
+                <span className={css.standing}>
+                  {todo && <Icon name={icon} />}
+                  <span>
+                    {rest.map(({ role, lines }, at) => (
+                      <small key={at} data-role={role}>
+                        <Lines
+                          lines={role === "status" && age ? [`${lines[0]} · ${age}`] : lines}
+                        />
+                      </small>
+                    ))}
+                  </span>
+                </span>
+              )}
+            </span>
+          </span>
+          {question && (
+            <span className={css.warn}>
+              <Lines lines={question.lines} />
+            </span>
+          )}
+        </>
+      )}
+    </button>
+  );
+});
+
+type Said = Omit<NodeProps, "strength" | "selected">;
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+/** What a card says to people who cannot see it, and what it shows when its own text is cut. */
+function saidOn(card: Card, view: Survey, measure: Measure): Said {
+  const task = findTask(view.board, card.id)!;
+  const state = card.checking ? "Working, being checked" : looks[card.state].label;
+  const question = card.state === "asks" ? task.asked?.text : undefined;
+  const detail = card.state === "todo" ? view.detail(task) : "";
+  const cut = card.folded || card.text.some((one) => one.cut);
+  const told = question ?? capital(view.story(task));
+  const soon = card.state === "todo" && view.board.going && !view.waits(task).length;
+  const status = card.text.find(({ role }) => role === "status");
+  const age = card.state === "working" && !card.checking ? view.age(task) : "";
+  // Borders, padding and the icon take 34 px of such a card.
+  const fits =
+    status?.lines.length === 1 &&
+    measure(`${status.lines[0]} · ${age}`, "small") <= card.width - 34;
+  return {
+    card,
+    icon: soon ? "clock" : card.checking ? "checking" : card.state,
+    age: fits ? age : "",
+    label: [task.title, question ? `${state}: ${question}` : state, detail]
+      .filter(Boolean)
+      .join(", "),
+    hint: cut ? [task.title, told || looks[card.state].label].join("\n") : undefined,
+  };
+}
+
+function Stage(props: {
+  readonly band: Band;
+  readonly odd: boolean;
+  /** Its name runs up the edge, which leaves it less room. */
+  readonly tall: boolean;
+  readonly onStage: MapProps["onStage"];
+}) {
+  const { band, odd, tall, onStage } = props;
+  const { id, title, done, total, bar, folded, head } = band;
+  return (
+    <section
+      className={css.band}
+      data-odd={odd || undefined}
+      aria-label={title}
+      style={place(band)}
+    >
+      <button
+        type="button"
+        className={css.stageHead}
+        data-stage={id}
+        data-folded={folded || undefined}
+        aria-expanded={!folded}
+        aria-label={`${title}, ${done} of ${total} done`}
+        title={`${title} · ${folded ? "Show" : "Hide"} its tasks`}
+        style={
+          {
+            ...{ "--head": `${head.height}px`, "--wide": `${head.width}px` },
+            ...{ "--start": `${head.x - band.x}px` },
+          } as CSSProperties
+        }
+        onClick={() => onStage(id, folded)}
+      >
+        <span className={css.stageName}>
+          <b>{title}</b>
+          <Icon name="chevron" />
+          <small>
+            {done} of {total}
+            {!folded && !tall && " done"}
+          </small>
+        </span>
+        <span className={css.bar}>
+          {bar.map(({ state, checking }, at) => (
+            <i
+              key={at}
+              data-state={state}
+              data-checking={checking || undefined}
+              data-tone={looks[state].tone}
+            />
+          ))}
+        </span>
+      </button>
+    </section>
+  );
+}
+
+/** One line in each look that the map has now, and what it means. */
+function Legend({ view, graph }: { readonly view: Survey; readonly graph: Graph }) {
+  const kinds = new Set(graph.lines.map(({ kind }) => kind));
+  const words: readonly (readonly [LineKind, string])[] = [
+    ["chain", `Longest chain left, ${view.chain.length} tasks`],
+    ["waits", "Waits for"],
+    ["asks", "Waits for you"],
+    ["done", "Already done"],
+  ];
+  const shown = words.filter(([kind]) => kinds.has(kind));
+  return shown.length ? (
+    <ul className={css.legend} aria-label="How to read the lines">
+      {shown.map(([kind, text]) => (
+        <li key={kind}>
+          <svg aria-hidden="true" viewBox="0 0 24 6">
+            <g className={css.wire} data-kind={kind}>
+              <path d="M0 3H19" />
+              <path className={css.tip} d="M18 0L24 3L18 6Z" />
+            </g>
+          </svg>
+          {text}
+        </li>
+      ))}
+    </ul>
+  ) : null;
+}
+
+const arrows: Readonly<Record<string, Direction>> = {
+  ...{ ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" },
+};
+const taskAt = (target: EventTarget) =>
+  (target as Element).closest<HTMLElement>("[data-task]")?.dataset["task"];
+
+export function WorkMap(props: MapProps) {
+  const { view, selected, onSelect, scope, query, zoom, onZoom, stages, onStage, phone } = props;
+  const { board } = view;
+  const area = useRef<HTMLDivElement>(null);
+  const { width, measure } = useRoom(area);
+  const graph = useMemo(
+    () => (width && measure ? layoutGraph(view, { width, measure, stages }) : undefined),
+    [view, width, measure, stages],
+  );
+  const still = useStill(graph, measure);
+  const nodes = useMemo(
+    () => (graph && measure ? graph.cards.map((card) => saidOn(card, view, measure)) : []),
+    [graph, view, measure],
+  );
+  const scale = zoom === "fit" ? 1 : zoom;
+  const id = selected?.id;
+  const [pointed, setPointed] = useState<string>();
+
+  const finds = useMemo(() => {
+    const searched = query.trim() !== "";
+    const scoped = scope !== "all" && view.withState(scope).length > 0;
+    return searched || scoped
+      ? (task: Task) =>
+          (!searched || matches(view, task, query)) && (!scoped || view.state(task) === scope)
+      : undefined;
+  }, [view, query, scope]);
+  const light = useMemo(
+    () => lights(view, { selected: id, pointed, finds }),
+    [view, id, pointed, finds],
+  );
+  const painted = useMemo(() => (graph ? nets(graph.lines, light.lines) : []), [graph, light]);
+
+  const latest = useRef({ graph, scale, finds });
+  useLayoutEffect(() => {
+    latest.current = { graph, scale, finds };
+  });
+  /** Scrolls a card into view, and no further than that takes. */
+  const show = useCallback((task: string | undefined) => {
+    const element = area.current;
+    const { graph: map, scale: by } = latest.current;
+    const card = map?.cards.find((one) => one.id === task);
+    if (!element || !map || !card) return;
+    const covered = map.form === "wide" ? (map.bands[0]?.head.height ?? 0) * by : 0;
+    const across = { scroll: element.scrollLeft, size: element.clientWidth };
+    const down = { scroll: element.scrollTop, size: element.clientHeight, covered };
+    element.scrollTo(
+      reveal(across, card.x * by, (card.x + card.width) * by),
+      reveal(down, card.y * by, (card.y + card.height) * by),
+    );
+  }, []);
+
+  // A map that does not fit opens where the work is. Its first sizes can still change, so this is done
+  // again until the person moves it themselves.
+  const form = graph?.form;
+  const moved = useRef(false);
+  const hold = () => {
+    moved.current = true;
+  };
+  useLayoutEffect(() => {
+    const element = area.current;
+    const { graph: map, scale: by } = latest.current;
+    if (!element || !map || moved.current) return;
+    const wide = map.form === "wide";
+    const before = Math.max(0, map.opensAt - (wide ? 64 : 16)) * by;
+    element.scrollTo(wide ? before : 0, wide ? 0 : before);
+    if (wide) show(map.cards.find(({ x }) => x === map.opensAt)?.id);
+  }, [form, width, measure, show]);
+
+  useLayoutEffect(() => {
+    const element = area.current;
+    if (!element || id === undefined) return;
+    moved.current = true;
+    const again = () => show(id);
+    again();
+    // The details below take their room after the map is drawn, and the keyboard takes more.
+    const observer = new ResizeObserver(again);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [id, form, show]);
+
+  useEffect(() => {
+    const { graph: map, finds: wanted } = latest.current;
+    if (!map || !wanted) return;
+    moved.current = true;
+    const tasks = new Set(board.tasks.filter(wanted).map((task) => task.id));
+    show(map.cards.find((card) => tasks.has(card.id))?.id);
+    // Only a new search or tab scrolls. The board moves on by itself and must not.
+  }, [query, scope, form, show]);
+
+  // What was in the middle stays there.
+  const drawn = useRef(scale);
+  useLayoutEffect(() => {
+    const element = area.current;
+    if (!element || !graph) return;
+    if (zoom === "fit") {
+      onZoom(fitted(graph, element.clientWidth, element.clientHeight));
+      return;
+    }
+    const by = zoom / drawn.current;
+    drawn.current = zoom;
+    if (by === 1) return;
+    const middle = (scroll: number, size: number) => (scroll + size / 2) * by - size / 2;
+    element.scrollTo(
+      middle(element.scrollLeft, element.clientWidth),
+      middle(element.scrollTop, element.clientHeight),
+    );
+  }, [zoom, graph, onZoom]);
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === "Escape" && id !== undefined) {
+      event.stopPropagation();
+      onSelect(undefined);
+    }
+    const direction = arrows[event.key];
+    const from = taskAt(event.target);
+    if (!direction || from === undefined || !graph) return;
+    event.preventDefault();
+    const next = nextCard(graph.cards, from, direction);
+    if (next === undefined) return;
+    event.currentTarget
+      .querySelector<HTMLElement>(`[data-task="${CSS.escape(next)}"]`)
+      ?.focus({ preventScroll: true });
+    show(next);
+  };
+  const onPointerOver = ({ pointerType, target }: PointerEvent) => {
+    if (pointerType === "mouse") setPointed(taskAt(target));
+  };
+
+  const legend = graph && <Legend view={view} graph={graph} />;
+  return (
+    <>
+      <div
+        ref={area}
+        className={css.map}
+        role="region"
+        aria-label="Work map"
+        data-zoom={scale}
+        onWheel={hold}
+        onPointerDown={hold}
+        onKeyDown={hold}
+      >
+        {graph && (
+          <div
+            className={css.canvas}
+            data-form={graph.form}
+            data-still={still || undefined}
+            style={{
+              ...{ width: graph.width, height: graph.height, zoom: scale },
+              ...{ "--title-size": `${sizes.title.size}px`, "--title-line": `${sizes.title.line}px` },
+              ...{ "--small-size": `${sizes.small.size}px`, "--small-line": `${sizes.small.line}px` },
+            }}
+            onClick={({ target }) => {
+              const task = taskAt(target);
+              if (task !== undefined) onSelect(task === id ? undefined : task);
+              else if (!(target as Element).closest("[data-stage]")) onSelect(undefined);
+            }}
+            onKeyDown={onKeyDown}
+            onPointerOver={onPointerOver}
+            onPointerLeave={() => setPointed(undefined)}
+            onFocus={({ target }) => {
+              if (target.matches(":focus-visible")) setPointed(taskAt(target));
+            }}
+            onBlur={() => setPointed(undefined)}
+          >
+            {graph.bands.map((band, at) => (
+              <Stage
+                key={band.id}
+                band={band}
+                odd={at % 2 === 1}
+                tall={graph.form === "tall"}
+                onStage={onStage}
+              />
+            ))}
+            {graph.frames.map(({ live, ...rect }, at) => (
+              <div
+                key={at}
+                className={css.together}
+                data-live={live || undefined}
+                style={place(rect)}
+              />
+            ))}
+            <svg className={css.wires} aria-hidden="true">
+              {painted.map(({ key, strength, path, strokes }) => (
+                <g key={key} data-strength={strength}>
+                  <path className={css.halo} d={path} />
+                  {strokes.map((stroke) => (
+                    <g key={stroke.key} className={css.wire} data-kind={stroke.kind}>
+                      <path d={stroke.path} />
+                      <path className={css.tip} d={stroke.tips} />
+                    </g>
+                  ))}
+                </g>
+              ))}
+            </svg>
+            {nodes.map((node) => (
+              <Node
+                key={node.card.id}
+                {...node}
+                strength={light.cards.get(node.card.id) ?? "plain"}
+                selected={node.card.id === id}
+              />
+            ))}
+          </div>
+        )}
+        {phone && legend}
+      </div>
+      {!phone && legend}
+    </>
+  );
+}
 
 function toggled(set: ReadonlySet<string>, key: string) {
   const next = new Set(set);
@@ -28,300 +512,9 @@ function toggled(set: ReadonlySet<string>, key: string) {
   return next;
 }
 
-const Bar = ({ tasks, view }: { readonly tasks: readonly Task[]; readonly view: Survey }) => (
-  <span className={css.bar} aria-hidden="true">
-    {tasks
-      .map(view.state)
-      .toSorted((a, b) => progress.indexOf(a) - progress.indexOf(b))
-      .map((state, index) => (
-        <i key={index} data-state={state} data-tone={looks[state].tone} />
-      ))}
-  </span>
-);
-
-function Node(props: {
-  readonly task: Task;
-  readonly view: Survey;
-  readonly selected: boolean;
-  readonly related: boolean;
-  readonly onSelect: (id: string) => void;
-}) {
-  const { task, view } = props;
-  const state = view.state(task);
-  const look = looks[state];
-  const asks = state === "asks";
-  const detail = view.detail(task);
-  // What a task waits for says more than that it waits.
-  const word = state === "todo" && detail ? "" : look.label;
-  const line = [view.who(task), !asks && word, !asks && view.story(task)]
-    .filter(Boolean)
-    .join(" · ");
-  return (
-    <button
-      type="button"
-      className={css.node}
-      data-task={task.id}
-      data-state={state}
-      data-tone={look.tone}
-      data-related={props.related || undefined}
-      aria-pressed={props.selected}
-      onClick={() => props.onSelect(task.id)}
-    >
-      <span className={css.nodeRow}>
-        <Icon name={state} />
-        <span>
-          <b>{task.title}</b>
-          {line && <small title={line}>{line.charAt(0).toUpperCase() + line.slice(1)}</small>}
-        </span>
-      </span>
-      {asks && (
-        <span className={css.warn}>
-          <Icon name="alert" />
-          {look.label} · {detail}
-        </span>
-      )}
-    </button>
-  );
-}
-
-type Row =
-  | { readonly kind: "task"; readonly task: Task }
-  | {
-      readonly kind: "stack";
-      readonly key: string;
-      readonly state: State;
-      readonly amount: number;
-      readonly open: boolean;
-    };
-
-/** The lines between stages, tasks and what the chosen task needs and unlocks, measured from the page. */
-function useWires(beside: boolean, selected: Task | undefined, tasks: readonly Task[]) {
-  const root = useRef<HTMLDivElement>(null);
-  const [wires, setWires] = useState({ tree: "", waiting: "", done: "", open: "", ends: "" });
-  const draw = useCallback(() => {
-    const wrap = root.current;
-    if (!wrap) return;
-    const box = (element: HTMLElement) => {
-      let left = 0;
-      let top = 0;
-      for (
-        let at: Element | null = element;
-        at instanceof HTMLElement && at !== wrap;
-        at = at.offsetParent
-      ) {
-        left += at.offsetLeft;
-        top += at.offsetTop;
-      }
-      const { offsetWidth: width, offsetHeight: height } = element;
-      return {
-        left,
-        top,
-        right: left + width,
-        bottom: top + height,
-        x: left + width / 2,
-        y: top + height / 2,
-      };
-    };
-    const next = { tree: "", waiting: "", done: "", open: "", ends: "" };
-    let previous: ReturnType<typeof box> | undefined;
-    for (const stage of wrap.querySelectorAll<HTMLElement>("[data-stage]")) {
-      const head = stage.querySelector<HTMLElement>("[data-stage-head]");
-      if (!head) continue;
-      const from = box(head);
-      const rail = beside ? from.x : from.left + 13;
-      if (previous) next.tree += `M${rail} ${previous.bottom}V${from.top}`;
-      for (const row of stage.querySelectorAll<HTMLElement>("[data-row]")) {
-        const to = box(row);
-        const middle = (from.right + to.left) / 2;
-        const path = beside
-          ? `M${from.right} ${from.y}C${middle} ${from.y} ${middle} ${to.y} ${to.left} ${to.y}`
-          : `M${rail} ${from.bottom}V${to.y - 6}Q${rail} ${to.y} ${rail + 6} ${to.y}H${to.left}`;
-        if (row.dataset["needs"]) next.waiting += path;
-        else next.tree += path;
-      }
-      previous = from;
-    }
-    const at = (id: string) =>
-      [...wrap.querySelectorAll<HTMLElement>("[data-task]")].find(
-        ({ dataset }) => dataset["task"] === id,
-      );
-    if (selected)
-      for (const from of tasks)
-        for (const to of tasks) {
-          const joined = to.needs.includes(from.id);
-          if (!joined || (from.id !== selected.id && to.id !== selected.id)) continue;
-          const [start, end] = [at(from.id), at(to.id)];
-          if (!start || !end) continue;
-          const [a, b] = [box(start), box(end)];
-          const bend = Math.max(a.right, b.right) + Math.min(20, 8 + Math.abs(b.y - a.y) / 10);
-          const path = `M${a.right} ${a.y}C${bend} ${a.y} ${bend} ${b.y} ${b.right} ${b.y}`;
-          next[from.progress.is === "done" ? "done" : "open"] += path;
-          next.ends += `M${b.right} ${b.y}h0`;
-        }
-    setWires((old) =>
-      (["tree", "waiting", "done", "open", "ends"] as const).every((key) => old[key] === next[key])
-        ? old
-        : next,
-    );
-  }, [beside, selected, tasks]);
-
-  // Any change on the map can move a row, so every render measures again.
-  useLayoutEffect(draw);
-  useLayoutEffect(() => {
-    const wrap = root.current;
-    if (!wrap) return;
-    const observer = new ResizeObserver(draw);
-    observer.observe(wrap);
-    return () => observer.disconnect();
-  }, [draw]);
-  return { root, wires };
-}
-
-export function WorkMap(props: MapProps) {
-  const { view, selected, onSelect, scope, query, beside, zoom } = props;
-  const { board } = view;
-  /** Stages that the person opened or closed by hand. */
-  const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set());
-  const [openStacks, setOpenStacks] = useState<ReadonlySet<string>>(new Set());
-  const { root, wires } = useWires(beside, selected, board.tasks);
-  const scroller = useRef<HTMLDivElement>(null);
-  const id = selected?.id;
-
-  useLayoutEffect(() => {
-    const area = scroller.current;
-    if (!area) return;
-    const reveal = () => {
-      const node = area.querySelector('[data-task][aria-pressed="true"]');
-      if (!node) return;
-      const [inner, outer] = [node.getBoundingClientRect(), area.getBoundingClientRect()];
-      const room = Math.max(0, Math.min(40, (outer.height - inner.height) / 2));
-      if (inner.top < outer.top) area.scrollTop -= outer.top - inner.top + room;
-      else if (inner.bottom > outer.bottom) area.scrollTop += inner.bottom - outer.bottom + room;
-    };
-    reveal();
-    // The details below take their room after the map is drawn, and the keyboard takes more.
-    const observer = new ResizeObserver(reveal);
-    observer.observe(area);
-    return () => observer.disconnect();
-  }, [id, beside, scope]);
-
-  const related = (task: Task) =>
-    !!selected && (selected.needs.includes(task.id) || task.needs.includes(selected.id));
-  const pinned = (task: Task) => task.id === id || related(task) || view.state(task) === "asks";
-  const searching = query.trim() !== "";
-
-  function stage(wave: Wave) {
-    const tasks = tasksIn(board, wave.id);
-    const whole = !searching && (scope === "all") !== flipped.has(wave.id);
-    const rows: Row[] = [];
-    for (const state of states) {
-      const members = tasks.filter((task) => view.state(task) === state);
-      const one = (task: Task): Row => ({ kind: "task", task });
-      if (!whole) {
-        const shown = (task: Task) =>
-          searching
-            ? matches(view, task, query)
-            : pinned(task) || (scope !== "asks" && state === "working");
-        rows.push(...members.filter(shown).map(one));
-        continue;
-      }
-      const rest = members.filter((task) => !pinned(task));
-      rows.push(...members.filter(pinned).map(one));
-      if (tasks.length <= crowded || rest.length < 2) {
-        rows.push(...rest.map(one));
-        continue;
-      }
-      const key = `${wave.id} ${state}`;
-      const open = openStacks.has(key);
-      rows.push({ kind: "stack", key, state, amount: rest.length, open });
-      if (open) rows.push(...rest.map(one));
-    }
-    const needs = tasks.filter((task) => view.state(task) === "asks").length;
-    const done = tasks.filter((task) => view.state(task) === "done").length;
-    return (
-      <section key={wave.id} className={css.stage} data-stage aria-label={wave.title}>
-        <button
-          type="button"
-          className={css.stageHead}
-          data-stage-head
-          aria-expanded={whole}
-          onClick={() => setFlipped((set) => toggled(set, wave.id))}
-        >
-          <b>{wave.title}</b>
-          <Icon name="chevron" />
-          <small>
-            {done} of {tasks.length} done
-            {needs > 0 && (
-              <span className={css.badge} data-tone="warning">
-                {needs}
-                <span className={css.hidden}> need you</span>
-              </span>
-            )}
-          </small>
-          <Bar tasks={tasks} view={view} />
-        </button>
-        {rows.length > 0 && (
-          <div className={css.rows}>
-            {rows.map((row) =>
-              row.kind === "task" ? (
-                <div
-                  key={row.task.id}
-                  data-row
-                  data-needs={view.state(row.task) === "asks" || undefined}
-                >
-                  <Node
-                    task={row.task}
-                    view={view}
-                    selected={row.task.id === id}
-                    related={related(row.task)}
-                    onSelect={onSelect}
-                  />
-                </div>
-              ) : (
-                <button
-                  key={row.key}
-                  type="button"
-                  className={css.stack}
-                  data-row
-                  data-tone={looks[row.state].tone}
-                  aria-expanded={row.open}
-                  onClick={() => setOpenStacks((set) => toggled(set, row.key))}
-                >
-                  <Icon name={row.state} />
-                  {row.amount} {looks[row.state].label.toLowerCase()}
-                  <Icon name="chevron" />
-                </button>
-              ),
-            )}
-          </div>
-        )}
-      </section>
-    );
-  }
-
-  return (
-    <div ref={scroller} className={css.map} role="region" aria-label="Work map">
-      <div
-        ref={root}
-        className={css.canvas}
-        data-beside={beside}
-        style={zoom === 1 ? undefined : { zoom }}
-      >
-        <svg className={css.wires} aria-hidden="true">
-          <path d={wires.tree} />
-          <path d={wires.waiting} data-tone="warning" />
-          <path d={wires.done} data-link="done" />
-          <path d={wires.open} data-link="open" />
-          <path d={wires.ends} data-link="end" />
-        </svg>
-        {board.waves.map(stage)}
-      </div>
-    </div>
-  );
-}
-
-export function WorkList(props: Pick<MapProps, "view" | "selected" | "onSelect" | "query">) {
-  const { view, selected, onSelect, query } = props;
+export function WorkList(props: Pick<MapProps, "view" | "selected" | "onSelect" | "query" | "scope">) {
+  const { view, selected, onSelect, query, scope } = props;
+  const scoped = scope !== "all" && view.withState(scope).length > 0;
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   return (
     <div className={css.list} role="region" aria-label="Work list">
@@ -352,10 +545,11 @@ export function WorkList(props: Pick<MapProps, "view" | "selected" | "onSelect" 
                     type="button"
                     className={css.row}
                     data-tone={looks[state].tone}
+                    data-faded={(scoped && state !== scope && state !== "asks") || undefined}
                     aria-pressed={task.id === selected?.id}
                     onClick={() => onSelect(task.id)}
                   >
-                    <Icon name={state} />
+                    <Icon name={view.checking(task) ? "checking" : state} />
                     <span>
                       {task.title}
                       {view.who(task) && <small> · {view.who(task)}</small>}

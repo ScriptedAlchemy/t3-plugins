@@ -1,8 +1,6 @@
 /* T3's own tokens and steps: 11, 12, 14 and 16 px text, 400 to 600 weights, 24 to 32 px controls. */
 .shell {
   --line: color-mix(in srgb, var(--border) 60%, transparent);
-  --dot: color-mix(in srgb, var(--foreground) 14%, transparent);
-  --wire: color-mix(in srgb, var(--foreground) 26%, var(--background));
   --large: var(--radius, 0.5rem);
   --medium: calc(var(--large) - 2px);
   --tiny: 0.6875rem;
@@ -173,14 +171,53 @@
 .head h1 {
   overflow: hidden;
   min-width: 0;
-  font-weight: 500;
+  font-weight: 600;
   font-size: var(--text);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.head .status {
+.counts {
+  display: flex;
   flex: 1 1 0px;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.agents {
+  display: flex;
+  flex: none;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: var(--small);
+  white-space: nowrap;
+}
+
+.marks {
+  display: flex;
+  gap: 3px;
+  max-width: 9rem;
+}
+
+.marks i {
+  flex: 0 1 1.125rem;
+  width: 1.125rem;
+  min-width: 2px;
+  height: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--foreground) 24%, transparent);
+  border-radius: 2px;
+}
+
+.marks i[data-is="working"] {
+  border-color: var(--info);
+  background: var(--info);
+}
+
+.marks i[data-is="ended"] {
+  border: 1px dashed var(--info);
 }
 
 .frame {
@@ -218,6 +255,7 @@
 }
 
 .detail {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -231,7 +269,7 @@
    two. */
 .root[data-layout="stacked"] .main {
   flex: 0 1000 content;
-  height: 42dvh;
+  height: 56dvh;
   min-height: auto;
 }
 
@@ -245,7 +283,7 @@
 
 .root[data-layout="phone"] .detail {
   flex: 0 1 auto;
-  max-height: 52dvh;
+  max-height: 44dvh;
 }
 
 /* On a phone, one task can take the whole screen: a result is read before it is answered. */
@@ -409,13 +447,28 @@
   color: var(--muted-foreground);
 }
 
+.root[data-layout="phone"] .find {
+  max-width: none;
+}
+
+.toolbar .stepper {
+  margin-left: auto;
+}
+
 .find:focus-within {
   outline: 2px solid var(--ring, var(--primary));
   outline-offset: 1px;
 }
 
+.find small {
+  flex: none;
+  font-size: var(--tiny);
+  font-variant-numeric: tabular-nums;
+}
+
 .find input {
-  width: 100%;
+  flex: 1 1 0px;
+  width: 0;
   min-width: 0;
   padding: 0;
   border: 0;
@@ -433,13 +486,193 @@
   overflow: auto;
   overscroll-behavior: contain;
   min-height: 0;
-  background-image: radial-gradient(circle, var(--dot) 0.8px, transparent 1.2px);
-  background-size: 16px 16px;
+  scrollbar-gutter: stable;
 }
 
+/* Everything in it has its place from graph.ts, in CSS pixels. */
 .canvas {
   position: relative;
-  padding: 0.875rem 1.875rem 0.875rem 0.75rem;
+}
+
+/* The stages reach down to the legend, also when the plan does not. */
+.canvas[data-form="wide"],
+.canvas[data-form="wide"] .band {
+  min-height: 100%;
+}
+
+.band {
+  --band: var(--background);
+  position: absolute;
+  background: var(--band);
+}
+
+.band[data-odd] {
+  --band: color-mix(in srgb, var(--foreground) 3.5%, var(--background));
+}
+
+/* It stays in view while the cards scroll below it. */
+.stageHead {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: block;
+  width: 100%;
+  height: var(--head);
+  padding: 7px 0 0 var(--start) !important;
+  background: var(--band) !important;
+}
+
+.stageHead > span {
+  width: var(--wide);
+}
+
+.stageName {
+  display: grid;
+  grid-template-columns: minmax(0, auto) auto minmax(0, 1fr);
+  gap: 0 0.125rem;
+  align-items: center;
+  font-size: var(--small-size);
+  line-height: 14px;
+}
+
+.stageName b {
+  overflow: hidden;
+  font-weight: 600;
+  font-size: var(--title-size);
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stageName .icon {
+  width: 0.75rem;
+  height: 0.75rem;
+  color: var(--muted-foreground);
+  opacity: 0;
+}
+
+.stageName small {
+  grid-column: 1 / -1;
+  color: var(--muted-foreground);
+  font-size: inherit;
+  white-space: nowrap;
+}
+
+.stageHead[aria-expanded="true"] .icon,
+.listHead[aria-expanded="true"] > .icon:last-of-type,
+.section[open] summary > .icon {
+  rotate: 90deg;
+}
+
+.stageHead:is([data-folded], :focus-visible) .icon {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .stageHead:hover .icon {
+    opacity: 1;
+  }
+}
+
+/* A folded stage has room for its name only up to the next one. */
+.stageHead[data-folded] > .stageName {
+  width: calc(100% - 4px);
+}
+
+:is(.listHead, .section summary) > .icon:last-of-type {
+  width: 0.75rem;
+  height: 0.75rem;
+  color: var(--muted-foreground);
+  transition: rotate 0.15s;
+}
+
+.bar {
+  display: flex;
+  gap: 1px;
+  height: 3px;
+  margin-top: 4px;
+}
+
+.bar i {
+  flex: 1 1 0px;
+  min-width: 1px;
+  min-height: 1px;
+  background: var(--tone);
+}
+
+.bar i[data-state="todo"] {
+  background: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+
+.bar i[data-checking] {
+  background: repeating-linear-gradient(90deg, var(--tone) 0 3px, transparent 3px 5px);
+}
+
+/* On a phone the stage's name runs up the left edge, where no line has to cross it. */
+.canvas[data-form="tall"] .stageHead {
+  position: static;
+  display: block;
+  width: 30px;
+  height: 100%;
+  padding: 0 !important;
+  background: none !important;
+}
+
+.canvas[data-form="tall"] .stageName {
+  position: sticky;
+  top: 0;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  width: 20px;
+  max-height: 100%;
+  margin-left: 9px;
+  padding: 6px 0;
+  overflow: hidden;
+  writing-mode: vertical-rl;
+  rotate: 180deg;
+  /* After the turn, the end is at the top. */
+  justify-content: flex-end;
+}
+
+.canvas[data-form="tall"] .stageName small {
+  flex: none;
+}
+
+.canvas[data-form="tall"] .stageName .icon {
+  order: 3;
+  rotate: 90deg;
+  opacity: 1;
+}
+
+.canvas[data-form="tall"] .stageHead[aria-expanded="true"] .icon {
+  rotate: -90deg;
+}
+
+.canvas[data-form="tall"] .bar {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 4px;
+  flex-direction: column;
+  width: 3px;
+  height: auto;
+  margin: 0;
+}
+
+.canvas[data-form="tall"] .bar i[data-checking] {
+  background: repeating-linear-gradient(var(--tone) 0 3px, transparent 3px 5px);
+}
+
+/* Rows of a phone's map whose tasks can be at work at the same time. */
+.together {
+  position: absolute;
+  border-radius: var(--large);
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
+}
+
+.together[data-live] {
+  background: color-mix(in srgb, var(--info) 9%, transparent);
 }
 
 .wires {
@@ -451,213 +684,261 @@
   pointer-events: none;
 }
 
-.wires path {
+.wires g[data-strength="faded"] {
+  opacity: 0.25;
+}
+
+/* A thin gap, so that a crossing reads as one. */
+.halo {
+  fill: none;
+  stroke: var(--background);
+  stroke-width: 4;
+}
+
+.wire {
+  --wire: color-mix(in srgb, var(--foreground) 62%, var(--background));
+  --weight: 1.25;
+}
+
+.wire path {
   fill: none;
   stroke: var(--wire);
-  stroke-width: 1.2;
+  stroke-width: var(--weight);
 }
 
-.wires path[data-tone] {
-  stroke: var(--tone);
-  stroke-dasharray: 3 3;
+.wire .tip {
+  fill: var(--wire);
+  stroke: none;
 }
 
-.wires path[data-link] {
-  stroke: var(--primary);
-  stroke-width: 1.6;
+.wire[data-kind="done"] {
+  --wire: color-mix(in srgb, var(--foreground) 30%, var(--background));
+  --weight: 1;
 }
 
-.wires path[data-link="open"] {
+.wire[data-kind="chain"] {
+  --wire: color-mix(in srgb, var(--foreground) 88%, var(--background));
+  --weight: 2;
+}
+
+.wire[data-kind="asks"] {
+  --wire: var(--warning);
+  --weight: 1.5;
+}
+
+.wire[data-kind="asks"] path:not(.tip) {
   stroke-dasharray: 4 3;
 }
 
-.wires path[data-link="end"] {
-  stroke-linecap: round;
-  stroke-width: 5;
+.wires g[data-strength="lit"] .wire {
+  --wire: var(--primary);
+  --weight: 2;
 }
 
-.stage {
-  position: relative;
-  margin-bottom: 0.75rem;
+.wires g[data-strength="lit"] .wire[data-kind="done"] {
+  --weight: 1.25;
 }
 
-.stage:last-child {
-  margin-bottom: 0;
-}
-
-.canvas[data-beside="true"] .stage {
-  display: grid;
-  grid-template-columns: minmax(9.5rem, 1fr) minmax(0, 2.5fr);
-  column-gap: 1.625rem;
-  max-width: 54rem;
-  align-items: start;
-}
-
-.rows {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.375rem;
-}
-
-.canvas[data-beside="false"] .rows {
-  margin-top: 0.375rem;
-  padding-left: 1.625rem;
-}
-
-:is(.stageHead, .node, .stack) {
-  position: relative;
+.node {
+  --edge: color-mix(in srgb, var(--foreground) 15%, transparent);
+  position: absolute;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
-  width: 100%;
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge) !important;
   border-radius: var(--large);
-  background: var(--card);
+  background: var(--card) !important;
 }
 
-.stageHead {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 1px 0.25rem;
-  align-items: center;
-  padding: 0.375rem 0.5rem 0.4375rem;
+:is(.node, .mark)[data-strength="faded"] {
+  opacity: 0.4;
 }
 
-.stageHead b {
-  display: -webkit-box;
-  overflow: hidden;
-  font-weight: 600;
-  font-size: var(--small);
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+:is(.node, .mark) {
+  transition: opacity 150ms;
 }
 
-.stageHead small {
-  display: flex;
-  grid-column: 1 / -1;
-  gap: 0.25rem;
-  align-items: center;
-  min-height: 1rem;
-  color: var(--muted-foreground);
-  font-size: var(--tiny);
-  white-space: nowrap;
+/* The work moved on, so some cards got higher or lower and the others make room. */
+.canvas:not([data-still]) :is(.node, .mark) {
+  transition:
+    opacity 150ms,
+    left 200ms ease-out,
+    top 200ms ease-out,
+    width 200ms ease-out,
+    height 200ms ease-out;
 }
 
-:is(.stageHead, .stack, .listHead, .section summary) > .icon:last-of-type {
-  width: 0.75rem;
-  height: 0.75rem;
-  color: var(--muted-foreground);
-  transition: rotate 0.15s;
+.canvas:not([data-still]) :is(.band, .together) {
+  transition:
+    left 200ms ease-out,
+    top 200ms ease-out,
+    width 200ms ease-out,
+    height 200ms ease-out;
 }
 
-:is(.stageHead, .stack, .listHead)[aria-expanded="true"] > .icon:last-of-type,
-.section[open] summary > .icon {
-  rotate: 90deg;
+.canvas:not([data-still]) .wires path {
+  transition: d 200ms ease-out;
 }
 
-.bar {
-  display: flex;
-  grid-column: 1 / -1;
-  gap: 1px;
-  height: 3px;
-  margin-top: 0.3125rem;
-}
-
-.bar i {
-  flex: 1 1 0px;
-  min-width: 1px;
-  background: var(--tone);
-}
-
-.bar i[data-state="todo"] {
-  background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.line {
+  display: block;
+  white-space: pre;
 }
 
 .nodeRow {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.4375rem;
-  align-items: start;
-  padding: 0.375rem 0.5rem;
+  display: flex;
+  flex: 1 1 auto;
+  gap: 4px;
+  align-items: flex-start;
+  padding: 5px 7px;
 }
 
 .nodeRow > .icon {
-  margin-top: 0.0625rem;
+  width: 14px;
+  height: 14px;
+  margin-top: 1px;
   color: var(--tone);
 }
 
 .nodeRow b {
-  display: -webkit-box;
-  overflow: hidden;
+  display: block;
   font-weight: 500;
-  font-size: var(--small);
-  line-height: 1.3;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  font-size: var(--title-size);
+  line-height: var(--title-line);
 }
 
 .node:is([data-tone="warning"], [data-tone="info"]) b {
   font-weight: 600;
 }
 
-/* What a task waits for, or why it came back, is read here. Only a long reason is cut. */
+.standing {
+  display: flex;
+  gap: 4px;
+}
+
+.standing > .icon {
+  width: 11px;
+  height: 11px;
+  margin-top: 1.5px;
+  color: var(--tone);
+}
+
 .nodeRow small {
-  display: -webkit-box;
-  overflow: hidden;
+  display: block;
   color: var(--muted-foreground);
-  font-size: var(--tiny);
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  font-size: var(--small-size);
+  line-height: var(--small-line);
+}
+
+.node[data-state="done"] {
+  --edge: var(--line);
+  background: color-mix(in srgb, var(--card) 50%, var(--background)) !important;
+}
+
+.node[data-state="done"] .nodeRow {
+  padding-block: 3px;
+}
+
+.node[data-state="done"] b {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+
+.node[data-state="working"] {
+  --edge: color-mix(in srgb, var(--info) 60%, var(--border));
+  background: color-mix(in srgb, var(--info) 13%, var(--card)) !important;
+}
+
+:is(.node[data-state="working"], .node[data-soon]) small[data-role="status"] {
+  color: var(--foreground);
+}
+
+.node[data-checking] {
+  --edge: color-mix(in srgb, var(--info) 75%, var(--border));
+  border-style: dashed !important;
+  background: var(--background) !important;
+}
+
+.node[data-checking] small[data-role="status"] {
+  color: var(--info-foreground, var(--info));
+  font-weight: 500;
+}
+
+.node[data-state="asks"] {
+  --edge: color-mix(in srgb, var(--warning) 55%, var(--border));
 }
 
 .warn {
-  display: flex;
-  gap: 0.3125rem;
-  align-items: center;
-  overflow: hidden;
-  padding: 0.1875rem 0.5rem;
+  flex: none;
+  padding: 4px 7px;
   border-top: 1px solid color-mix(in srgb, var(--warning) 30%, transparent);
   background: color-mix(in srgb, var(--warning) 12%, transparent);
   color: var(--warning-foreground);
-  font-weight: 600;
-  font-size: var(--tiny);
-  white-space: nowrap;
+  font-weight: 500;
+  font-size: var(--small-size);
+  line-height: var(--small-line);
 }
 
-.warn .icon {
-  width: 0.75rem;
-  height: 0.75rem;
+/* A task of a folded stage. */
+.mark {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--background) !important;
+  color: var(--tone);
 }
 
-.node[data-related] {
-  border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+.mark .icon {
+  width: 16px;
+  height: 16px;
 }
 
-:is(.node, .row)[aria-pressed="true"] {
-  border-color: var(--primary);
-  border-style: solid;
+.node[data-strength="lit"] {
+  --edge: color-mix(in srgb, var(--primary) 55%, var(--border));
+}
+
+.node[aria-pressed="true"] {
+  --edge: var(--primary);
   box-shadow: 0 0 0 1px var(--primary);
 }
 
-.stack {
+.mark:is([data-strength="lit"], [aria-pressed="true"]) {
+  box-shadow: 0 0 0 2px var(--primary);
+}
+
+.row[aria-pressed="true"] {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+.row[data-faded] {
+  opacity: 0.4;
+}
+
+.legend {
   display: flex;
-  gap: 0.4375rem;
-  align-items: center;
-  padding: 0.3125rem 0.5rem;
-  background: color-mix(in srgb, var(--muted) 60%, var(--card));
+  flex: none;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.875rem;
+  margin: 0;
+  padding: 0.375rem 0.75rem;
+  border-top: 1px solid var(--line);
   color: var(--muted-foreground);
-  font-weight: 500;
-  font-size: var(--small);
+  font-size: 0.6875rem;
+  list-style: none;
 }
 
-.stack > .icon:first-child {
-  color: var(--tone);
-  animation: none;
+.legend li {
+  display: flex;
+  gap: 0.375rem;
+  align-items: center;
+  white-space: nowrap;
 }
 
-.stack > .icon:last-child {
-  margin-left: auto;
+.legend svg {
+  width: 1.5rem;
+  height: 0.375rem;
 }
 
 /* ---------- list ---------- */
@@ -1010,6 +1291,233 @@ span.link {
   font-size: var(--small);
 }
 
+.overview {
+  display: grid;
+  gap: 1rem 1.25rem;
+  align-items: start;
+}
+
+.overview > .say {
+  margin: 0;
+}
+
+:is(.question, .facts, .note, .detailHead) + .part,
+.detailHead + .part {
+  margin-top: 1rem;
+}
+
+/* Under a wide map, what runs now sits beside what comes after it. */
+@container (min-width: 40rem) {
+  .overview {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+  }
+
+  .overview > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .overview > [data-part="Now"] {
+    grid-row: 2 / span 2;
+  }
+}
+
+.part {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.detailBody .part h3 {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  margin: 0 0 0.125rem;
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.part h3 small {
+  color: var(--muted-foreground);
+  font-weight: 400;
+  font-size: var(--tiny);
+}
+
+.ref {
+  position: relative;
+  display: inline-flex;
+  gap: 0.3125rem;
+  align-items: baseline;
+  max-width: 100%;
+  border-radius: 3px;
+  font-size: var(--small);
+  line-height: 1.4;
+}
+
+.ref .icon {
+  width: 0.75rem;
+  height: 0.75rem;
+  color: var(--tone);
+  translate: 0 0.125rem;
+}
+
+.ref span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (hover: hover) {
+  .ref:hover span {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}
+
+.relations {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.125rem 0.5rem;
+  font-size: var(--small);
+}
+
+.relations dt {
+  color: var(--muted-foreground);
+  font-size: var(--tiny);
+  line-height: 1.0625rem;
+}
+
+.relations dd {
+  display: grid;
+  gap: 0.125rem;
+  justify-items: start;
+}
+
+.relations dd > span,
+.more {
+  color: var(--muted-foreground);
+  font-size: var(--tiny);
+}
+
+.question > .relations {
+  flex: 1 1 100%;
+}
+
+.part > .question {
+  align-items: flex-start;
+  margin-top: 0;
+}
+
+.part > .question > span {
+  flex-basis: 12rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.slot {
+  display: flex;
+  gap: 0.4375rem;
+  align-items: flex-start;
+  width: 100%;
+  padding: 0.3125rem 0.5rem !important;
+  border: 1px solid color-mix(in srgb, var(--foreground) 15%, transparent) !important;
+  border-radius: var(--large);
+  font-size: var(--small);
+}
+
+.slot > span {
+  min-width: 0;
+}
+
+.slot .icon {
+  margin-top: 0.125rem;
+  color: var(--tone, var(--muted-foreground));
+}
+
+.slot b {
+  display: block;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.slot small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: var(--tiny);
+  line-height: 1.35;
+}
+
+.slot[data-is="working"] {
+  border-color: color-mix(in srgb, var(--info) 60%, var(--border)) !important;
+  background: color-mix(in srgb, var(--info) 13%, var(--card)) !important;
+}
+
+.slot:is([data-is="ended"], [data-is="checking"]) {
+  border: 1px dashed color-mix(in srgb, var(--info) 75%, var(--border)) !important;
+}
+
+.slot:is([data-is="next"], [data-is="answer"], [data-is="free"]) {
+  border-style: dashed !important;
+}
+
+.slot[data-is="free"] b {
+  color: var(--muted-foreground);
+}
+
+.coming {
+  display: grid;
+  gap: 0.125rem;
+  justify-items: start;
+  padding: 0.3125rem 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--foreground) 15%, transparent);
+  border-radius: var(--large);
+  background: var(--card);
+}
+
+.coming > .ref {
+  font-weight: 500;
+}
+
+.coming > .relations {
+  padding-left: 1.0625rem;
+}
+
+/* One after another, so a line leads from each to the next. */
+.chain {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chain li {
+  position: relative;
+  color: var(--muted-foreground);
+  font-size: var(--small);
+}
+
+.chain li:not(:last-child)::after {
+  position: absolute;
+  top: 1rem;
+  bottom: -0.375rem;
+  left: 0.34375rem;
+  width: 1px;
+  background: color-mix(in srgb, var(--foreground) 40%, var(--background));
+  content: "";
+}
+
+.chain .skipped {
+  padding-left: 1.0625rem;
+}
+
+.chain .skipped::after {
+  top: 0;
+}
+
+.chain li > .ref {
+  color: var(--foreground);
+}
+
 .setting {
   display: flex;
   gap: 0.75rem;
@@ -1093,12 +1601,16 @@ span.link {
   padding: 0;
 }
 
-.root[data-layout="phone"] .head {
+.root:not([data-layout="wide"]) .head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0 0.5rem;
   height: auto;
-  padding: 0.625rem 0.75rem;
+  padding: 0.5rem 0;
+}
+
+.root[data-layout="phone"] .head {
+  padding-inline: 0.75rem;
 }
 
 .root[data-layout="phone"] .head h1 {
@@ -1106,11 +1618,15 @@ span.link {
   font-size: var(--title);
 }
 
-.root[data-layout="phone"] .head .status {
+.root:not([data-layout="wide"]) .counts {
   grid-row: 2;
 }
 
-.root[data-layout="phone"] .head > .button {
+.root[data-layout="phone"] .counts {
+  justify-content: flex-start;
+}
+
+.root:not([data-layout="wide"]) .head > .button {
   grid-row: 1 / span 2;
   grid-column: 2;
 }
@@ -1222,25 +1738,39 @@ span.link {
     font-size: 1rem;
   }
 
-  :is(.stageHead, .stack),
-  .nodeRow,
   .listHead,
-  .row {
+  .row,
+  .slot {
     min-height: 2.75rem;
   }
 
-  .nodeRow,
-  .stageHead {
-    padding: 0.4375rem 0.625rem;
+  /* The map has the same sizes everywhere. A finger gets some of the gap around a card. */
+  .mark::after {
+    position: absolute;
+    inset: -5px;
+    content: "";
   }
 
-  :is(.stageHead, .nodeRow) b {
-    font-size: var(--text);
+  .ref .icon {
+    width: 0.875rem;
+    height: 0.875rem;
   }
 
-  .warn {
-    padding: 0.25rem 0.625rem;
-    font-size: 0.75rem;
+  .ref::after {
+    position: absolute;
+    inset: -0.375rem 0;
+    content: "";
+  }
+
+  .relations dd,
+  .chain {
+    gap: 0.625rem;
+  }
+
+  .chain li:not(:last-child)::after {
+    top: 1.125rem;
+    bottom: -0.75rem;
+    left: 0.40625rem;
   }
 
   .detailTop {
@@ -1288,7 +1818,8 @@ span.link {
     animation-duration: 6s;
   }
 
-  .icon {
-    transition: none;
+  .icon,
+  .canvas :is(.band, .together, .node, .mark, .wires path) {
+    transition: none !important;
   }
 }
