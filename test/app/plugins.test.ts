@@ -103,7 +103,7 @@ test.each(surfaceLayouts)("Follow pauses on the agent's work, attaches it and op
     "follow",
     async ({ page }) => {
       await press(layout, page.getByRole("button", { name: "Toggle right panel" }));
-      await press(layout, page.getByRole("button", { name: "Follow", exact: true }));
+      await press(layout, page.getByRole("button", { name: /^Follow( [A-Z])?$/ }));
       const panel = page.getByTestId("federated-follow-panel");
       const attach = panel.getByTestId("follow-attach");
       const open = panel.getByTestId("follow-open");
@@ -161,7 +161,7 @@ test.each(surfaceLayouts)("TraceDecay Agents opens as a workspace panel with tou
     "tracedecay-agents",
     async ({ page }) => {
       await press(layout, page.getByRole("button", { name: "Toggle right panel" }));
-      await press(layout, page.getByRole("button", { name: "TraceDecay Agents", exact: true }));
+      await press(layout, page.getByRole("button", { name: /^TraceDecay Agents( [A-Z])?$/ }));
       const panel = page.getByRole("region", { name: "Workspace panel: TraceDecay Agents" });
       await panel.waitFor();
       // A placeholder, a refusal or an error where web works is a failure, not an empty panel.

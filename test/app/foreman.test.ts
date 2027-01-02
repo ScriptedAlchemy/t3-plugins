@@ -18,7 +18,7 @@ afterAll(async () => {
 /** Opens the map beside the chat, as people use it. */
 async function beside({ page }: { readonly page: Page }) {
   await page.getByRole("button", { name: "Toggle right panel" }).click();
-  await page.getByRole("button", { name: "Foreman", exact: true }).last().click();
+  await page.getByRole("button", { name: /^Foreman( [A-Z])?$/ }).last().click();
   const panel = page.getByRole("region", { name: "Workspace panel: Foreman" });
   await panel.waitFor();
   return panel;
