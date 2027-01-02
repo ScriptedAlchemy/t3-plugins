@@ -1401,7 +1401,7 @@ span.link {
 }
 
 .part > .question > span {
-  flex-basis: 9rem;
+  flex-basis: 10.5rem;
   font-weight: 600;
   line-height: 1.35;
 }
