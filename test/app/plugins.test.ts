@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "@rstest/core";
 import { randomUUID } from "node:crypto";
 import { modelRoles } from "../../plugins/pstack/src/roles.ts";
 import type { CDPSession, Locator, Page } from "playwright";
-import { panelRow, start, type Layout, type Thread } from "./host.ts";
+import { start, type Layout, type Thread } from "./host.ts";
 import { review } from "./review.ts";
 import { rpc } from "./rpc.ts";
 
@@ -103,7 +103,7 @@ test.each(surfaceLayouts)("Follow pauses on the agent's work, attaches it and op
     "follow",
     async ({ page }) => {
       await press(layout, page.getByRole("button", { name: "Toggle right panel" }));
-      await press(layout, page.getByRole("button", panelRow("Follow")));
+      await press(layout, page.getByRole("button", { name: /^Follow( [A-Z])?$/ }));
       const panel = page.getByTestId("federated-follow-panel");
       const attach = panel.getByTestId("follow-attach");
       const open = panel.getByTestId("follow-open");
@@ -161,7 +161,7 @@ test.each(surfaceLayouts)("TraceDecay Agents opens as a workspace panel with tou
     "tracedecay-agents",
     async ({ page }) => {
       await press(layout, page.getByRole("button", { name: "Toggle right panel" }));
-      await press(layout, page.getByRole("button", panelRow("TraceDecay Agents")));
+      await press(layout, page.getByRole("button", { name: /^TraceDecay Agents( [A-Z])?$/ }));
       const panel = page.getByRole("region", { name: "Workspace panel: TraceDecay Agents" });
       await panel.waitFor();
       // A placeholder, a refusal or an error where web works is a failure, not an empty panel.

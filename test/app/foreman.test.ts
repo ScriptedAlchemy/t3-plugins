@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { Locator, Page } from "playwright";
 import { api, firstCommit, say, stage } from "./foreman-board.ts";
 import { names } from "./foreman-journey-agent.ts";
-import { layouts, panelRow, start, type Thread } from "./host.ts";
+import { layouts, start, type Thread } from "./host.ts";
 import { rpc } from "./rpc.ts";
 
 let app: Awaited<ReturnType<typeof start>>;
@@ -18,7 +18,7 @@ afterAll(async () => {
 /** Opens the map beside the chat, as people use it. */
 async function beside({ page }: { readonly page: Page }) {
   await page.getByRole("button", { name: "Toggle right panel" }).click();
-  await page.getByRole("button", panelRow("Foreman")).last().click();
+  await page.getByRole("button", { name: /^Foreman( [A-Z])?$/ }).last().click();
   const panel = page.getByRole("region", { name: "Workspace panel: Foreman" });
   await panel.waitFor();
   return panel;
