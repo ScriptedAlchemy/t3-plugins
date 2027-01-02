@@ -3,6 +3,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Locator, Page } from "playwright";
 import { api, firstCommit, say, stage } from "./foreman-board.ts";
+import { names } from "./foreman-journey-agent.ts";
 import { layouts, start, type Thread } from "./host.ts";
 import { rpc } from "./rpc.ts";
 
@@ -50,8 +51,9 @@ async function occupy({ page, workspaceRoot }: Thread) {
 }
 const messages = (page: Page) =>
   page.getByRole("region", { name: "Conversation" }).getByText(/Go on with the plan/);
-/** Longer than the panel waits between two tries. */
-const twoTries = 7_000;
+/** How often the chat shows that Foreman asked T3 for another turn. */
+const wakes = ({ page }: Pick<Thread, "page">) =>
+  page.getByRole("region", { name: "Conversation" }).getByText("Foreman has work left").count();
 
 /** Whether a person can see and press it without scrolling. */
 const inView = (part: Locator) =>
@@ -153,6 +155,9 @@ test("the thread that runs the plan is told its role and what comes next, and no
     await say(page, "repeat the context");
     await page.getByText("Context: none").waitFor({ timeout: 15_000 });
     await stage(thread, ...plan, { type: "start" });
+    // This agent does nothing with a wake, so after the third one the chat is quiet.
+    await expect.poll(() => wakes(thread), { timeout: 30_000 }).toBe(3);
+    await page.waitForTimeout(1_000);
     await say(page, "repeat the context");
     await page
       .getByText(
@@ -198,9 +203,6 @@ test.each(["desktop", "compact", "expanded"] as const)(
         await button("Confirm").click();
         await details.getByText("Answered: “Package the remote”.").waitFor();
         expect((await read()).board.tasks[0].question.answer).toMatchObject({ choice: "Foreman" });
-        // No message can go out from here, and the person is told so at once.
-        await details.getByText("Foreman stopped with work left").waitFor();
-        await details.getByText(/in the thread that runs the plan/).waitFor();
         await button("Options").click();
         await details.getByRole("button", { name: "Pause" }).click();
         await details.getByText("New work is paused", { exact: true }).waitFor();
@@ -241,29 +243,21 @@ test("a live change neither loses a half-written answer nor lets it land on a ne
     }
   }));
 
-test("the panel starts the plan in its own chat, once, and it runs to the end", () =>
+test("one press starts the plan, and it runs to the end beside a half-written message", () =>
   story("foreman-start", async (thread) => {
-    const { page } = thread;
-    await stage(
-      thread,
-      ...plan.slice(0, 2),
-      { ...task("T1", "Package the remote"), owner: "fixture" },
-      complete,
-    );
+    const { page, workspaceRoot } = thread;
+    const brief = `Orders: ${JSON.stringify({ file: "T1.txt" })}`;
+    const only = { ...task("T1", "Package the remote"), owner: "fixture", brief };
+    await stage(thread, ...plan.slice(0, 2), only, complete);
+    await writeFile(join(workspaceRoot, ".git", names.script), "{}");
     const composer = page.locator('[contenteditable="true"]').first();
     await composer.click();
     await page.keyboard.type("half a thought");
     const panel = await beside(thread);
     await panel.getByText("Plan ready").waitFor();
     await panel.getByRole("button", { name: "Start the plan" }).dblclick();
-    await messages(page).waitFor();
-    await page
-      .getByText(/Foreman agent verified|^Error: /)
-      .first()
-      .waitFor({ timeout: 30_000 });
-    await panel.getByText("Everything is done").waitFor();
-    // Nothing was sent twice or taken from the draft.
-    expect(await messages(page).count()).toBe(1);
+    await panel.getByText("Everything is done").waitFor({ timeout: 40_000 });
+    expect(await wakes(thread)).toBe(1);
     expect(await composer.innerText()).toContain("half a thought");
   }));
 
@@ -272,94 +266,55 @@ test("a plan is being made until it is complete, and says so when its chat was s
     const { page } = thread;
     const panel = await beside(thread);
     await panel.getByText("No plan yet").waitFor();
-    await stage(thread, { type: "planning", on: true });
-    await panel.getByText("Making a plan").waitFor();
-    await stage(thread, ...plan.slice(1, 3));
-    await panel.getByRole("button", { name: /Package the remote/ }).waitFor();
-    await panel.getByText("1 task in 1 stage so far").waitFor();
-    expect(await panel.getByRole("button", { name: /^(Start|Continue)/ }).count()).toBe(0);
+    // Each of these turns ends before the plan is complete, and nobody is sent after it.
+    await stage(thread, { type: "planning", on: true }, ...plan.slice(1, 3));
+    await panel.getByText("The plan was not finished").waitFor();
+    await panel.getByText("The thread ended its turn.").waitFor();
+    expect(await panel.getByRole("button", { name: /^Start/ }).count()).toBe(0);
+    expect(await wakes(thread)).toBe(0);
     await occupy(thread);
     await page.getByRole("button", { name: /^Stop/ }).first().click();
     await panel.getByText("The plan was not finished").waitFor({ timeout: 15_000 });
     await panel.getByText("You stopped it.").waitFor();
     await panel.getByRole("button", { name: "Continue" }).click();
-    await page
-      .getByText(/Finish the plan/)
-      .first()
-      .waitFor({ timeout: 15_000 });
+    await expect.poll(() => wakes(thread), { timeout: 15_000 }).toBe(1);
     await stage(thread, complete);
     await panel.getByText("Plan ready").waitFor();
   }));
 
-test("Foreman says that it stopped once nobody has been at the work for a while", () =>
+test("Foreman says that it stopped after three turns that changed nothing, and goes on when asked", () =>
   story("foreman-stopped", async (thread) => {
-    await stage(thread, ...plan, { type: "start" }, ...launch("T1"), report("T1", "It loads."));
     const { page, scope } = thread;
-    const map = "/extensions/t3/foreman/map?" + new URLSearchParams(scope);
-    await page.goto(map);
+    // This agent does nothing unless it is told what.
+    await stage(thread, ...plan);
+    const panel = await beside(thread);
+    await panel.getByRole("button", { name: "Start the plan" }).click();
+    await panel.getByText("Foreman stopped with work left").waitFor({ timeout: 60_000 });
+    await panel.getByText("Three turns in a row changed nothing.").waitFor();
+    await expect.poll(() => wakes(thread)).toBe(3);
+    // The same press works on the page, where no chat is open.
+    await page.goto("/extensions/t3/foreman/map?" + new URLSearchParams(scope));
+    await page.getByRole("button", { name: "Continue" }).click();
     await page.getByText("Nothing waits on you").waitFor();
-    await page
-      .getByRole("button", { name: /Package the remote.*being checked/s })
-      .first()
-      .waitFor();
-    // Three minutes on, T3 would have woken the thread if anything had.
-    await page.clock.install({ time: new Date(Date.now() + 3 * 60_000) });
-    await page.clock.resume();
-    await page.goto(map);
-    await page.getByText("Foreman stopped with work left").waitFor();
-    await page.getByText("This T3 Code cannot wake the thread by itself.").waitFor();
-    await page.getByText(/in the thread that runs the plan/).waitFor();
-  }));
-
-test("an answer gets the work going once the chat is free, once, from one of two panels", () =>
-  story("foreman-carry", async (thread) => {
-    const { page } = thread;
-    await stage(thread, ...plan, { type: "start" }, ask("T1"));
-    const free = await occupy(thread);
-    const other = await second(thread);
-    try {
-      const [panel, twin] = [await beside(thread), await beside(other)];
-      await twin.getByRole("heading", { name: "Which name should it have?" }).waitFor();
-      await panel.getByRole("button", { name: /^Overseer/ }).click();
-      await panel.getByText("Foreman goes on by itself.").waitFor();
-      await panel.getByRole("button", { name: "Confirm" }).click();
-      await panel
-        .getByText("Goes on when this chat is free.")
-        .or(panel.getByText("Foreman goes on when this chat is free."))
-        .first()
-        .waitFor();
-      await twin.getByText("Nothing waits on you").waitFor();
-      await page.waitForTimeout(twoTries);
-      expect(await messages(page).count()).toBe(0);
-      await free();
-      await messages(page).waitFor({ timeout: 15_000 });
-      // This agent starts nothing, so the work stays ready and would tempt either panel to ask again.
-      await page.waitForTimeout(twoTries);
-      expect(await messages(page).count()).toBe(1);
-    } finally {
-      await other.close();
-    }
+    await page.goto(`/${scope.environmentId}/${scope.threadId}`);
+    await expect.poll(() => wakes(thread), { timeout: 30_000 }).toBeGreaterThan(3);
   }));
 
 test("a paused plan gets nobody going until the person resumes it", () =>
   story("foreman-paused", async (thread) => {
-    const { page } = thread;
-    await stage(thread, ...plan, { type: "start" }, ask("T1"));
+    await stage(thread, ...plan);
     const panel = await beside(thread);
-    const button = (name: string | RegExp) =>
-      panel.getByRole("button", { name, exact: typeof name === "string" });
+    const button = (name: string) => panel.getByRole("button", { name, exact: true });
     await button("Options").click();
     await button("Pause").click();
     await button("Close").click();
-    await button(/^Overseer/).click();
-    await panel.getByText("New work starts after you resume.").waitFor();
-    await button("Confirm").click();
-    await panel.getByText("Answered: “Package the remote”.").waitFor();
-    await page.waitForTimeout(twoTries);
-    expect(await messages(page).count()).toBe(0);
+    await button("Start the plan").click();
+    await panel.getByText("New work is paused.").waitFor();
+    await thread.page.waitForTimeout(5_000);
+    expect(await wakes(thread)).toBe(0);
     await button("Paused").click();
     await button("Resume").click();
-    await messages(page).waitFor();
+    await expect.poll(() => wakes(thread), { timeout: 15_000 }).toBeGreaterThan(0);
   }));
 
 test("on a phone the start button is in view, and a tab shows what it names", () =>
@@ -432,7 +387,7 @@ test("a phone screen and the map share one board", () =>
     const answer = { do: "answer", task: "T1", card: "Which name should it have?", note: "" };
     await expect(press({ ...answer, answer: "" })).rejects.toThrow(/Choose an answer/);
     const sent = await press({ ...answer, answer: "1" });
-    expect(sent.value.message).toMatch(/^Answered\. It is saved/);
+    expect(sent.value.message).toMatch(/^Answered\. Foreman goes on/);
     // The question opened by itself, so it gives way once someone answers it elsewhere.
     await panel.getByText("Nothing waits on you").waitFor();
     expect((await read()).board.tasks[0].question.answer.choice).toBe("Foreman");

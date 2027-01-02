@@ -18,7 +18,7 @@ Both send a short message, such as `$foreman:run Go on with the plan.` T3 gives 
 ## Use it
 
 1. Say what you want done and choose **Plan with Foreman**. The plan appears task by task. Change it by asking in the thread.
-2. Press **Start the plan** in the panel, or choose **Run Foreman**. That is the last click a plan needs.
+2. Press **Start the plan** in the panel, on the page or on the phone, or choose **Run Foreman** in the thread. That is the last click a plan needs.
 3. The thread that wrote the plan runs it. It hands each task to an agent, answers that agent's questions, checks the result itself and starts what comes next, up to the number of agents you allow.
 4. You are asked only what is yours to decide. The first question opens by itself, with the options and what Foreman would take. Answer there, or in the thread. Only the work that needs the answer waits for it.
 5. At the end you see what was made, what was checked and what nobody tested. **Do it again** sends any result back with your reason.
@@ -37,7 +37,7 @@ Work stops for you only in these cases:
 - **Stuck work**: a result that came back twice and is still not right, or that nobody can check.
 - **A stop you asked for**, such as "let me see it first".
 - **Every result**, if you choose **Check them myself** under **Options**. This is off unless you turn it on.
-- **Foreman stopped with work left.** The thread's turn ended, and nobody went on. One line says why, and **Continue** goes on.
+- **Foreman stopped with work left.** You stopped the thread, or three of its turns in a row changed nothing. One line says which, and **Continue** goes on from any screen.
 
 **Options** pauses new work, sets how many agents run at once, sets a start time and says who checks the results.
 
@@ -49,9 +49,9 @@ When you redo finished work, its commits stay, and the next attempt starts from 
 
 The first thread that writes to a plan coordinates it. Only that thread and you can change the board. T3 tells Foreman which thread calls, from the thread's own credential, so a worker cannot approve its own work. A subagent inside the coordinator's own session counts as the coordinator.
 
-To go on in another thread, open Foreman beside it and press the same button. That thread then runs the plan, and the old one can no longer change it. A thread that did work for the plan cannot take over, because it would judge its own work. If the old thread is gone, this is how you continue.
+To move the plan, open Foreman beside another thread and choose **Run it here instead**, which is offered when the plan is ready or stopped. That thread then runs the plan, and the old one can no longer change it. A thread that did work for the plan cannot take over, because it would judge its own work. If the old thread is gone, this is how you continue.
 
-T3 wakes the coordinator when a worker finishes or asks. After you answer, the panel beside that thread sends the message that gets it going, once its chat is free. From the full page, another thread or the phone's own screens, no message can go out yet. Foreman then says that it stopped, and you go on from the thread.
+T3 wakes the coordinator when one of its workers finishes or asks. When a run ends with work left, Foreman asks T3 for another turn, and the thread reads that the plugin sent it. After you press Stop, nothing goes on until you say so.
 
 ## Agent contract
 
@@ -60,6 +60,7 @@ T3 wakes the coordinator when a worker finishes or asks. After you answer, the p
 - Call `t3_p_t3__foreman_board` with `input: {}`. Append subsequent pages of tasks using `input: { page: next, revision }`. Start over on a revision conflict.
 - Call `t3_p_t3__foreman_change` with a unique `commandId` and `input: { revision, action }`. Reuse both for an uncertain reply. See [the actions](src/model.ts).
 - Every reply lists `todo`, what the coordinator can do without waiting for anyone. It does that and reads the next list until nothing is left. Doing it twice is harmless.
+- A turn that ends early is woken again while `todo` has work, from [wake.ts](src/wake.ts). Any write resets the count of turns that changed nothing. A plan that is not complete is finished only when the person asks.
 - `dispatch` asks T3 for a checkout of its own (`isolation: "worktree"`), unless the task is `readOnly`. The coordinator merges the commits that `made` lists, then sends `accept`. If the user accepts results themselves, the task is done once the coordinator has done the same.
 - `dispatch` and `claimSchedule` return a T3 request. Send it unchanged, and record T3's answer with `link` or `scheduled`. T3 returns the same task for the same request, so repeat a launch that was not confirmed in the thread that made it.
 - A worker never writes to the board. Its assignment says to ask the coordinator, with its question tool or by ending its turn with the question.

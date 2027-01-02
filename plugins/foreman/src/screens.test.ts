@@ -4,7 +4,7 @@ import * as S from "effect/Schema";
 import { Board } from "./model.ts";
 import { screen } from "./operations.ts";
 import { screens } from "./release.ts";
-import { initial, runEnded } from "./rules.ts";
+import { initial } from "./rules.ts";
 import { distance, screenActions, screenView } from "./screens.ts";
 import * as T from "./testing.ts";
 import { after, as, get, going, lead, noon, plan, you } from "./testing.ts";
@@ -48,11 +48,19 @@ describe("phone screens", () => {
     expect(said(initial, screens.home)).toContain("Plan with Foreman");
     const begun = as(lead, initial, { type: "planning", on: true });
     expect(said(begun, screens.home)).toContain("Making a plan");
-    expect(said(plan, screens.home)).toContain("The plan is ready. Choose Run Foreman");
+    expect(said(plan, screens.home)).toContain("The plan is ready.");
     const busy = as(lead, going, ...T.launch("b"), T.ask("a"));
     expect(titles(busy)).toEqual(["Needs you", "Working", "To do", "Stages"]);
-    const stopped = runEnded(going, lead, noon)!;
-    expect(said(stopped, screens.home, {}, after(2))).toContain("cannot wake the thread by itself");
+  });
+
+  it("starts the plan and goes on with it from here", () => {
+    const started = press(plan, button(plan, screens.home, {}, "Start the plan"));
+    expect(started.going).toBe(true);
+    const halted = T.ended(started, lead, after(1), "interrupted");
+    expect(said(halted, screens.home)).toContain("You stopped it.");
+    const again = press(halted, button(halted, screens.home, {}, "Continue"));
+    expect(again.coordinator).toMatchObject({ threadId: lead, idle: 0 });
+    expect(said(again, screens.home)).not.toContain("Continue");
   });
 
   it("asks with the map's own card, and picks nothing in advance", () => {

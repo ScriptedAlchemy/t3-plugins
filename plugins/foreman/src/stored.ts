@@ -48,7 +48,7 @@ function progressOf(task: StoredTask): Progress {
       // The first release could hold a place that no thread had taken. Nobody started that.
       return launch ? { is: "starting", claim: launch } : { is: "todo" };
     case "running":
-      return { is: "working", ...run, ...(ended && { ended }) };
+      return { is: "working", ...(launch && { claim: launch }), ...run, ...(ended && { ended }) };
     case "review":
       return { is: "reported", ...run, ...result };
     case "accepted":
@@ -79,7 +79,7 @@ export function read(stored: StoredBoard): Board {
     // person agreed to each step then, and never to a run to the end.
     ...(!stored.coordinator &&
       launched?.claim && {
-        coordinator: { threadId: launched.claim.threadId, at: launched.since ?? "1970-01-01" },
+        coordinator: { threadId: launched.claim.threadId, idle: 0 },
       }),
     tasks: stored.tasks.map((task) => {
       const { status: _, receipt: __, evidence: ___, threadId: _t, made: _m, ...rest } = task;

@@ -25,7 +25,6 @@ import {
   type Survey,
 } from "./board.ts";
 import { cardFor, redoCard } from "./choices.ts";
-import { runTitle } from "./coordinator.ts";
 import { Action, type Artifact, type Board, type Task } from "./model.ts";
 import { act, domain, screens } from "./release.ts";
 
@@ -116,9 +115,11 @@ const isFilter = (id: string): id is (typeof filters)[number] => filters.some((o
 const filtered = (view: Survey, id: (typeof filters)[number]) =>
   id === "asks" ? view.questions : view.withState(id);
 
-/** Only a message in a thread can get a plan going, so the phone says where to send one. */
-const goHere = (view: Survey) =>
-  `Choose ${runTitle} from the + menu in ${view.board.coordinator ? "the thread that runs the plan" : "a thread of this project"}.`;
+/** The one press that gets a plan going, or going again. */
+const go = ({ board, phase }: Survey): PluginScreenItem[] =>
+  board.coordinator && (phase === "ready" || phase === "stopped")
+    ? [command(phase === "ready" ? "Start the plan" : "Continue", { do: "start" })]
+    : [];
 
 function home(view: Survey): PluginScreenView {
   const { board, now, phase } = view;
@@ -143,8 +144,8 @@ function home(view: Survey): PluginScreenView {
   const { text: how, need } = statusLine(view);
   const notes: Partial<Record<typeof phase, string>> = {
     planning: "A plan is being made. You can start once it is complete.",
-    ready: `The plan is ready. ${goHere(view)}`,
-    stopped: `${stopReason(board)} ${goHere(view)}`,
+    ready: "The plan is ready.",
+    stopped: stopReason(board),
     running: view.needs ? "" : "Nothing waits on you.",
   };
   const note = board.going && board.planning ? "The plan is being changed." : notes[phase];
@@ -175,6 +176,7 @@ function home(view: Survey): PluginScreenView {
             status: done ? "positive" : need ? "warning" : "active",
             detail: [how, need].filter(Boolean).join(" · "),
           }),
+          ...go(view),
         ],
         ...(note && { footer: note }),
       },
@@ -498,8 +500,7 @@ export function screenView(
 }
 
 const isAction = S.is(Action);
-/** No message can go out from here, and nobody else sends one yet. */
-const saved = "It is saved for the thread that runs the plan.";
+const goesOn = "Foreman goes on by itself.";
 
 /** Turns a screen's entries into the actions the map and agents use, so one set of rules decides. */
 export function screenActions(
@@ -522,15 +523,17 @@ export function screenActions(
       const choice = card.choices[whole(field("answer")) - 1];
       if (!choice) return Result.fail("Choose an answer first.");
       if (choice.needs && !field("note")) return Result.fail(`${choice.needs} first.`);
-      return change(`${choice.past}. ${saved}`, choice.act(field("note")));
+      return change(`${choice.past}. ${goesOn}`, choice.act(field("note")));
     }
     case "redo": {
       const task = findTask(board, field("task"));
       if (!task || String(task.attempt) !== field("attempt"))
         return Result.fail("This task has changed. Go back and open it again.");
       if (!field("note")) return Result.fail("Write what has to change first.");
-      return change(`It goes back. ${saved}`, redoCard(board, task).act(field("note")));
+      return change(`It goes back. ${goesOn}`, redoCard(board, task).act(field("note")));
     }
+    case "start":
+      return change(goesOn, { type: "start", threadId: board.coordinator?.threadId });
     case "reviews":
       return change(
         field("by") === "user" ? "You check every result." : "Foreman checks the results.",
@@ -545,14 +548,14 @@ export function screenActions(
     case "pause":
       return change("New work is paused.", { type: "pause", paused: true });
     case "resume":
-      return change("New work can start again.", { type: "pause", paused: false });
+      return change(`New work can start again. ${goesOn}`, { type: "pause", paused: false });
     case "clear":
       return change("Start time cleared.", { type: "schedule", at: null });
     case "delay": {
       const minutes = whole(field("delay"));
       if (!Object.hasOwn(delays, minutes)) return Result.fail("Choose a start time.");
       const at = new Date(Date.parse(now) + minutes * 60_000).toISOString();
-      return change(`Start time set. ${saved}`, {
+      return change(`Start time set. ${goesOn}`, {
         type: "schedule",
         at,
       });

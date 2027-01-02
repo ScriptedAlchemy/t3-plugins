@@ -2,9 +2,9 @@ import { describe, expect, it } from "@rstest/core";
 import { agentName, decidedBy, statusLine, survey } from "./board.ts";
 import { cardFor, redoCard } from "./choices.ts";
 import type { Board } from "./model.ts";
-import { initial, runEnded } from "./rules.ts";
+import { initial } from "./rules.ts";
 import * as T from "./testing.ts";
-import { after, as, get, going, lead, noon, plan, worker, you } from "./testing.ts";
+import { after, as, get, going, lead, noon, plan, you } from "./testing.ts";
 
 const seen = (board: Board, now = noon) => {
   const view = survey(board, now);
@@ -43,9 +43,9 @@ describe("what a person sees", () => {
     expect(statusLine(survey(half, noon))).toEqual({ text: "1 task so far", need: "" });
     expect([phase(half), phase(plan), phase(going)]).toEqual(["planning", "ready", "running"]);
     expect(survey(plan, noon).next.map(({ id }) => id)).toEqual(["a", "b"]);
-    const stopped = runEnded(going, lead, noon)!;
-    expect(phase(stopped, after(2))).toBe("stopped");
-    expect(statusLine(survey(stopped, after(2)))).toEqual({ text: "0 of 4 done", need: "stopped" });
+    const stopped = T.ended(going, lead, noon, "interrupted");
+    expect(phase(stopped)).toBe("stopped");
+    expect(statusLine(survey(stopped, noon))).toEqual({ text: "0 of 4 done", need: "stopped" });
     const all = ["a", "b", "z", "y"].flatMap((id) => T.finish(id));
     const done = as(lead, going, ...all);
     expect(phase(done)).toBe("done");
@@ -141,6 +141,5 @@ describe("names", () => {
     expect(decidedBy(get(as(lead, board, checked), "a"))).toBe(
       "The coordinator, after GPT-6.3-Astra looked at it",
     );
-    expect(runEnded(board, worker("a"), noon)).toBeUndefined();
   });
 });

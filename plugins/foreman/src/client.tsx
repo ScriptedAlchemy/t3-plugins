@@ -9,19 +9,16 @@ import type { Action, Board, Snapshot } from "./model.ts";
 import { board, change, conflict } from "./operations.ts";
 import { join } from "./pages.ts";
 import { collection, domain, identity } from "./release.ts";
-import type { WakeChat } from "./run.ts";
 
 function Program({
   projectId,
   environmentId,
   threadId,
   opener,
-  wake,
 }: Pick<FeatureProjectScope, "projectId" | "environmentId"> & {
   /** The chat the map sits beside. */
   readonly threadId?: string;
   readonly opener?: Opener;
-  readonly wake?: WakeChat | undefined;
 }) {
   const client = useFeatureClient();
   const scope = useMemo(
@@ -142,8 +139,6 @@ function Program({
           send={send}
           opener={opener}
           threadId={threadId}
-          wake={wake}
-          read={() => latest.current?.board ?? current.board}
         />
       ) : (
         !problem && (
@@ -183,14 +178,6 @@ function resourceOf(target: Target, scope: WorkspacePanelProps["scope"]): Worksp
   }
 }
 
-/** T3 Code gives a panel this from the release where panels can write in their chat. */
-type StartTurn = (request: {
-  readonly text: string;
-}) => Promise<
-  | { readonly status: "completed" | "failed" }
-  | { readonly status: "refused"; readonly reason: string }
->;
-
 function Panel({ scope, actions }: WorkspacePanelProps) {
   const { environmentId, projectId, threadId } = scope;
   const opener = useMemo<Opener>(
@@ -200,17 +187,6 @@ function Panel({ scope, actions }: WorkspacePanelProps) {
     }),
     [actions, scope],
   );
-  const { startTurn } = actions as typeof actions & { readonly startTurn?: StartTurn };
-  const wake: WakeChat | undefined =
-    startTurn &&
-    (async ({ text }) => {
-      const answer = await startTurn({ text });
-      if (answer.status === "completed") return "started";
-      // A panel behind another tab may not write. The next one that is shown tries again.
-      const later =
-        answer.status === "refused" && (answer.reason === "busy" || answer.reason === "inactive");
-      return { refused: later ? "busy" : "failed" };
-    });
   return (
     <Program
       key={JSON.stringify([environmentId, projectId, threadId])}
@@ -218,7 +194,6 @@ function Panel({ scope, actions }: WorkspacePanelProps) {
       projectId={projectId}
       threadId={threadId}
       opener={opener}
-      wake={wake}
     />
   );
 }

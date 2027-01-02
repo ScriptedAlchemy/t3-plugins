@@ -14,7 +14,7 @@ import { firstEvent, rpc } from "./rpc.ts";
  */
 
 /** T3 changes that a check needs and no release has yet. */
-type HostChange = "thread.wake" | "ask_user" | "who answered";
+type HostChange = "ask_user" | "who answered";
 /**
  * A check that waits for a change in T3. It runs whole, and has to fail for exactly this reason. When T3
  * has the change, the check passes, this says so, and the mark goes.
@@ -101,10 +101,7 @@ const make = (id: string, orders: Partial<Orders> = {}, needs: string[] = [], mo
 });
 
 // 1. Between go and done, the person does nothing.
-waitsFor(
-  "thread.wake",
-  // The turn ended by itself and no worker ran, so nothing was left that could wake the thread.
-  /Nobody went on for a minute after a completed run: T1 done, T2 todo/,
+test.concurrent(
   "a plan gets from go to done without a press, also when a turn ends with work left",
   async () => {
     const script: Script = { slip: { after: "accept T1", how: "end" } };
@@ -116,14 +113,11 @@ waitsFor(
 );
 
 // 2. The run ends mid-plan for any reason but a person's Stop.
-for (const [how, status, ending] of [
-  ["die", "failed", "its agent's process dies"],
-  ["fail", "failed", "its provider fails"],
+for (const [how, ending] of [
+  ["die", "its agent's process dies"],
+  ["fail", "its provider fails"],
 ] as const)
-  waitsFor(
-    "thread.wake",
-    // T3 settles the run, and continues only runs that a restart of its own cut short.
-    new RegExp(`Nobody went on for a minute after a ${status} run: T1 done, T2 todo`),
+  test.concurrent(
     `work goes on within a minute when ${ending}`,
     async () => {
       const plan = await begin(
@@ -165,8 +159,8 @@ test.concurrent("after a person's Stop nothing starts until they say so, and the
 // 3. A question holds back only what needs the answer.
 waitsFor(
   "ask_user",
-  // So the coordinator's turn ends before it starts anything.
-  /Tool 'ask_user' not found/,
+  // T3 has it, and Foreman has no place yet for a question that T3 holds.
+  /Error: /,
   "a question shows in the thread list and is answered there, while other work starts and finishes",
   async () => {
     const plan = await begin("question", { asks: "T1" }, make("T1"), make("T2"));
@@ -192,10 +186,7 @@ waitsFor(
 );
 
 // 4. The coordinator forgets everything mid-plan.
-waitsFor(
-  "thread.wake",
-  // What T3 tells the thread at its next turn would bring the plan back, but no next turn comes.
-  /Nobody went on for a minute after a completed run: T1 done, T2 todo/,
+test.concurrent(
   "a compaction mid-plan does not keep the plan from its end",
   async () => {
     const script: Script = { slip: { after: "accept T1", how: "forget" } };
@@ -241,10 +232,7 @@ test.concurrent("an assignment, a worker's end and the standing context all say 
   expect([from(/^Foreman task T\d, attempt 1/m), from(/^go$/)]).toEqual([2, 1]);
 });
 
-waitsFor(
-  "thread.wake",
-  // Today nothing but a person's message can come from Foreman, so there is no wake to name it.
-  /Nobody went on for a minute/,
+test.concurrent(
   "a wake names Foreman as its source, and not the person",
   async () => {
     const script: Script = { slip: { after: "accept T1", how: "end" } };

@@ -1,4 +1,4 @@
-import { decide, initial } from "./rules.ts";
+import { decide, initial, runEnded, type Ended } from "./rules.ts";
 import type { Action, Board, Task } from "./model.ts";
 
 /** Shared by the unit tests. Nothing that ships imports it. */
@@ -83,3 +83,10 @@ export const plan = as(
 );
 /** The same plan once the person said go. */
 export const going = as(you, plan, go());
+/** The board after T3 reported that a run is over. */
+export const ended = (
+  board: Board,
+  threadId = lead,
+  endedAt = noon,
+  status: Ended["status"] = "completed",
+) => runEnded(board, { threadId, endedAt, status }, endedAt) ?? board;

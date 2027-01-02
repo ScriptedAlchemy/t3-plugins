@@ -207,10 +207,9 @@ export function statusLine({ board, phase, questions, left, withState }: Survey)
 }
 
 /** Why nobody is at it, in one plain line. */
-export function stopReason({ coordinator }: Board, refused?: "failed" | "elsewhere") {
-  if (refused === "failed") return "T3 did not send the message.";
-  if (coordinator?.halted) return "You stopped it.";
-  return "This T3 Code cannot wake the thread by itself.";
+export function stopReason({ coordinator, going }: Board) {
+  if (coordinator?.stopped) return "You stopped it.";
+  return going ? "Three turns in a row changed nothing." : "The thread ended its turn.";
 }
 
 /** The tasks that stop waiting once this one is done. */

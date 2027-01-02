@@ -18,8 +18,8 @@ import { runTitle } from "./coordinator.ts";
 import { Decide } from "./Decide.tsx";
 import css from "./foreman.module.css";
 import { Icon, type IconName } from "./icons.tsx";
-import type { Artifact, Task } from "./model.ts";
-import type { Going } from "./run.ts";
+import type { Action, Artifact, Task } from "./model.ts";
+import { worksFor } from "./rules.ts";
 
 /** T3 has no view of a single commit. */
 type Openable = Exclude<Artifact, { readonly kind: "commit" }>;
@@ -32,15 +32,14 @@ export interface Opener {
   readonly open: (target: Target) => void;
 }
 
-/** Where this map stands towards the plan. Only the thread that runs it can be sent on from here. */
-export type Place = "runs" | "free" | "other" | "worker" | "nowhere";
+/** Does what the person pressed, and says whether the board took it. */
+export type Send = (action: Action) => Promise<boolean>;
 
 export interface Shared {
   readonly view: Survey;
   readonly opener: Opener | undefined;
   readonly busy: boolean;
-  readonly going: Going;
-  readonly place: Place;
+  readonly send: Send;
   /** The chat the map sits beside. */
   readonly threadId: string | undefined;
   readonly onSelect: (id: string) => void;
@@ -48,68 +47,62 @@ export interface Shared {
 
 const coarse = () => matchMedia("(pointer: coarse)").matches;
 
-/** The one press that gets a plan going, or going again. The first line says where that happens. */
-function Go(props: Shared & { readonly label: string; readonly primary?: boolean }) {
-  const { view, opener, busy, going, place, threadId, label } = props;
-  const runs = view.board.coordinator?.threadId;
-  const target = runs === undefined ? undefined : ({ kind: "thread", threadId: runs } as const);
-  const open = place !== "runs" && target && opener?.can(target) && (
-    <button type="button" className={css.button} onClick={() => opener.open(target)}>
-      Open that thread
-    </button>
-  );
-  if (going.waiting)
-    return (
-      <div className={css.foot}>
-        <p className={css.say} role="status">
-          <Icon name="clock" />
-          <span>Goes on when this chat is free.</span>
-        </p>
-      </div>
-    );
+/** The one press that gets a plan going, or going again, in the thread that runs it. */
+function Go(props: Shared & { readonly label: string }) {
+  const { view, opener, busy, send, threadId, label } = props;
+  const { board } = view;
+  const runs = board.coordinator?.threadId;
+  const home = runs ?? threadId;
+  const go = (to: string) => () => void send({ type: "start", threadId: to });
+  const target = runs !== undefined && ({ kind: "thread", threadId: runs } as const);
+  const elsewhere = threadId !== undefined && runs !== undefined && runs !== threadId;
   return (
     <div className={css.foot}>
-      {place === "other" && (
+      {elsewhere && <p className={css.say}>Another thread runs this plan.</p>}
+      {!home && (
         <p className={css.say}>
-          Another thread runs this plan. If you go on here, this one takes over.
-        </p>
-      )}
-      {place === "worker" && (
-        <p className={css.say}>This thread did work for the plan. Go on in the one that runs it.</p>
-      )}
-      {place === "nowhere" && (
-        <p className={css.say}>
-          Choose <b>{runTitle}</b> from the {coarse() ? "+ menu" : "command palette"} in{" "}
-          {runs ? "the thread that runs the plan" : "a thread of this project"}.
+          Choose <b>{runTitle}</b> from the {coarse() ? "+ menu" : "command palette"} in a thread of
+          this project.
         </p>
       )}
       <div className={css.confirm} data-start>
-        {(place === "runs" || place === "free" || place === "other") && (
+        {home && (
           <button
             type="button"
             className={css.button}
             data-kind="primary"
             disabled={busy}
-            onClick={() => void going.act({ type: "start", threadId: threadId! })}
+            onClick={go(home)}
           >
             <Icon name="play" />
             {label}
           </button>
         )}
-        {open}
+        {elsewhere && target && opener?.can(target) && (
+          <button type="button" className={css.button} onClick={() => opener.open(target)}>
+            Open that thread
+          </button>
+        )}
+        {/* This is how a plan goes on when its thread is gone. */}
+        {elsewhere && !worksFor(board, threadId) && (
+          <button
+            type="button"
+            className={css.button}
+            data-kind="quiet"
+            disabled={busy}
+            onClick={go(threadId)}
+          >
+            Run it here instead
+          </button>
+        )}
       </div>
     </div>
   );
 }
 
 /** What follows by itself once the person has answered. */
-const then = ({ view, place }: Pick<Shared, "view" | "place">) => {
-  if (view.board.paused) return "New work starts after you resume.";
-  if (view.board.coordinator?.halted) return "Foreman stays stopped until you continue.";
-  return place === "runs"
-    ? "Foreman goes on by itself."
-    : "It is saved for the thread that runs the plan.";
-};
+const then = ({ view }: Pick<Shared, "view">) =>
+  view.board.paused ? "New work starts after you resume." : "Foreman goes on by itself.";
 
 export interface Receipt {
   /** What the person did, such as "Accepted". */
@@ -117,12 +110,11 @@ export interface Receipt {
   readonly title: string;
 }
 /** What the last answer did. It names the past, so it stays true while the board moves on. */
-export const Sent = ({ receipt, going }: { readonly receipt: Receipt; readonly going: Going }) => (
+export const Sent = ({ receipt }: { readonly receipt: Receipt }) => (
   <p className={css.receipt} role="status">
     <Icon name="done" />
     <span>
       <b>{receipt.past}</b>: “{receipt.title}”.
-      {going.waiting && " Foreman goes on when this chat is free."}
     </span>
   </p>
 );
@@ -266,7 +258,7 @@ export function TaskDetail(
     readonly onClose: () => void;
   },
 ) {
-  const { view, task, opener, going, size, onSize, onSelect } = props;
+  const { view, task, opener, size, onSize, onSelect } = props;
   const { board, now, questions } = view;
   const [again, setAgain] = useState(false);
   const { progress, decision, question } = task;
@@ -403,7 +395,7 @@ export function TaskDetail(
           <Decide
             key={`${task.attempt} ${card.title}`}
             {...props}
-            act={going.act}
+            act={props.send}
             choices={card.choices}
             then={then(props)}
             hidden={peek}
@@ -423,7 +415,7 @@ export function TaskDetail(
         (again ? (
           <Decide
             {...props}
-            act={going.act}
+            act={props.send}
             choices={[redoCard(board, task)]}
             then={then(props)}
             onCancel={() => setAgain(false)}
@@ -458,9 +450,9 @@ function laterTimes(now: string) {
 
 /** What the person may set for the whole plan. */
 export function Options(props: Shared & { readonly onClose: () => void }) {
-  const { view, busy, going } = props;
+  const { view, busy, send } = props;
   const { board, now } = view;
-  const act = (action: Parameters<Going["act"]>[0]) => () => void going.act(action);
+  const act = (action: Action) => () => void send(action);
   const size = (capacity: number) => act({ type: "configure", title: board.title, capacity });
   const later = board.at !== null && Date.parse(board.at) > Date.parse(now) ? board.at : null;
   return (
@@ -564,19 +556,19 @@ export function Options(props: Shared & { readonly onClose: () => void }) {
 
 /** Shown when no task is chosen: how the plan stands, and the one press that moves it. */
 export function Overview(props: Shared) {
-  const { view, opener, going, onSelect, threadId } = props;
+  const { view, opener, onSelect, threadId } = props;
   const { board, now, phase, left } = view;
   const tasks = count(board.tasks.length, "task");
   const size = `${tasks} in ${count(board.waves.length, "stage")}`;
   const thread = threadId ? "the thread" : "a thread";
-  if (phase === "stopped" || (going.refused && phase !== "done"))
+  if (phase === "stopped")
     return (
       <>
         <div className={css.detailBody}>
           <Header
             where={board.title}
             title={board.going ? "Foreman stopped with work left" : "The plan was not finished"}
-            line={stopReason(board, going.refused)}
+            line={stopReason(board)}
           />
           {board.going && left.length > 0 && (
             <dl className={css.facts}>
@@ -669,18 +661,16 @@ export function Overview(props: Shared) {
   return (
     <div className={css.detailBody}>
       <div className={css.calm}>
-        <Icon name={going.waiting ? "clock" : "done"} />
+        <Icon name="done" />
         <b>Nothing waits on you</b>
         <p>
           {board.paused
             ? "New work is paused."
             : board.planning
               ? "The plan is being changed. New work starts when that is done."
-              : going.waiting
-                ? "Foreman goes on when this chat is free."
-                : board.reviews
-                  ? "You are asked when a result is in."
-                  : "You are asked only what Foreman cannot settle."}
+              : board.reviews
+                ? "You are asked when a result is in."
+                : "You are asked only what Foreman cannot settle."}
         </p>
       </div>
       {working.map((task) => (

@@ -1,11 +1,11 @@
 import { expect, it } from "@rstest/core";
 import * as S from "effect/Schema";
-import { asks, dueWake, todo } from "./lists.ts";
+import { asks, todo } from "./lists.ts";
 import { Board } from "./model.ts";
-import { runEnded } from "./rules.ts";
 import { read, StoredBoard, write } from "./stored.ts";
 import * as T from "./testing.ts";
 import { as, get, going, lead, noon, you } from "./testing.ts";
+import { afterRun } from "./wake.ts";
 
 const decode = S.decodeUnknownSync(StoredBoard);
 /** A task as foreman-v1 and v2 saved it. */
@@ -65,12 +65,14 @@ it("lets an old plan wait for its own go, also when one of its tasks runs", () =
   const running = { receipt: "r", threadId: "w", claim, since: noon };
   const board = read(decode(saved(old("runs", "running", running), old("next", "waiting"))));
   expect(board.going).toBeUndefined();
-  const heard = runEnded(board, "w", T.after(1), "completed")!;
+  const heard = T.ended(board, "w", T.after(1));
   const later = T.after(600);
   const reported = as("first", heard, T.report("runs"), T.accept("runs"));
   for (const quiet of [board, heard, reported, read(decode(write(reported)))]) {
     expect(todo(quiet, later).filter((item) => item.do === "dispatch")).toEqual([]);
-    expect([asks(quiet, later), dueWake(quiet, later)]).toEqual([[], undefined]);
+    expect(asks(quiet, later)).toEqual([]);
+    const run = { threadId: "first", endedAt: later, status: "completed" } as const;
+    expect(afterRun(quiet, run, later, 2)?.wakes).toEqual([]);
   }
   expect(T.refusal(reported, "first", T.dispatch("next"))).toMatch(/has not said go/);
   const gone = as(you, reported, T.go("first"));

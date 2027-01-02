@@ -7,9 +7,8 @@ import { release } from "./release.ts";
  * message is from and what it may authorize, so none of that is repeated here.
  */
 
-/** What a press of the person sends in the chat. T3 expands the skill, so its text stays out of sight. */
+/** What the person's own command sends in the chat. T3 expands the skill, so its text stays out of sight. */
 export const goOn = "$foreman:run Go on with the plan.";
-export const finishPlan = "$foreman:plan Finish the plan.";
 export const planPrefix = "$foreman:plan ";
 /** The command as T3 lists it. */
 export const runTitle = release.contributions.find(
@@ -65,6 +64,7 @@ export function standing(board: Board, now: string): string {
     `This thread coordinates the plan “${board.title}” on this project's Foreman board. It hands out the work, answers the workers, checks each result itself and decides. ${done} of ${board.tasks.length} tasks are done.`,
     ready && "The user has not said go. Start nothing new before they do.",
     board.paused && "The user paused new work.",
+    board.coordinator?.stopped && "The user stopped this plan. Go on only if they ask for it.",
     waiting.length > 0 && `The user has to answer about ${waiting.join(", ")}. The rest goes on.`,
     steps.length > 0 && ["Next:", ...steps, "", closing].join("\n"),
     "Before you change the board, read it with t3_p_t3__foreman_board. Input {guide:true} adds the rules.",
@@ -72,6 +72,12 @@ export function standing(board: Board, now: string): string {
     .filter(Boolean)
     .join("\n");
 }
+
+/** The message of a wake. The list of what is left comes with the standing text, fresh at that moment. */
+export const wakeText = ({ planning, title }: Board) =>
+  planning
+    ? `The plan “${title}” is not complete. Finish it, then say that it is complete.`
+    : `Work is left on the plan “${title}”. Read the board and go on.`;
 
 /** What the next worker should know from the last attempt and from the person. */
 function background({ decision, question, outside }: Task): string[] {

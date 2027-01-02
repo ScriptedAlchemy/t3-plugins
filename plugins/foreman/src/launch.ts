@@ -43,7 +43,12 @@ export function link(board: Board, task: Task, action: Of<"link">, call: Call): 
   const threadId = action.threadId ?? ("threadId" in progress ? progress.threadId : undefined);
   const next: Task = {
     ...acted(task),
-    progress: { is: "working", receipt, ...(threadId && { threadId }) },
+    progress: {
+      is: "working",
+      ...("claim" in progress && { claim: progress.claim }),
+      receipt,
+      ...(threadId && { threadId }),
+    },
     since: call.now,
   };
   if (action.threadId && action.threadId === call.thread)

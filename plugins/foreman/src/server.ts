@@ -13,15 +13,17 @@ import { FeatureProjectStorage } from "t3_api/feature-project-storage";
 import { implementFeatureOperation, type ServerFeaturePlugin } from "t3_api/feature-server";
 import { defineFeatureSkillPack } from "t3_api/feature-skill-pack";
 import { requestFor, standing } from "./coordinator.ts";
+import { callingThread, intents } from "./host.ts";
 import { todo } from "./lists.ts";
 import type { Board } from "./model.ts";
 import { board, change, conflict, screen, screenChange } from "./operations.ts";
 import { join, pageKeys, split } from "./pages.ts";
 import { collection, domain, identity, runEnd, standingContext } from "./release.ts";
-import { decide, initial, runEnded } from "./rules.ts";
+import { decide, initial } from "./rules.ts";
 import { screenActions, screenView } from "./screens.ts";
 import { guide, skills } from "./skills.ts";
 import { read as parse, StoredBoard, write } from "./stored.ts";
+import { afterPress, afterRun } from "./wake.ts";
 
 const isStored = S.is(StoredBoard);
 /** Enough for one round. A long list would not fit beside a full page. */
@@ -82,13 +84,6 @@ function save(size: number, revision: number, board: Board) {
   });
 }
 
-/**
- * For a tool call from a thread, T3 names that thread here, from the thread's own credential. Every other
- * session is a client that a person signed in with. The plugin API does not promise this form.
- */
-const callingThread = ({ sessionId }: { readonly sessionId: string }) =>
-  sessionId.startsWith("thread:") ? sessionId.slice("thread:".length) : undefined;
-
 const update = implementFeatureProjectCommand(
   change,
   ({ command, logicalTime, records, allocatedIds, principal }) =>
@@ -99,8 +94,13 @@ const update = implementFeatureProjectCommand(
       const thread = callingThread(principal);
       const result = decide(board, command.action, logicalTime, allocatedIds[0], thread);
       if (!result.ok) return yield* Result.fail(result.error);
+      // An agent's own thread is running already, and T3 refuses a wake from its tool.
+      const wakes = thread
+        ? []
+        : afterPress(result.board, [command.action], logicalTime, revision + 1);
       return {
         projectWrites: [yield* save(size, revision, result.board)] as const,
+        intents: intents(wakes),
         result: {
           revision: revision + 1,
           todo: listed(result.board, logicalTime),
@@ -125,7 +125,11 @@ const press = implementFeatureProjectCommand(
         if (!decision.ok) return yield* Result.fail(decision.error);
         next = decision.board;
       }
-      return { projectWrites: [yield* save(size, revision, next)] as const, result };
+      return {
+        projectWrites: [yield* save(size, revision, next)] as const,
+        intents: intents(afterPress(next, actions, logicalTime, revision + 1)),
+        result,
+      };
     }).pipe(Result.mapError((message) => ({ message }))),
   undefined,
   reads,
@@ -142,12 +146,12 @@ const settle = defineFeatureTask({
       const nothing = { state: {}, events: [], intents: [], jobs: [], result: null };
       const { claim } = yield* FeatureTaskContext;
       const { pages, revision, board } = yield* everyPage;
-      const { threadId } = claim.scope;
-      const next = runEnded(board, threadId, completedAt, status);
+      const run = { threadId: claim.scope.threadId, endedAt: completedAt, status };
+      const next = afterRun(board, run, yield* time, revision + 1);
       if (!next) return nothing;
-      const saved = save(pages.length, revision, next);
+      const saved = save(pages.length, revision, next.board);
       return Result.isSuccess(saved)
-        ? { ...nothing, projectWrites: [saved.success] as const }
+        ? { ...nothing, projectWrites: [saved.success] as const, intents: intents(next.wakes) }
         : nothing;
     }),
 });

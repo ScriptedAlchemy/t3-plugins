@@ -1,0 +1,119 @@
+import { describe, expect, it } from "@rstest/core";
+import { stopReason } from "./board.ts";
+import { asks } from "./lists.ts";
+import type { Board } from "./model.ts";
+import { initial } from "./rules.ts";
+import * as T from "./testing.ts";
+import { after, as, going, lead, noon, plan, worker, you } from "./testing.ts";
+import { afterPress, afterRun } from "./wake.ts";
+
+type Status = Parameters<typeof afterRun>[1]["status"];
+/** What T3 is told after a run ended, and the board that is saved with it. */
+const ends = (board: Board, threadId = lead, minutes = 1, status: Status = "completed") =>
+  afterRun(board, { threadId, endedAt: after(minutes), status }, after(minutes), 7) ?? {
+    board,
+    wakes: [],
+  };
+const keys = ({ wakes }: { wakes: readonly { threadId: string; key: string }[] }) =>
+  wakes.map(({ threadId, key }) => `${threadId} ${key}`);
+const isStopped = (board: Board) => asks(board, noon).some(({ is }) => is === "stopped");
+/** The coordinator ends turn after turn and changes nothing on the board. */
+const idle = (board: Board, turns: number) =>
+  Array.from({ length: turns }).reduce<Board>((last, _, n) => ends(last, lead, n + 2).board, board);
+
+const pause = (paused: boolean) => ({ type: "pause", paused }) as const;
+const working = as(lead, going, ...T.launch("a"), ...T.launch("b"));
+
+describe("the end of the coordinator's run", () => {
+  it("wakes it while work is left, whatever ended the run, unless the person stopped it", () => {
+    for (const status of ["completed", "failed", "cancelled"] as const)
+      expect(keys(ends(going, lead, 1, status))).toEqual(["lead r7"]);
+    const halted = ends(going, lead, 1, "interrupted");
+    expect([keys(halted), isStopped(halted.board)]).toEqual([[], true]);
+    expect(stopReason(halted.board)).toBe("You stopped it.");
+  });
+
+  it("wakes nobody for what only a worker or the person can do next", () => {
+    expect(keys(ends(working))).toEqual([]);
+    expect(keys(ends(as(lead, going, T.ask("a"), ...T.launch("b"))))).toEqual([]);
+    expect(keys(ends(as(you, going, pause(true))))).toEqual([]);
+    expect(keys(ends(plan))).toEqual([]);
+    const all = ["a", "b", "z", "y"].flatMap((id) => T.finish(id));
+    expect(keys(ends(as(lead, going, ...all)))).toEqual([]);
+    expect(keys(ends(going, "stranger"))).toEqual([]);
+  });
+
+  it("gives up after three turns in a row that changed nothing, until the person goes on", () => {
+    expect(keys(ends(idle(going, 1), lead, 9))).toEqual(["lead r7"]);
+    expect(isStopped(idle(going, 2))).toBe(false);
+    expect(keys(ends(idle(going, 2), lead, 9))).toEqual([]);
+    const over = idle(going, 3);
+    expect(isStopped(over)).toBe(true);
+    expect(stopReason(over)).toMatch(/Three turns in a row/);
+    expect(isStopped(as(you, over, T.go()))).toBe(false);
+  });
+
+  it("counts from zero again after any change, and never counts a turn with nothing to do", () => {
+    const wrote = as(lead, idle(going, 2), T.dispatch("a"));
+    // The turn that wrote, and two that did not.
+    expect(isStopped(idle(wrote, 3))).toBe(false);
+    expect(isStopped(idle(wrote, 4))).toBe(true);
+    // While the workers are busy, the person may talk with the thread as often as they like.
+    expect(keys(ends(ends(idle(working, 9), worker("a"), 20).board, lead, 21))).toEqual(["lead r7"]);
+  });
+});
+
+describe("the end of a worker's run", () => {
+  it("is T3's to pass on, unless another thread started it or the coordinator had just ended", () => {
+    const waiting = ends(working).board;
+    const done = ends(waiting, worker("a"), 2);
+    expect(done.board.tasks[0]!.progress).toMatchObject({ ended: after(2) });
+    expect(keys(done)).toEqual([]);
+    expect(keys(ends(ends(working, lead, 3).board, worker("a"), 2))).toEqual(["lead r7"]);
+    // T3 wakes the thread that started it, which no longer runs the plan.
+    const moved = as(you, working, T.go("next"));
+    expect(keys(ends(moved, worker("a"), 2))).toEqual(["next r7"]);
+    expect(keys(ends(moved, lead, 2))).toEqual([]);
+  });
+
+  it("wakes nobody after the person's Stop", () => {
+    const halted = ends(as(you, working, T.go("next")), "next", 1, "interrupted").board;
+    expect(keys(ends(halted, worker("a"), 2))).toEqual([]);
+  });
+});
+
+describe("what the person presses", () => {
+  const presses = (board: Board, ...actions: Parameters<typeof as>[2][]) =>
+    keys({ wakes: afterPress(as(you, board, ...actions), actions, noon, 7) });
+
+  it("gets the coordinator going from any screen: Start, Continue, Resume and Do it again", () => {
+    expect(presses(ends(plan).board, T.go())).toEqual(["lead r7"]);
+    expect(presses(plan, T.go("next"))).toEqual(["next r7"]);
+    const halted = ends(going, lead, 1, "interrupted").board;
+    expect(presses(halted, T.go())).toEqual(["lead r7"]);
+    const paused = as(you, ends(going).board, pause(true));
+    expect(presses(paused, pause(false))).toEqual(["lead r7"]);
+    const done = as(lead, going, ...["a", "b", "z", "y"].flatMap((id) => T.finish(id)));
+    expect(presses(ends(done).board, T.redo("a"))).toEqual(["lead r7"]);
+    expect(presses(ends(done, lead, 1, "interrupted").board, T.redo("a"))).toEqual(["lead r7"]);
+  });
+
+  it("wakes nobody when nothing is left, the plan is paused, or the turn still goes on", () => {
+    expect(presses(ends(working).board, T.go())).toEqual([]);
+    expect(presses(ends(going).board, pause(true))).toEqual([]);
+    expect(presses(ends(plan).board, { type: "configure", title: "New", capacity: 3 })).toEqual([]);
+    const busy = as(lead, going, T.dispatch("a"));
+    expect(presses(busy, { type: "configure", title: "New", capacity: 3 })).toEqual([]);
+    expect(presses(ends(busy).board, { type: "configure", title: "New", capacity: 3 })).toEqual([
+      "lead r7",
+    ]);
+  });
+
+  it("gets half a plan finished only when the person asks for it", () => {
+    const half = ends(as(lead, initial, { type: "planning", on: true }, T.wave("one")));
+    // The thread may have ended its turn to ask what the goal is.
+    expect([keys(half), isStopped(half.board)]).toEqual([[], true]);
+    expect(presses(half.board, { type: "configure", title: "New", capacity: 3 })).toEqual([]);
+    expect(presses(half.board, T.go())).toEqual(["lead r7"]);
+  });
+});

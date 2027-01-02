@@ -36,11 +36,13 @@ export async function rpc(client: Client, tag: string, payload: object) {
     if (reply._tag === "Exit") return reply.exit.value;
 }
 
-/** The first event of this type from a streaming method. */
+/** The first event of this type from a streaming method. The thread list calls it `kind`. */
 export async function firstEvent(client: Client, tag: string, payload: object, type: string) {
   for await (const reply of replies(client, tag, payload)) {
-    const event = reply.values?.find((value: { type: string }) => value.type === type);
-    if (event) return event.payload;
+    const event = reply.values?.find(
+      (value: { type?: string; kind?: string }) => (value.type ?? value.kind) === type,
+    );
+    if (event) return event.payload ?? event.snapshot;
   }
   throw Error(`${tag} ended without ${type}`);
 }

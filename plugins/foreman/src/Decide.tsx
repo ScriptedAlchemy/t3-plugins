@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 
 import type { Choice } from "./choices.ts";
 import css from "./foreman.module.css";
-import type { Send } from "./run.ts";
+import type { Send } from "./Detail.tsx";
 
 /** Nothing is chosen in advance, and nothing is sent before the second press. */
 export function Decide(props: {

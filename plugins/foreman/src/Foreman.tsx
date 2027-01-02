@@ -7,15 +7,13 @@ import {
   Sent,
   TaskDetail,
   type Opener,
-  type Place,
   type Receipt,
+  type Send,
   type Shared,
 } from "./Detail.tsx";
 import css from "./foreman.module.css";
 import { Icon } from "./icons.tsx";
 import type { Board } from "./model.ts";
-import { worksFor } from "./rules.ts";
-import { useGoing, type Send, type WakeChat } from "./run.ts";
 import { WorkList, WorkMap, type Scope } from "./WorkMap.tsx";
 
 /** Ages and start times move on without a change to the board. */
@@ -28,7 +26,7 @@ function useNow() {
   return now;
 }
 
-/** How long an answer stays confirmed once it waits for nothing more. */
+/** How long an answer stays confirmed. */
 const receiptStays = 8_000;
 
 /** T3 opens its side panel narrow, so the details sit beside the map only when both fit. */
@@ -126,18 +124,14 @@ function Zoom({ zoom, onZoom }: { readonly zoom: number; readonly onZoom: (to: n
 
 export function Foreman(props: {
   readonly board: Board;
-  /** The board as last read. After a change it is newer than what is drawn. */
-  readonly read: () => Board;
   readonly busy: boolean;
   readonly send: Send;
   readonly opener: Opener | undefined;
   readonly threadId: string | undefined;
-  readonly wake: WakeChat | undefined;
 }) {
-  const { board, busy, opener, threadId, wake } = props;
+  const { board, busy, send, opener, threadId } = props;
   const now = useNow();
   const view = useMemo(() => survey(board, now), [board, now]);
-  const going = useGoing(threadId, props.read, props.send, wake);
   const { root, layout } = useLayout();
   const [chosen, setChosen] = useState<{ readonly id: string; readonly opened?: true }>();
   const [options, setOptions] = useState(false);
@@ -162,31 +156,20 @@ export function Foreman(props: {
     setChosen(id === undefined ? undefined : { id });
   };
   useEffect(() => {
-    if (!receipt || going.waiting) return;
+    if (!receipt) return;
     const timer = setTimeout(() => setReceipt(undefined), receiptStays);
     return () => clearTimeout(timer);
-  }, [receipt, going.waiting]);
+  }, [receipt]);
   const show = (next: Scope) => {
     setScope(next);
     // The details must show what the tab is about, not what was open before.
     if (options || (next !== "all" && task && view.state(task) !== next)) select(undefined);
   };
 
-  const runs = board.coordinator?.threadId;
-  const place: Place =
-    !threadId || !wake
-      ? "nowhere"
-      : !runs
-        ? "free"
-        : runs === threadId
-          ? "runs"
-          : worksFor(board, threadId)
-            ? "worker"
-            : "other";
   const phone = layout === "phone";
   const big = board.tasks.length > large;
   const shape = `${css.root} ${threadId ? "" : css.page}`;
-  const common: Shared = { view, opener, busy, going, place, threadId, onSelect: select };
+  const common: Shared = { view, opener, busy, send, threadId, onSelect: select };
   const shared = { view, selected: options ? undefined : task, onSelect: select, query };
   const working = view.phase === "running" || view.phase === "stopped";
 
@@ -286,7 +269,7 @@ export function Foreman(props: {
         </div>
       </div>
       <aside className={css.detail} aria-label="Details">
-        {receipt && !options && <Sent receipt={receipt} going={going} />}
+        {receipt && !options && <Sent receipt={receipt} />}
         {options ? (
           <Options {...common} onClose={() => setOptions(false)} />
         ) : task ? (

@@ -18,7 +18,7 @@ export const edit = { localId: "change", scope: "project", version: "1" } as con
 /** What the phone screens read and change. T3 draws them with its own controls. */
 export const show = { localId: "screen", scope: "project", version: "1" } as const;
 export const act = { localId: "act", scope: "project", version: "1" } as const;
-/** T3 runs this when a chat's run ends, however it ends. A board write that collides is tried again. */
+/** T3 runs this when any run in the project ends, however it ends. A board write that collides is tried again. */
 export const runEnd = {
   localId: "run-end",
   version: 1,
@@ -75,6 +75,8 @@ export const release = {
   ],
   projectStorage: [collection],
   projectStorageWatch: "1",
+  // The released types do not know it yet. An older T3 refuses a release that declares it.
+  ...({ threadWake: "1" } as const),
   contexts: [standingContext],
   finalizations: [
     {

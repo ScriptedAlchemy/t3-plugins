@@ -1,6 +1,5 @@
 import { describe, expect, it } from "@rstest/core";
 import { requestFor, standing } from "./coordinator.ts";
-import { runEnded } from "./rules.ts";
 import { guide, skills } from "./skills.ts";
 import * as T from "./testing.ts";
 import { as, going, lead, noon, plan, worker, you } from "./testing.ts";
@@ -83,11 +82,10 @@ describe("where a worker works", () => {
 });
 
 describe("what the coordinator is told each turn", () => {
-  const reported = runEnded(
+  const reported = T.ended(
     as(lead, going, ...T.launch("a"), T.report("a"), ...T.launch("b")),
     worker("b"),
-    noon,
-  )!;
+  );
 
   it("is its role, how far the plan is and what comes next", () => {
     const text = standing(reported, noon);
@@ -102,6 +100,12 @@ describe("what the coordinator is told each turn", () => {
     expect(standing(plan, noon)).not.toContain("Next:");
     const asked = as(lead, going, T.ask("a"));
     expect(standing(asked, noon)).toMatch(/has to answer about a “Do a”. The rest goes on/);
+  });
+
+  it("does not go on by itself after the person's Stop", () => {
+    const halted = T.ended(going, lead, noon, "interrupted");
+    expect(standing(halted, noon)).toMatch(/user stopped this plan. Go on only if they ask/);
+    expect(standing(reported, noon)).not.toMatch(/stopped/);
   });
 
   it("leaves it to T3 to say who a message is from and what it may authorize", () => {

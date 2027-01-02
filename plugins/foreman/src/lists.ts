@@ -5,8 +5,7 @@ import type { Board, Task, Todo } from "./model.ts";
  * without waiting for anyone, and `asks`, what only the person can do.
  */
 
-const since = (iso: string | undefined, now: string) =>
-  iso === undefined ? Infinity : Date.parse(now) - Date.parse(iso);
+const isLater = (iso: string, now: string) => Date.parse(iso) > Date.parse(now);
 
 const isDone = ({ progress }: Task) => progress.is === "done";
 const isBusy = ({ progress }: Task) => progress.is === "starting" || progress.is === "working";
@@ -72,7 +71,7 @@ export function refusal(board: Board, task: Task, now: string): string | null {
     return `Attempt ${attempt} of ${id} was launched and not confirmed. Link its receipt or redo it.`;
   if (progress.is !== "todo") return `${id} is ${progress.is}.`;
   if (board.paused) return "The user paused new work.";
-  if (board.at !== null && !(since(board.at, now) >= 0)) return `Work starts at ${board.at}.`;
+  if (board.at !== null && isLater(board.at, now)) return `Work starts at ${board.at}.`;
   const { needs, earlier } = blockers(board, task);
   const [first] = [...needs, ...earlier];
   if (first) return `${id} waits for ${first.id} to be accepted.`;
@@ -125,51 +124,25 @@ export function todo(board: Board, now: string): readonly Todo[] {
   // Nothing starts from a plan that may be half changed, or before the person said go.
   if (board.planning) list.push({ do: "complete-plan" });
   else if (board.going) add("dispatch", ready(board, now));
-  const later = board.at !== null && since(board.at, now) < 0;
+  const later = board.at !== null && isLater(board.at, now);
   if (later && !board.paused && !board.scheduleReceipt) list.push({ do: "claimSchedule" });
   return list;
 }
 
-/** The last thing that happened: to the plan, to the coordinator or to a worker. */
-function lastSign({ coordinator, history, tasks }: Board): string {
-  const ends = tasks.map(({ progress }) =>
-    progress.is === "working" ? progress.ended : undefined,
-  );
-  return [coordinator?.at, coordinator?.ended, history.at(-1)?.at, ...ends]
-    .filter((iso) => iso !== undefined)
-    .reduce((a, b) => (Date.parse(a) > Date.parse(b) ? a : b), "1970-01-01T00:00:00.000Z");
-}
-
 /** What is left to do. Nobody is sent after it while a plan waits for its go or the person paused it. */
-const left = (board: Board, now: string) =>
+export const left = (board: Board, now: string) =>
   board.paused || !(board.going || board.planning) ? [] : todo(board, now);
 
-/**
- * Which thread has to go on, while work is left. The key names what is waiting and since when, so a
- * second wake for the same thing does nothing.
- */
-export function dueWake(board: Board, now: string) {
-  const { coordinator } = board;
-  if (!coordinator || !left(board, now).length) return undefined;
-  const { threadId, at } = coordinator;
-  return { threadId, key: `${at}/${lastSign(board)}` } as const;
-}
+/** Three turns in a row that change nothing mean that a fourth would not help either. */
+export const maxIdle = 2;
 
-/** T3 itself wakes the coordinator within seconds when a worker is done. */
-const patience = 2 * 60_000;
-/** A worker's run can end while what it left running goes on, and T3 then wakes the coordinator later. */
-const workerPatience = 10 * 60_000;
-/** For a coordinator whose end T3 never reports, such as one in a deleted thread. */
-const silence = 30 * 60_000;
-
-/** The work that is left although nobody is at it. */
+/** The work that is left although nobody is at it, and nobody will be before the person goes on. */
 export function stopped(board: Board, now: string): readonly Todo[] {
-  const rest = left(board, now);
-  const { ended, halted } = board.coordinator ?? {};
-  // The person knows that they stopped it.
-  if (halted) return rest;
-  const expected = rest.every((item) => item.do === "report") ? workerPatience : patience;
-  return since(lastSign(board), now) < (ended ? expected : silence) ? [] : rest;
+  const { coordinator, going } = board;
+  const over = going
+    ? coordinator?.stopped || (coordinator?.idle ?? 0) > maxIdle
+    : coordinator?.ended !== undefined;
+  return over ? left(board, now) : [];
 }
 
 export type Ask =

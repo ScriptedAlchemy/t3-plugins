@@ -1,5 +1,5 @@
 import { claimSchedule, launch, link, scheduled } from "./launch.ts";
-import { asksFor, blockers, isApproved, permissionText } from "./lists.ts";
+import { asksFor, blockers, isApproved, left, permissionText } from "./lists.ts";
 import type { Action, Board, Decision, Task } from "./model.ts";
 import {
   acted,
@@ -250,22 +250,12 @@ function start(board: Board, action: Of<"start">, call: Call): Outcome {
   const threadId = call.thread ?? action.threadId;
   if (!threadId) return fail("Say in which thread the work goes on.");
   if (call.thread && planning) return fail("Say that the plan is complete first.");
-  const go = !planning && { going: true as const };
-  if (coordinator?.threadId === threadId) {
-    const { halted: _, ...runs } = coordinator;
-    return change(board, call, "The user said go.", { ...go, coordinator: runs });
-  }
-  if (worksFor(board, threadId))
+  if (coordinator?.threadId !== threadId && worksFor(board, threadId))
     return fail("That thread did work for this plan, so it cannot judge the results.");
-  const ended = call.now;
-  // T3 wakes the old thread for its workers, so the new one has to look after each by itself.
-  const tasks = board.tasks.map((task): Task =>
-    task.progress.is === "working" ? { ...task, progress: { ...task.progress, ended } } : task,
-  );
+  // Whatever its last run is doing, the person wants it to go on from here.
   return change(board, call, `The user said go in ${threadId}.`, {
-    ...go,
-    coordinator: { threadId, at: call.now, ended },
-    tasks,
+    ...(!planning && { going: true as const }),
+    coordinator: { threadId, idle: 0, ended: call.now },
   });
 }
 
@@ -275,7 +265,7 @@ function report(board: Board, task: Task, action: Of<"report">, call: Call): Out
   if (attempt === task.attempt) {
     if (progress.is === "starting") return fail(`Link the receipt of ${task.id} first.`);
     if (progress.is === "working") {
-      const { ended: _, ...run } = progress;
+      const { ended: _, claim: __, ...run } = progress;
       return changeTask(board, call, `${task.id} reported: ${evidence}`, {
         ...acted(task),
         progress: { ...run, is: "reported", evidence, ...(made && { made }) },
@@ -397,6 +387,13 @@ function carryOut(board: Board, action: Action, call: Call): Outcome {
   }
 }
 
+/** What the person does, besides Start, to have the work go on. It undoes their Stop. */
+const goesOn = (action: Action) =>
+  action.type === "redo" ||
+  action.type === "answer" ||
+  (action.type === "pause" && !action.paused) ||
+  (action.type === "schedule" && action.at !== null);
+
 export function decide(
   board: Board,
   action: Action,
@@ -410,7 +407,12 @@ export function decide(
   const outcome = carryOut(board, action, call);
   if (!outcome.ok) return outcome;
   let next = outcome.board;
-  if (thread) next = { ...next, coordinator: { threadId: thread, at: now } };
+  // Whatever the thread writes shows that it is at work.
+  if (thread) next = { ...next, coordinator: { threadId: thread, idle: 0 } };
+  else if (goesOn(action) && next.coordinator) {
+    const { stopped: _, ...coordinator } = next.coordinator;
+    next = { ...next, coordinator: { ...coordinator, idle: 0 } };
+  }
   if (
     action.type === "wave" ||
     action.type === "task" ||
@@ -424,34 +426,36 @@ export function decide(
   return keep(next);
 }
 
-/** How T3 says that a run ended. A person's Stop interrupts it, and a restart of T3 cancels it. */
-type Ending = "completed" | "interrupted" | "failed" | "cancelled";
-/**
- * T3 says that a chat's run is over. For the coordinator that is the one sign that nobody is at it, until
- * it writes again. For a worker it means that there is something to report. Undefined when it is neither.
- */
-export function runEnded(
-  board: Board,
-  threadId: string,
-  endedAt: string,
-  ending: Ending = "completed",
-): Board | undefined {
-  // The same chat may already have begun again when T3 reports its earlier run.
-  const over = (at: string | undefined) => !at || Date.parse(at) <= Date.parse(endedAt);
+/** A run that is over, as T3 reports it. A person's Stop interrupts it, and a restart of T3 cancels it. */
+export interface Ended {
+  readonly threadId: string;
+  readonly endedAt: string;
+  readonly status: "completed" | "interrupted" | "failed" | "cancelled";
+}
+/** What the end of a run changes here. Undefined when it was neither the coordinator's nor a worker's. */
+export function runEnded(board: Board, run: Ended, now: string): Board | undefined {
+  const { threadId, endedAt, status } = run;
   const { coordinator } = board;
   if (coordinator?.threadId === threadId) {
-    const { at, ended } = coordinator;
-    // A turn that changed nothing here still ended, and how it ended counts.
-    const known = ended !== undefined && Date.parse(ended) >= Date.parse(endedAt);
-    if (!over(at) || known) return undefined;
-    const halted = ending === "interrupted" && { halted: true as const };
-    return { ...board, coordinator: { threadId, at, ended: endedAt, ...halted } };
+    const { idle, ended, stopped } = coordinator;
+    // Without `ended`, it has written since its last run.
+    const idled = ended !== undefined && left(board, now).length > 0;
+    return {
+      ...board,
+      coordinator: {
+        threadId,
+        idle: idled ? idle + 1 : 0,
+        ended: endedAt,
+        ...((stopped || status === "interrupted") && { stopped: true as const }),
+      },
+    };
   }
   let changed = false;
   const tasks = board.tasks.map((task): Task => {
-    const { progress } = task;
+    const { progress, since } = task;
     if (progress.is !== "working" || progress.threadId !== threadId || progress.ended) return task;
-    if (!over(task.since)) return task;
+    // T3 may report an earlier run of a worker that the coordinator has sent on since.
+    if (since && Date.parse(since) > Date.parse(endedAt)) return task;
     changed = true;
     return { ...task, progress: { ...progress, ended: endedAt } };
   });

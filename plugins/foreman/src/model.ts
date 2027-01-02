@@ -100,6 +100,8 @@ const Progress = S.Union([
   S.Struct({ is: S.Literal("starting"), claim }),
   S.Struct({
     is: S.Literal("working"),
+    /** Who launched it. T3 tells that thread when the worker is done. */
+    claim: S.optionalKey(claim),
     receipt,
     threadId: S.optionalKey(threadId),
     /** When T3 said that the worker's run was over. */
@@ -133,14 +135,16 @@ export const Board = S.Struct({
   at: S.NullOr(name),
   scheduleReceipt: S.NullOr(receipt),
   scheduleClaim: S.optionalKey(claim),
-  /** The thread that wrote the plan, its last change here, and when T3 said its run was over. */
+  /** The thread that runs the plan. */
   coordinator: S.optionalKey(
     S.Struct({
       threadId,
-      at: name,
+      /** How many of its runs in a row left work undone and changed nothing here. */
+      idle: count,
+      /** When its last run ended. It is gone once the thread writes again. */
       ended: S.optionalKey(name),
-      /** The person stopped that run. */
-      halted: S.optionalKey(S.Literal(true)),
+      /** The person stopped that run. Until they say go again, nobody wakes the thread. */
+      stopped: S.optionalKey(S.Literal(true)),
     }),
   ),
   /** The person said go, in Foreman or in the thread. From then on it runs to the end by itself. */

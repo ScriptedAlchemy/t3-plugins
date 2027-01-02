@@ -1,9 +1,8 @@
 import { describe, expect, it } from "@rstest/core";
 import * as S from "effect/Schema";
-import { stopReason } from "./board.ts";
 import { refusal as cannotStart, todo } from "./lists.ts";
 import { Board, type Action } from "./model.ts";
-import { initial, runEnded } from "./rules.ts";
+import { initial } from "./rules.ts";
 import * as T from "./testing.ts";
 import {
   after,
@@ -153,9 +152,10 @@ describe("one attempt", () => {
     const again = as(lead, started, T.redo("a"), T.dispatch("a"));
     expect(refusal(again, lead, T.link("a", 2, "a-1"))).toMatch(/belongs/);
     // The same worker goes on under a new receipt after the coordinator answered it.
-    const on = as(lead, runEnded(started, worker("a"), noon)!, T.link("a", 1, "a-1b"));
+    const on = as(lead, T.ended(started, worker("a")), T.link("a", 1, "a-1b"));
     expect(get(on, "a").progress).toEqual({
       is: "working",
+      claim: { threadId: lead, key: "key" },
       receipt: "a-1b",
       threadId: worker("a"),
     });
@@ -272,11 +272,9 @@ describe("saying go", () => {
 
   it("in another thread moves the plan there, with one coordinator and no result lost", () => {
     const moved = as(you, as(lead, reported, ...T.launch("b")), T.go("next"));
-    expect(moved.coordinator).toMatchObject({ threadId: "next" });
+    expect(moved.coordinator).toMatchObject({ threadId: "next", idle: 0 });
     expect(refusal(moved, lead, T.accept("a"))).toMatch(/Thread next runs this plan/);
-    expect(runEnded(moved, lead, after(1))).toBeUndefined();
-    // T3 never wakes the new thread for the old one's workers.
-    expect(get(moved, "b").progress).toMatchObject({ is: "working", ended: noon });
+    expect(T.ended(moved, lead, after(1))).toBe(moved);
     expect(is(as("next", moved, T.accept("a")), "a")).toBe("done");
     expect(refusal(reported, you, T.go(worker("a")))).toMatch(/cannot judge/);
   });
@@ -291,37 +289,32 @@ describe("saying go", () => {
 });
 
 describe("the end of a run", () => {
-  it("is kept until the coordinator writes again, and never counts against a newer run", () => {
-    const ended = runEnded(going, lead, after(1))!;
-    expect(ended.coordinator?.ended).toBe(after(1));
-    expect(runEnded(ended, lead, after(1))).toBeUndefined();
-    // A later turn that changed nothing here ended too.
-    const halted = runEnded(ended, lead, after(2), "interrupted")!;
-    expect(halted.coordinator).toMatchObject({ ended: after(2), halted: true });
-    expect(runEnded(halted, lead, after(3))?.coordinator).not.toHaveProperty("halted");
-    expect(as(you, halted, T.go()).coordinator).not.toHaveProperty("halted");
-    const again = at(after(3))(lead, ended, T.dispatch("a"));
-    expect(again.coordinator).toEqual({ threadId: lead, at: after(3) });
-    expect(runEnded(again, lead, after(2))).toBeUndefined();
-    expect(runEnded(plan, "stranger", after(1))).toBeUndefined();
+  it("is kept until the coordinator writes again", () => {
+    const over = T.ended(as(lead, going, T.dispatch("b")), lead, after(1));
+    expect(over.coordinator).toEqual({ threadId: lead, idle: 0, ended: after(1) });
+    const again = at(after(3))(lead, over, T.dispatch("a"));
+    expect(again.coordinator).toEqual({ threadId: lead, idle: 0 });
+    expect(T.ended(plan, "stranger")).toBe(plan);
   });
 
-  it("means that the person stopped it only when T3 says interrupted", () => {
-    // A restart of T3 ends a run as cancelled, and a crash of the agent as failed.
-    for (const status of ["cancelled", "failed", "completed"] as const) {
-      const ended = runEnded(going, lead, after(1), status)!;
-      expect(ended.coordinator).toEqual({ threadId: lead, at: noon, ended: after(1) });
-      expect(stopReason(ended)).not.toMatch(/You/);
-    }
-    expect(stopReason(runEnded(going, lead, after(1), "interrupted")!)).toBe("You stopped it.");
+  it("is the person's Stop until they say go again, and no other run undoes it", () => {
+    const halted = T.ended(going, lead, after(1), "interrupted");
+    expect(halted.coordinator).toMatchObject({ stopped: true });
+    expect(T.ended(halted, lead, after(2)).coordinator).toMatchObject({ stopped: true });
+    expect(as(you, halted, T.go()).coordinator).not.toHaveProperty("stopped");
+    // They may also say it in the thread, which then writes.
+    expect(as(lead, halted, T.dispatch("a")).coordinator).not.toHaveProperty("stopped");
+    const quiet = as(you, halted, { type: "pause", paused: true });
+    expect(quiet.coordinator).toMatchObject({ stopped: true });
   });
 
   it("of a worker says that there is something to report", () => {
     const working = as(lead, going, ...T.launch("a"));
-    expect(get(runEnded(working, worker("a"), after(1))!, "a").progress).toMatchObject({
+    expect(get(T.ended(working, worker("a"), after(1)), "a").progress).toMatchObject({
       ended: after(1),
     });
-    expect(runEnded(working, worker("a"), after(-1))).toBeUndefined();
+    // That was an earlier run of the same worker.
+    expect(T.ended(working, worker("a"), after(-1))).toBe(working);
   });
 });
 
