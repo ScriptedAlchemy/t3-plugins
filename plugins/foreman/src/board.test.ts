@@ -102,7 +102,7 @@ describe("what a person sees", () => {
     };
     const board = as(lead, going, ...T.launch("a"), T.report("a"), ...T.launch("b"));
     expect(brief(board)).toEqual({
-      ...{ a: "being checked", b: "", z: "waits for 1", y: "waits for an earlier stage" },
+      ...{ a: "being checked", b: "working", z: "waits for 1", y: "waits for its turn" },
     });
     expect(brief(board, after(300))).toEqual(brief(board));
     const held = as(you, going, { type: "schedule", at: after(60) });

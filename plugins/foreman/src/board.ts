@@ -107,14 +107,14 @@ interface Say {
   readonly tasks: (tasks: readonly Task[]) => string;
   readonly stages: (titles: readonly string[]) => string;
   readonly start: (at: string) => string;
-  readonly since: (at: string) => string;
+  readonly since: (at: string | undefined) => string;
 }
 /** The map draws a line to each task, so a number is enough there. No word here changes with the clock alone. */
 const briefly: Say = {
   tasks: (tasks) => String(tasks.length),
-  stages: (titles) => `for ${titles.length === 1 ? "an earlier stage" : "earlier stages"}`,
+  stages: () => "for its turn",
   start: () => "later",
-  since: () => "",
+  since: () => "working",
 };
 
 /** What is true about a task beyond its state, in one short line. Empty when there is nothing to add. */
@@ -128,7 +128,7 @@ function standingOf(board: Board, task: Task, now: string, free: boolean, say: S
       return "starting";
     case "working":
       if (at.ended) return "finished, to be checked";
-      return since ? say.since(since) : "";
+      return say.since(since);
     case "reported": {
       const { needs } = blockers(board, task);
       if (needs.length) return `checked again after ${say.tasks(needs)}`;
@@ -218,10 +218,9 @@ export function survey(board: Board, now: string, time = clock) {
     tasks: titles,
     stages: (names) => `until ${list(names.map((title) => `“${title}”`))} is done`,
     start: (at) => time(at, now),
-    since: (at) => ago(at, now),
+    since: (at) => (at ? ago(at, now) : ""),
   };
-  const standing = (task: Task, say: Say) =>
-    standingOf(board, task, now, next.includes(task), say);
+  const standing = (task: Task, say: Say) => standingOf(board, task, now, next.includes(task), say);
   const detail = (task: Task) =>
     [standing(task, fully), cameBack(task)]
       .filter(Boolean)

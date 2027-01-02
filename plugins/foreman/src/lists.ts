@@ -9,7 +9,8 @@ const isLater = (iso: string, now: string) => Date.parse(iso) > Date.parse(now);
 
 const isDone = ({ progress }: Task) => progress.is === "done";
 /** An agent is at it. A result that is being checked uses none. */
-export const isBusy = ({ progress }: Task) => progress.is === "starting" || progress.is === "working";
+export const isBusy = ({ progress }: Task) =>
+  progress.is === "starting" || progress.is === "working";
 /** The person has not answered yet. */
 export const isOpen = ({ asked }: Task) => asked !== undefined && asked.choice === undefined;
 /** It may not start before the person allows what it does. */
