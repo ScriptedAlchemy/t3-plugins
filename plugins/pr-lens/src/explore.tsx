@@ -32,6 +32,8 @@ import styles from "./explore.module.css";
 type Props = PullRequestCodeViewProps & {
   readonly onOpened: (path: string, trigger: HTMLButtonElement) => void;
   readonly onNarrative: () => void;
+  /** The changed file to open on, when the overview sent the reader here for one. */
+  readonly initialPath?: string | undefined;
 };
 type Target = { readonly path: string; readonly node?: CodeNode };
 type Relation = "symbols" | "incoming" | "outgoing" | "impact" | "tests";
@@ -116,9 +118,13 @@ function queryFor(
 export function ExplorePanel(props: Props) {
   const provider = findCodeProvider(props.featureContext, props.queryProjectCode);
   return provider.status === "available" ? (
-    <Explorer key={provider.provider.key} {...props} reader={provider.provider} />
+    <Explorer
+      key={JSON.stringify([provider.provider.key, props.initialPath])}
+      {...props}
+      reader={provider.provider}
+    />
   ) : (
-    <Explorer {...props} unavailable={provider.status} />
+    <Explorer key={props.initialPath} {...props} unavailable={provider.status} />
   );
 }
 
@@ -128,9 +134,10 @@ function Explorer(
     readonly unavailable?: "unavailable" | "incompatible";
   },
 ) {
-  const [history, setHistory] = useState<readonly Target[]>(() =>
-    props.files[0] ? [{ path: props.files[0].path }] : [],
-  );
+  const [history, setHistory] = useState<readonly Target[]>(() => {
+    const first = props.initialPath ?? props.files[0]?.path;
+    return first ? [{ path: first }] : [];
+  });
   const [historyIndex, setHistoryIndex] = useState(0);
   const target = history[historyIndex];
   const [relation, setRelation] = useState<Relation>("symbols");

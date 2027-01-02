@@ -1,0 +1,419 @@
+/* One column, one scroll. T3's sizes: 14, 12 and 11 with a pointer; 16, 14 and 12 under a finger. */
+.overview {
+  --text: 0.875rem;
+  --text-small: 0.75rem;
+  --text-fine: 0.6875rem;
+  --added: var(--success, #438468);
+  --removed: var(--destructive, #b96060);
+  --attention: var(--warning, #bd861f);
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  color: var(--foreground);
+  background: var(--background);
+  font-size: var(--text);
+  line-height: 1.45;
+}
+
+@media (pointer: coarse) {
+  .overview {
+    --text: 1rem;
+    --text-small: 0.875rem;
+    --text-fine: 0.75rem;
+  }
+}
+
+.inner {
+  max-width: 46rem;
+  margin-inline: auto;
+  padding-bottom: 1.5rem;
+}
+
+.overview :is(p, ul, ol, h3, pre) {
+  margin: 0;
+}
+
+.overview :is(ul, ol) {
+  padding: 0;
+  list-style: none;
+}
+
+.summary {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.25rem 1rem 0.75rem;
+}
+
+.inner > .context {
+  padding: 0.75rem 1rem 0.375rem;
+}
+
+/* Holds the map's place while its renderer loads. */
+.drawing {
+  margin: 0.25rem 1rem 0.75rem;
+  padding: 2rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  color: var(--muted-foreground);
+  font-size: var(--text-small);
+  text-align: center;
+}
+
+.context,
+.note,
+.path,
+.twin,
+.what,
+.progress {
+  color: var(--muted-foreground);
+  font-size: var(--text-small);
+}
+
+.facts {
+  display: grid;
+  gap: 0.375rem;
+  font-size: var(--text-small);
+}
+
+.facts li {
+  position: relative;
+  padding-inline-start: 0.875rem;
+}
+
+.facts li::before {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0.55em;
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+  content: "";
+}
+
+.facts li[data-tone="attention"]::before {
+  background: var(--attention);
+}
+
+.counts {
+  display: inline-flex;
+  flex: none;
+  gap: 0.375rem;
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.counts ins {
+  color: var(--added);
+  text-decoration: none;
+}
+
+.counts del {
+  color: var(--removed);
+  text-decoration: none;
+}
+
+.following {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  border-block: 1px solid var(--border);
+  background: var(--background);
+  font-size: var(--text-small);
+}
+
+.following code,
+.chip,
+.code,
+.mentions code {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+}
+
+.step {
+  border-top: 1px solid var(--border);
+  padding-bottom: 0.25rem;
+}
+
+.stepHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.75rem 1rem 0.25rem;
+}
+
+.stepHead > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.stepHead h3 {
+  font-size: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.stepHead p {
+  color: var(--muted-foreground);
+  font-size: var(--text-small);
+}
+
+.stepHead .counts {
+  padding-top: 0.125rem;
+}
+
+.number {
+  display: grid;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 0.375rem;
+  background: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 600;
+  place-items: center;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.row {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.125rem 1rem 0.5rem 3.125rem;
+}
+
+.row[data-test] {
+  padding-inline-start: 4.125rem;
+}
+
+.row[data-open] {
+  background: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+
+.file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.fileName {
+  min-width: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.row[data-test] .fileName {
+  color: var(--muted-foreground);
+  font-size: var(--text-small);
+  font-weight: 400;
+}
+
+.kind {
+  margin-inline-end: 0.375rem;
+  padding: 0.0625rem 0.3125rem;
+  border-radius: 0.25rem;
+  background: var(--muted);
+  font-size: var(--text-fine);
+  font-weight: 500;
+}
+
+.what {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+}
+
+.names {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.chip {
+  max-width: 100%;
+  padding: 0.0625rem 0.3125rem;
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+  color: var(--foreground);
+  background: var(--background);
+  font-size: var(--text-fine);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.chip[data-fresh] {
+  border-color: color-mix(in srgb, var(--added) 45%, var(--border));
+}
+
+.chip[aria-pressed="true"] {
+  border-color: var(--foreground);
+  background: var(--muted);
+}
+
+.mentions {
+  display: grid;
+  gap: 0.125rem;
+  font-size: var(--text-fine);
+}
+
+.mentions li {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  gap: 0.5rem;
+  color: var(--muted-foreground);
+}
+
+.mentions li span {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.mentions code {
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+
+.detail {
+  display: grid;
+  gap: 0.5rem;
+  padding-block: 0.25rem 0.5rem;
+}
+
+.path {
+  overflow-wrap: anywhere;
+}
+
+/* Long lines wrap, so the only way this page scrolls is down. */
+.code {
+  padding: 0.5rem;
+  border-radius: 0.375rem;
+  background: var(--code-background, var(--muted));
+  font-size: var(--text-fine);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.code mark {
+  border-radius: 0.1875rem;
+  color: inherit;
+  background: color-mix(in srgb, var(--added) 22%, transparent);
+}
+
+.used ul {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+}
+
+.link {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0;
+  border: 0;
+  color: var(--foreground);
+  background: none;
+  font: inherit;
+  font-size: var(--text-small);
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.link span {
+  color: var(--muted-foreground);
+  text-decoration: none;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.button {
+  min-height: 1.75rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  color: inherit;
+  background: var(--background);
+  font: inherit;
+  font-size: var(--text-small);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.button:hover,
+.chip:hover {
+  background: var(--muted);
+}
+
+.button:disabled {
+  color: var(--muted-foreground);
+  cursor: default;
+  opacity: 0.55;
+}
+
+.flag {
+  padding: 0 1rem 0.5rem 3.125rem;
+  color: var(--attention);
+  font-size: var(--text-small);
+}
+
+.empty {
+  padding: 2rem 1rem;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+
+.overview :is(button):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* A fingertip needs 44 px. */
+@media (pointer: coarse) {
+  .file,
+  .button,
+  .link {
+    min-height: 2.75rem;
+  }
+  .button {
+    min-width: 2.75rem;
+  }
+  .chip {
+    min-height: 1.75rem;
+    padding-inline: 0.5rem;
+  }
+}
