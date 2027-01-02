@@ -20,6 +20,10 @@ describe("what a worker is told", () => {
     expect(args.task).not.toContain("sent back");
   });
 
+  it("ends with a report that a person can read", () => {
+    expect(launched().args.task).toMatch(/report that the user can read. Begin with what changed/);
+  });
+
   it("is the same when the launch is asked for again", () => {
     const first = as(lead, going, T.dispatch("a"));
     const dispatch = { type: "dispatch", taskId: "a" } as const;
@@ -80,16 +84,20 @@ describe("where a worker works", () => {
 
   it("is in the guide, with what to do about files that the user has not committed", () => {
     for (const rule of [
-      /To accept, bring its commits into this checkout first/,
+      /before any of it is brought in.*In the worker's checkout.*rerun the cheapest check/,
+      /git merge --ff-only/,
       /To send it back, bring nothing in/,
-      /cut short between the merge and `accept`.*take its merge back first/,
       /does not see.*not committed/,
-      /commit exactly those/,
-      /Never stash, discard or commit anything else/,
+      /Never stash, discard or commit the user's own changes/,
+      /worktreePath.*of that task's own worker.*status --porcelain.*is empty.*--is-ancestor/,
+      /Leave the checkout and the branch of every attempt that was not accepted/,
+      /never in an installed app/,
       /kind:"commit",sha,title/,
     ])
       expect(guide).toMatch(rule);
     expect(skills.plan).toMatch(/readOnly/);
+    // Nothing on the user's branch is ever undone, so no command for that may come back.
+    expect(guide).not.toMatch(/git reset|ORIG_HEAD|git stash|git clean|git checkout --/);
   });
 });
 

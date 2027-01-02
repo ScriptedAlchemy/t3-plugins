@@ -140,10 +140,24 @@ async function step({ board, call, edit, ask }: Agent, item: Step, script: Scrip
     }
     case "decide": {
       const { sha } = task.progress.made[0];
-      if (git("show", "--format=", sha).includes("+wrong"))
+      const { threadId } = task.progress;
+      const { worktreePath: path, branch } = (await call("t3_thread_read", { threadId })).thread;
+      // Look and check there first. Only what is right comes into the user's checkout.
+      if (git("-C", path, "show", "--format=", sha).includes("+wrong"))
         return edit({ type: "redo", ...now, reason: "The file says wrong." });
-      git("merge", "-q", "--no-edit", sha);
-      return edit({ type: "accept", ...now, checked: `Read ${sha}.` });
+      git("-C", path, "merge", "-q", "--no-edit", git("rev-parse", "HEAD"));
+      const head = git("-C", path, "rev-parse", "HEAD");
+      git("merge", "-q", "--ff-only", head);
+      const added = head === sha ? [] : [{ kind: "commit", sha: head, title: `Merge ${taskId}` }];
+      const done = await edit({ type: "accept", ...now, checked: `Read ${sha}.`, made: added });
+      const isClean = git("-C", path, "status", "--porcelain") === "";
+      // This fails unless the worker's newest commit is in.
+      git("merge-base", "--is-ancestor", head, "HEAD");
+      if (isClean && path !== process.cwd()) {
+        git("worktree", "remove", path);
+        git("branch", "-d", branch);
+      }
+      return done;
     }
     case "ask":
       return ask(taskId!, item.question!, ["Allow", "Do not allow"]);

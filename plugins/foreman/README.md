@@ -13,7 +13,7 @@ All three show the same records. Foreman adds nothing beside the message box. It
 - **Plan with Foreman** turns what you typed into a goal. Send it, and the agent writes the plan without starting it.
 - **Run Foreman** gets the plan going, or going again, in this thread. On a busy or new thread, or after a draft, the message waits in the box.
 
-Both send a short message, such as `$foreman:run Go on with the plan.` T3 gives the agent the skill behind it, so the instructions stay out of the chat.
+Both send a short message, such as `$foreman:run Run the plan.` T3 gives the agent the skill behind it, so the instructions stay out of the chat.
 
 ## Use it
 
@@ -41,7 +41,7 @@ Work stops for you only in these cases:
 
 **Options** pauses new work, sets how many agents run at once, sets a start time and says who checks the results.
 
-Each agent that changes files works in a Git checkout of its own, made from your last commit. It sees neither your uncommitted files nor another agent's. The thread that runs the plan brings its commits into your checkout only when the result is accepted, so a result that is sent back leaves nothing behind. In a folder without Git, agents work in the folder itself, one at a time.
+Each agent that changes files works in a Git checkout of its own, made from your last commit. It sees neither your uncommitted files nor another agent's. The thread that runs the plan checks the work there and brings its commits into your checkout only when the result is accepted, always as a fast-forward, so nothing on your branch ever has to be undone. It then removes that agent's checkout and branch, if they are clean and every commit is in. A result that is sent back brings nothing in, and its checkout stays, so nothing of it is lost. A task keeps saying that a result came back and why. In a folder without Git, agents work in the folder itself, one at a time.
 
 When you redo finished work, its commits stay, and the next attempt starts from them. What was built on it keeps its result and is checked again afterwards. Work that is still running goes on.
 
@@ -61,7 +61,7 @@ T3 wakes the coordinator when one of its workers finishes or asks. When a run en
 - Call `t3_p_t3__foreman_change` with a unique `commandId` and `input: { revision, action }`. Reuse both for an uncertain reply. See [the actions](src/model.ts).
 - Every reply lists `todo`, what the coordinator can do without waiting for anyone. It does that and reads the next list until nothing is left. Doing it twice is harmless.
 - A turn that ends early is woken again while `todo` has work, from [wake.ts](src/wake.ts). Any write resets the count of turns that changed nothing. A plan that is not complete is finished only when the person asks.
-- `dispatch` asks T3 for a checkout of its own (`isolation: "worktree"`), unless the task is `readOnly`. The coordinator merges the commits that `made` lists, then sends `accept`. If the user accepts results themselves, the task is done once the coordinator has done the same.
+- `dispatch` asks T3 for a checkout of its own (`isolation: "worktree"`), unless the task is `readOnly`. The coordinator checks the commits that `made` lists in the worker's checkout, brings them in, and sends `accept`, with any merge commit that this added. If the user accepts results themselves, the task is done once the coordinator has done the same.
 - `dispatch` returns a T3 request. Send it unchanged, and record T3's answer with `link`. For the same thread and attempt it returns the same request, and T3 returns the same worker. So a launch that was cut short is repaired by doing it again, and `todo` offers it until it is linked. When the coordinator's turn ends, Foreman also reads from T3 which of its workers are over.
 - Questions live in T3. The coordinator calls `ask_user`, which does not stop its turn, and records the request with `ask` and the answer with `answered`. The two questions that `todo` words itself, a permission and the person's verdict on a result, are different: only T3's record that a person answered exactly that question counts. Foreman reads it when the run ends, in [answers.ts](src/answers.ts), so an agent cannot give itself permission.
 - A worker never writes to the board. Its assignment says to ask the coordinator, with its question tool or by ending its turn with the question.

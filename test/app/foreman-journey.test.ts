@@ -215,6 +215,10 @@ test.concurrent("two workers never see each other's files or the person's, and a
   const log = (await git(plan.thread, "log", "--format=%s")).split("\n");
   expect(log).toEqual(expect.arrayContaining(["Start", "T1, attempt 1", "T2, attempt 2"]));
   expect(log).not.toContain("T2, attempt 1");
+  // The checkouts whose work is in are gone. The rejected attempt is still there, with its commit.
+  const left = (await git(plan.thread, "worktree", "list", "--porcelain")).match(/^worktree /gm);
+  expect(left).toHaveLength(2);
+  expect(await git(plan.thread, "log", "--all", "--format=%s")).toContain("T2, attempt 1");
   // What the person had not committed is still there, and still theirs.
   expect(await git(plan.thread, "status", "--porcelain", "draft.txt")).toBe("?? draft.txt");
 });
