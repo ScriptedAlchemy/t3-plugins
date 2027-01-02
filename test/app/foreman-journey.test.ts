@@ -139,7 +139,7 @@ test.concurrent("a launch that is cut before the board knows its worker starts n
   const plan = await begin("launch", script, make("T1"), make("T2", {}, ["T1"]));
   await plan.say("go");
   expect((await plan.done()).map(({ attempt }) => attempt)).toEqual([1, 1]);
-  const launches = (await plan.prompts()).filter((prompt) => /^Foreman task T1,/m.test(prompt));
+  const launches = (await plan.prompts()).filter((prompt) => /^Foreman task T1,/m.test(parts(prompt)[1]));
   expect(launches).toHaveLength(1);
 });
 
@@ -182,7 +182,7 @@ test.concurrent(
     await answer(thread, "Foreman");
     await plan.done();
     expect(await waiting(thread)).toBeNull();
-    const assignment = (await plan.prompts()).find((prompt) => /^Foreman task T1,/m.test(prompt));
+    const assignment = (await plan.prompts()).find((prompt) => /^Foreman task T1,/m.test(parts(prompt)[1]));
     expect(assignment).toContain(`Decided: ${nameIt} Foreman`);
   },
 );
