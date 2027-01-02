@@ -30,12 +30,13 @@ export async function attempt(
   ...actions: object[]
 ) {
   const step = ++steps;
+  const errors = page.getByText(/^Error: /);
+  const earlier = await errors.count();
   await writeFile(join(workspaceRoot, "stage.json"), JSON.stringify({ step, actions }));
   await say(page, "stage the board");
-  const reply = page.getByText(new RegExp(`^(Staged ${step}|Error: .*)$`)).last();
-  await reply.waitFor({ timeout: 30_000 });
-  const text = await reply.innerText();
-  return text === `Staged ${step}` ? "Staged" : text;
+  const staged = page.getByText(`Staged ${step}`, { exact: true });
+  await staged.or(errors.nth(earlier)).first().waitFor({ timeout: 30_000 });
+  return (await staged.count()) ? "Staged" : errors.nth(earlier).innerText();
 }
 /** The same for what has to work. T3 names the chat's thread as the one that runs the plan. */
 export async function stage(thread: Pick<Thread, "page" | "workspaceRoot">, ...actions: object[]) {

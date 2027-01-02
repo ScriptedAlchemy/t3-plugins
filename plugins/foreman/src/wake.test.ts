@@ -63,6 +63,34 @@ describe("the end of the coordinator's run", () => {
   });
 });
 
+describe("the answer to a question", () => {
+  const push = T.task("a", "one", [], { outside: "Pushes main" });
+  const words = "May an agent do this? Pushes main";
+  const asked = as(lead, going, push, T.complete, T.ask("a", words), ...T.launch("b"));
+  const replies = [{ question: words, answer: "Allow" }];
+  const heard = new Map([["q-a", { is: "answered", byPerson: true, replies }]] as const);
+  const run = { threadId: lead, endedAt: after(1), status: "completed" } as const;
+
+  it("is read at the end of the turn it started, and the thread goes on with it", () => {
+    const next = afterRun(asked, run, after(1), 7, heard)!;
+    expect(next.board.tasks[0]).toMatchObject({ allowed: "Allowed" });
+    expect(keys(next)).toEqual(["lead r7"]);
+    expect(keys(afterRun(asked, run, after(1), 7)!)).toEqual([]);
+    // Turns before the answer that changed nothing do not count against it.
+    expect(keys(afterRun(idle(asked, 9), run, after(1), 7, heard)!)).toEqual(["lead r7"]);
+  });
+
+  it("reaches the thread that runs the plan now, also when the old one had asked", () => {
+    const moved = as(you, asked, T.go("next"));
+    expect(keys(afterRun(moved, run, after(1), 7, heard)!)).toEqual(["next r7"]);
+  });
+
+  it("starts nothing after the person's Stop", () => {
+    const halted = { ...run, status: "interrupted" } as const;
+    expect(keys(afterRun(asked, halted, after(1), 7, heard)!)).toEqual([]);
+  });
+});
+
 describe("the end of a worker's run", () => {
   it("is T3's to pass on, unless another thread started it or the coordinator had just ended", () => {
     const waiting = ends(working).board;

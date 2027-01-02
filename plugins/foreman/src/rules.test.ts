@@ -1,7 +1,8 @@
 import { describe, expect, it } from "@rstest/core";
 import * as S from "effect/Schema";
+import { hear } from "./answers.ts";
 import { refusal as cannotStart, todo } from "./lists.ts";
-import { Board, type Action } from "./model.ts";
+import { Action, Board } from "./model.ts";
 import { initial } from "./rules.ts";
 import * as T from "./testing.ts";
 import {
@@ -20,6 +21,12 @@ import {
 } from "./testing.ts";
 
 const reported = as(lead, going, ...T.launch("a"), T.report("a"));
+/** T3 recorded an answer to another question, or has no such question at all. */
+const other = (board: Board) => {
+  const replies = [{ question: "Is the name right?", answer: "Allow" }];
+  return hear(board, lead, new Map([["q-p", { is: "answered", byPerson: true, replies }]]), noon)!;
+};
+const unknown = (board: Board) => hear(board, lead, new Map([["q-p", { is: "unknown" }]]), noon)!;
 const can = (board: Board, id: string, now = noon) =>
   cannotStart(board, get(board, id), now) === null;
 
@@ -106,8 +113,9 @@ describe("who writes", () => {
       ...[1, 2].flatMap((n) => [T.redo("a", n), ...T.launch("a", n + 1), T.report("a", n + 1)]),
     );
     expect(refusal(twice, lead, T.redo("a", 3))).toMatch(/Ask the user/);
-    const asked = as(lead, twice, T.ask("a", { because: "stuck" }));
-    expect(refusal(as(you, asked, T.answer(asked, "a")), lead, T.redo("a", 3))).toBeUndefined();
+    const asked = as(lead, twice, T.ask("a"));
+    expect(refusal(asked, lead, T.redo("a", 3))).toMatch(/waits for the user/);
+    expect(refusal(as(lead, asked, T.answered("a")), lead, T.redo("a", 3))).toBeUndefined();
   });
 
   it("is the person for every result once they ask for that", () => {
@@ -118,13 +126,15 @@ describe("who writes", () => {
       { type: "reviews", by: "coordinator" } as const,
     ])
       expect(refusal(mine, lead, action)).toMatch(/user/);
-    const say = (choice: string, more = {}) =>
-      ({ type: "answer", taskId: "a", asked: "result-1", choice, ...more }) as const;
-    const yes = { decision: { by: "user", accepted: true } };
+    const question = { do: "ask", taskId: "a", attempt: 1, question: "Accept the result of “Do a”?" };
+    expect(todo(mine, noon)[0]).toEqual(question);
+    const asked = as(lead, mine, T.ask("a", question.question));
     // The worker's commits are not in yet, so its work is not done and nothing starts from it.
-    const said = as(you, mine, say("Accept"));
-    expect(get(said, "a")).toMatchObject({ ...yes, progress: { is: "reported" } });
-    expect(refusal(said, you, say("Accept"))).toMatch(/no longer open/);
+    const said = T.recorded(asked, "a", "Accept");
+    expect(get(said, "a")).toMatchObject({
+      decision: { by: "user", accepted: true },
+      progress: { is: "reported" },
+    });
     expect(todo(said, noon)[0]).toEqual({ do: "decide", taskId: "a", attempt: 1 });
     expect(get(as(lead, said, T.accept("a")), "a")).toMatchObject({
       progress: { is: "done", evidence: "Did a." },
@@ -133,12 +143,22 @@ describe("who writes", () => {
     // The coordinator may still find that it does not fit, and then the person is asked anew.
     const again = as(lead, said, T.redo("a"), ...T.launch("a", 2), T.report("a", 2));
     expect(refusal(again, lead, T.accept("a", 2))).toMatch(/waits for the user/);
-    expect(refusal(mine, you, say("Send back"))).toMatch(/what has to change/);
-    const back = as(you, mine, say("Send back", { note: "Too long." }));
+    expect(refusal(again, lead, T.ask("a", question.question, "q2"))).toMatch(/attempt 2/);
+  });
+
+  it("is the person also when the coordinator carries out their no", () => {
+    const mine = as(lead, reported, { type: "reviews", by: "user" });
+    const asked = as(lead, mine, T.ask("a", "Accept the result of “Do a”?"));
+    const no = T.recorded(asked, "a", "It is too long.");
+    expect(todo(no, noon)[0]).toEqual({ do: "act", taskId: "a", attempt: 1 });
+    expect(refusal(no, lead, T.accept("a"))).toMatch(/waits for the user/);
+    const back = as(lead, no, T.redo("a", 1, "Too long."));
     expect(get(back, "a")).toMatchObject({
       progress: { is: "todo" },
-      decision: { reason: "Too long." },
+      returns: 0,
+      decision: { by: "user", reason: "Too long." },
     });
+    expect(get(back, "a")).not.toHaveProperty("asked");
   });
 });
 
@@ -188,40 +208,81 @@ describe("questions", () => {
     expect(get(ahead, "a").title).toBe("New");
   });
 
-  it("are answered once, by the person or in their words", () => {
+  it("are answered once, in the person's words, about the question that is open", () => {
     const asked = as(lead, going, T.ask("a"));
-    const said = as(you, asked, T.answer(asked, "a", "Two"));
-    expect(refusal(said, you, T.answer(asked, "a"))).toMatch(/no longer open/);
-    const relayed = as(lead, asked, T.answer(asked, "a", "Two"));
-    expect(get(relayed, "a").question?.answer).toMatchObject({ relayed: true });
-    expect(get(as(lead, said, T.dispatch("a")), "a").question?.answer).toMatchObject({
-      choice: "Two",
-      acted: true,
-    });
-    expect(refusal(plan, lead, T.ask("a", { recommend: "Three" }))).toMatch(/one of the options/);
+    expect(refusal(asked, lead, T.answered("a", "Two", "q-else"))).toMatch(/no such open question/);
+    expect(refusal(asked, you, T.answered("a"))).toBeTruthy();
+    const said = as(lead, asked, T.answered("a", "Two"));
+    expect(get(said, "a").asked).toMatchObject({ requestId: "q-a", choice: "Two" });
+    expect(can(said, "a")).toBe(true);
+    expect(refusal(said, lead, T.answered("a", "One"))).toMatch(/no such open question/);
+    // A repeated call changes nothing, and a new question waits for a new answer.
+    expect(as(lead, said, T.ask("a")).history).toEqual(said.history);
+    expect(can(as(lead, said, T.ask("a", "Which colour?", "q2")), "a")).toBe(false);
   });
 
   it("come before anything that leaves this machine", () => {
     const push = { outside: "Pushes main to GitHub" };
+    const words = "May an agent do this? Pushes main to GitHub";
     const board = as(lead, going, T.task("p", "one", [], push), T.complete);
+    expect(todo(board, noon)[0]).toEqual({ do: "ask", taskId: "p", attempt: 0, question: words });
     expect(refusal(board, lead, T.dispatch("p"))).toMatch(/permission/);
     expect(can(as(lead, board, ...T.finish("a"), ...T.finish("b")), "y")).toBe(true);
-    const allowed = as(you, board, T.answer(board, "p", "Allow"));
-    expect(can(allowed, "p")).toBe(true);
-    // Permission covers what the person read.
-    const more = as(lead, allowed, T.task("p", "one", [], { outside: "Deletes the repository" }));
+    // Permission covers what the person read, so they have to read exactly this.
+    expect(refusal(board, lead, T.ask("p", "Shall I go on?"))).toMatch(/exactly this/);
+    const asked = as(lead, board, T.ask("p", words));
+    const allowed = T.recorded(asked, "p", "Allow");
+    expect([can(asked, "p"), can(allowed, "p")]).toEqual([false, true]);
+    const more = as(lead, allowed, T.task("p", "one", [], { outside: "Deletes it" }), T.complete);
     expect(can(more, "p")).toBe(false);
-    const denied = as(you, board, T.answer(board, "p", "Do not allow"));
-    expect(can(denied, "p")).toBe(false);
+    expect(todo(more, noon)[0]).toMatchObject({ do: "ask", taskId: "p" });
+    const denied = T.recorded(asked, "p", "Do not allow");
+    expect([can(denied, "p"), todo(denied, noon)[0]!.do]).toEqual([false, "act"]);
     expect(as(lead, denied, { type: "drop", taskId: "p", reason: "No." }).tasks).toHaveLength(4);
+  });
+
+  it("give a permission only through T3's record of a person's answer", () => {
+    const words = "May an agent do this? Pushes main";
+    // T3 reads each action by its schema, and an agent has no field to write a permission in.
+    const push = S.decodeUnknownSync(Action)(
+      T.task("p", "one", [], { outside: "Pushes main", allowed: "They said yes." }),
+    );
+    const board = as(lead, going, push, T.complete);
+    const asked = as(lead, board, T.ask("p", words));
+    expect(refusal(asked, lead, T.answered("p", "Allow", "q-p"))).toMatch(/Only T3's record/);
+    for (const board of [T.recorded(asked, "p", "Allow", false), other(asked), unknown(asked)]) {
+      expect(can(board, "p")).toBe(false);
+      // So the person is asked again.
+      expect(todo(board, noon)[0]).toMatchObject({ do: "ask", taskId: "p" });
+    }
+    // One answer allows one thing.
+    const two = as(lead, asked, T.task("r", "one", [], { outside: "Pushes main" }), T.complete);
+    expect(refusal(two, lead, T.ask("r", words, "q-p"))).toMatch(/was about p/);
+  });
+
+  it("end when T3 says that no answer comes", () => {
+    const asked = as(lead, going, T.ask("a"));
+    const gone = hear(asked, lead, new Map([["q-a", { is: "dismissed", byPerson: true }]]), noon)!;
+    expect(can(gone, "a")).toBe(true);
+    const words = "May an agent do this? Pushes main";
+    const push = T.task("p", "one", [], { outside: "Pushes main" });
+    const permission = as(lead, going, push, T.complete, T.ask("p", words));
+    const by = (byPerson: boolean) =>
+      hear(permission, lead, new Map([["q-p", { is: "dismissed", byPerson }]]), noon)!;
+    // A person who waves it away said no. An agent that took it back has to ask again.
+    expect([true, false].map((who) => todo(by(who), noon)[0]!.do)).toEqual(["act", "ask"]);
+    expect(hear(asked, "stranger", new Map([["q-a", { is: "unknown" }]]), noon)).toBeUndefined();
+    expect(hear(asked, lead, new Map(), noon)).toBeUndefined();
   });
 });
 
 describe("doing work again", () => {
   it("asks the person anew about what was built on it, if they decide on results", () => {
     const own = as(lead, going, { type: "reviews", by: "user" });
-    const yes = (board: Board, id: string, n = 1) =>
-      as(you, board, { type: "answer", taskId: id, asked: `result-${n}`, choice: "Accept" });
+    const yes = (board: Board, id: string, n = 1) => {
+      const words = `Accept the result of “Do ${id}”?${n > 1 ? ` This is attempt ${n}.` : ""}`;
+      return T.recorded(as(lead, board, T.ask(id, words, `q-${id}-${n}`)), id, "Accept");
+    };
     let board = own;
     for (const id of ["a", "b", "z"])
       board = as(lead, yes(as(lead, board, ...T.launch(id), T.report(id)), id), T.accept(id));

@@ -1,4 +1,4 @@
-import { asks, asksFor, blockers, isApproved, isBlocked, ready, stopped } from "./lists.ts";
+import { asks, blockers, isApproved, isBlocked, isOpen, ready, stopped } from "./lists.ts";
 import type { Artifact, Board, Task, Todo } from "./model.ts";
 
 /** All a person has to tell apart. One plain line below a task says the rest. */
@@ -88,17 +88,10 @@ export function clock(iso: string, now: string) {
   });
 }
 
-const kinds = {
-  question: "question",
-  permission: "permission",
-  result: "result to accept",
-} as const;
-
 /** What is true about a task beyond its state, in one short line. Empty when there is nothing to add. */
 function detail(board: Board, task: Task, now: string, free: boolean, time: typeof clock): string {
-  const asked = asksFor(board, task);
-  if (asked) return kinds[asked];
   const { progress: at, since } = task;
+  if (isOpen(task) && at.is !== "done") return "question";
   switch (at.is) {
     case "done":
       return "";
@@ -118,10 +111,10 @@ function detail(board: Board, task: Task, now: string, free: boolean, time: type
         const waves = board.waves.filter(({ id }) => earlier.some(({ waveId }) => waveId === id));
         return `waits until ${list(waves.map(({ title }) => `“${title}”`))} is done`;
       }
-      if (task.question?.answer && !task.question.answer.acted) return "answered";
       if (!board.going) return "";
       if (board.paused) return "new work is paused";
       if (board.planning) return "starts when the plan is complete";
+      if (task.outside && !task.allowed) return "needs your permission";
       if (board.at !== null && Date.parse(board.at) > Date.parse(now))
         return `starts ${time(board.at, now)}`;
       return free ? "starts next" : "starts when an agent is free";
@@ -210,27 +203,6 @@ export function statusLine({ board, phase, questions, left, withState }: Survey)
 export function stopReason({ coordinator, going }: Board) {
   if (coordinator?.stopped) return "You stopped it.";
   return going ? "Three turns in a row changed nothing." : "The thread ended its turn.";
-}
-
-/** The tasks that stop waiting once this one is done. */
-function unlockedBy(board: Board, task: Task) {
-  const tasks = board.tasks.map((other): Task =>
-    other === task && other.progress.is === "reported"
-      ? { ...other, progress: { ...other.progress, is: "done" } }
-      : other,
-  );
-  const next = { ...board, tasks };
-  return board.tasks.filter(
-    (other) =>
-      other !== task && !isDone(other) && isBlocked(board, other) && !isBlocked(next, other),
-  );
-}
-/** What accepting a result does, in words, before anyone presses it. */
-export function acceptEffect(board: Board, task: Task) {
-  const unlocked = unlockedBy(board, task);
-  if (unlocked.length) return `Unlocks ${titles(unlocked)}.`;
-  const open = board.tasks.some((other) => other !== task && !isDone(other));
-  return open ? "Marks it done." : "Finishes the plan.";
 }
 
 /** What doing a task again means for what was built on it. */

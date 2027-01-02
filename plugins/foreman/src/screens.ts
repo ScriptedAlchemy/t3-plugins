@@ -24,7 +24,7 @@ import {
   type State,
   type Survey,
 } from "./board.ts";
-import { cardFor, redoCard } from "./choices.ts";
+import { opensRequest } from "./host.ts";
 import { Action, type Artifact, type Board, type Task } from "./model.ts";
 import { act, domain, screens } from "./release.ts";
 
@@ -152,7 +152,9 @@ function home(view: Survey): PluginScreenView {
   const shown = (id: (typeof filters)[number]) => {
     const tasks = filtered(view, id);
     return group(looks[id].label, [
-      ...tasks.slice(0, preview).map((task) => row(view, task, false)),
+      ...tasks
+        .slice(0, preview)
+        .map((task) => (id === "asks" ? question(task) : row(view, task, false))),
       ...(tasks.length > preview
         ? [
             link(
@@ -285,36 +287,15 @@ const note = (label: string, placeholder: string): PluginScreenItem => ({
   ...{ kind: "text-input", id: "note", label, value: "", placeholder },
 });
 
-/** The one card for everything that is the person's to decide, as a form. */
-function question(view: Survey, task: Task): Section[] {
-  const card = cardFor(view.board, task);
-  if (!card) return [];
-  const leads = card.choices.flatMap(({ label, leads: to }) => (to ? [`${label}: ${to}`] : []));
-  return [
-    {
-      title: clip(card.title, 200),
-      items: [
-        ...(card.context ? [{ kind: "text" as const, text: card.context }] : []),
-        // T3 draws every button alike, so one answer to pick beats several that are easy to mix up.
-        {
-          kind: "choice",
-          id: "answer",
-          label: "Answer",
-          value: "",
-          options: [
-            { value: "", label: "Choose" },
-            ...card.choices.map(({ label, recommended }, index) => ({
-              value: String(index + 1),
-              label: recommended ? `${label} (recommended)` : label,
-            })),
-          ],
-        },
-        note("Note", "Needed to send work back"),
-        command("Confirm", { do: "answer", task: task.id, card: clip(card.title, 200) }),
-      ],
-      footer: clip([card.why, ...leads].join(" "), 500),
-    },
-  ];
+/**
+ * An open question in one line. It opens T3's own card. A T3 Code that cannot do that follows the link to
+ * the task, which says where to answer.
+ */
+function question(task: Task): Link {
+  const { text, threadId, requestId } = task.asked!;
+  const detail = clip(`About “${task.title}”. Answer it in the chat.`, 300);
+  const line = link(text, screens.task, { task: task.id }, { ...signs.asks, detail });
+  return opensRequest(line, { threadId, requestId });
 }
 
 function taskDetail(view: Survey, task: Task): PluginScreenView {
@@ -323,7 +304,7 @@ function taskDetail(view: Survey, task: Task): PluginScreenView {
   const { progress, decision } = task;
   const result = progress.is === "reported" || progress.is === "done" ? progress : undefined;
   const done = progress.is === "done" ? decision : undefined;
-  const answer = task.question?.answer;
+  const { asked } = task;
   const needs = board.tasks.filter(({ id }) => task.needs.includes(id));
   return {
     sections: [
@@ -341,15 +322,12 @@ function taskDetail(view: Survey, task: Task): PluginScreenView {
           }),
         ],
       },
+      ...group("Needs you", state === "asks" ? [question(task)] : []),
       ...words(done ? "Result" : "What the worker reports", result?.evidence),
-      ...question(view, task),
       ...words("What was checked", done?.checked),
       ...words("Not tested", done?.untested),
       ...words("Accepted by", done && decidedBy(task)),
-      ...words(
-        answer?.relayed ? "You said in the thread" : "You answered",
-        answer && [answer.choice, answer.note].filter(Boolean).join(". "),
-      ),
+      ...words("You answered", asked?.choice && `${asked.text}\n${asked.choice}`),
       ...group(
         "Made",
         (result?.made ?? []).map((item) => made(view, item, task)),
@@ -515,22 +493,14 @@ export function screenActions(
       : Result.fail("That entry is too long or out of range. Change it and try again.");
 
   switch (field("do")) {
-    case "answer": {
-      const task = findTask(board, field("task"));
-      const card = task && cardFor(board, task);
-      if (!card || clip(card.title, 200) !== field("card"))
-        return Result.fail("This question is no longer open. Go back and open the task again.");
-      const choice = card.choices[whole(field("answer")) - 1];
-      if (!choice) return Result.fail("Choose an answer first.");
-      if (choice.needs && !field("note")) return Result.fail(`${choice.needs} first.`);
-      return change(`${choice.past}. ${goesOn}`, choice.act(field("note")));
-    }
     case "redo": {
       const task = findTask(board, field("task"));
       if (!task || String(task.attempt) !== field("attempt"))
         return Result.fail("This task has changed. Go back and open it again.");
       if (!field("note")) return Result.fail("Write what has to change first.");
-      return change(`It goes back. ${goesOn}`, redoCard(board, task).act(field("note")));
+      return change(`It goes back. ${goesOn}`, {
+        ...{ type: "redo", taskId: task.id, attempt: task.attempt, reason: field("note") },
+      });
     }
     case "start":
       return change(goesOn, { type: "start", threadId: board.coordinator?.threadId });

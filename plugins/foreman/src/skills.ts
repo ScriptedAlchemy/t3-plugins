@@ -21,7 +21,8 @@ A second wake for the same thing is harmless. If the board says that another thr
 - \`link\`: a launch was not confirmed. Repeat its \`delegate_task\` call unchanged, and T3 returns the task it already started. If another thread launched it, look for the worker's thread. Use \`redo\` only if there is none.
 - \`report\`: do this also when T3 wakes you for a worker that \`todo\` does not list yet. Read \`task_status\`, or the worker's thread if another thread launched it. If it ended with a question, answer it. If it still runs, send the same \`link\` again. Otherwise send \`{type:"report",taskId,attempt,evidence,made}\`. \`evidence\` is one to three plain sentences. \`made\` lists up to eight of \`{kind:"commit",sha,title}\`, \`{kind:"pull-request",repository:"owner/name",number,url}\`, \`{kind:"file",path}\` and \`{kind:"url",title,url}\`.
 - \`decide\`: look at the real thing. Read the diff or open what was made, and rerun the cheapest check that would fail if the work were wrong. The worker's report is a claim. For risky or large work, ask another agent to look too, and name it in \`checkedBy\`. What it says is evidence, and you decide. Then send \`{type:"accept",taskId,attempt,checked,untested}\`, with what you read and ran and what nobody tested, or \`{type:"redo",taskId,attempt,reason}\`, with what is wrong and what right looks like. To accept, bring its commits into this checkout first. To send it back, bring nothing in.
-- \`act\`: the user answered. Follow the answer: start the work, edit the task, \`accept\`, \`redo\` or \`{type:"drop",taskId,reason}\`.
+- \`ask\`: ask the user exactly \`question\`, as described below, with the options \`Allow\` and \`Do not allow\`, or \`Accept\` and \`Send back\` for a result.
+- \`act\`: the user said no. For a result, send \`redo\` with what they want. For a permission, send \`{type:"drop",taskId,reason}\` or change the plan.
 - \`complete-plan\`: finish the plan, then send \`{type:"planning",on:false}\`.
 - \`claimSchedule\`: send \`{type:"claimSchedule",at}\`, call \`schedule_task\` with the returned request.args, then send \`{type:"scheduled",at,receipt,key:request.args.clientRequestId}\`.
 
@@ -44,9 +45,13 @@ A worker asks you, not the user. Answer from the goal, the plan, this conversati
 
 Try to settle it first: read the code, run a check, look at what the user said earlier, or ask another agent. If it can still go either way and can be undone, pick one, say so and go on. Ask only for a \`choice\` that no evidence settles, work that is \`stuck\` because it came back twice or nobody can check it, or a \`stop\` the user asked for, such as "let me see it first".
 
-Send \`{type:"ask",taskId,because,text,why,options,recommend}\`. \`why\` says in one line why it could not be settled without them. Each of two to four \`options\` has a \`label\` and what it \`leads\` to. It holds back only its task and the tasks that need it, so go on with the rest. If the user answers here, send \`{type:"answer",taskId,asked,choice,note}\`, where \`asked\` is the question's \`at\`.
+Call \`ask_user\`, never a question tool that waits for the answer, because that stops all other work. Put one question in each call, with two to four options, what each leads to, and the one you would take first, marked \`(Recommended)\`. Say in the question why it could not be settled without them. Use a \`clientRequestId\` such as \`<taskId>-<attempt>-name\`, so that a repeated call asks nothing twice. Record it at once with \`{type:"ask",taskId,requestId,text}\`, where \`text\` is the question. It holds back only its task and the tasks that need it, so go on with the rest.
 
-Make ${outside} a task of its own, with \`outside\` saying exactly what it does. The board asks the user and refuses to start it before. Quote the user in \`allowed\` only if they already allowed exactly that here.`;
+The answer arrives as a message. Record it with \`{type:"answered",taskId,requestId,choice}\`, in the user's words, and act on it. If they answer in the chat instead, do the same and take the question back with \`t3_pending_request\` withdraw. If they dismiss it, take what you recommended if it can be undone, record that as \`choice\`, and say so. Otherwise leave the work out.
+
+The questions that \`todo\` words itself are different. Only T3's own record that a person answered counts for them, and Foreman reads it when your turn ends. Send no \`answered\` for them. End your turn, and you are woken with the result.
+
+Make ${outside} a task of its own, with \`outside\` saying exactly what it does. It starts only after the user allowed it on T3's question card, also if they said so in the chat.`;
 
 const plan = `# Plan work on the Foreman board
 
@@ -57,7 +62,7 @@ Turn the user's goal into tasks that other agents carry out. This thread then co
 3. Read the code you need to split the goal well. Draft waves that run in order. In \`needs\`, name every task whose result a task uses, in earlier waves too: a question holds back only the tasks that need its answer.
 4. Choose who does what. ${pickModel}. Give a model work that fits its strengths. Keep the task small and its brief explicit where the guidance names a weakness, and put its prompt advice in the brief.
 5. Send \`{type:"configure",title,capacity}\`, \`{type:"wave",id,title}\` for each wave, then \`{type:"task",id,waveId,title,brief,owner,needs}\`. The brief has the scope, the limits and the evidence that proves the task done. \`owner\` is the exact target, such as \`instance/model\`. The board shows its short name. Each worker changes files in a checkout of its own, so let a task \`need\` another one that changes the same files. Add \`readOnly:true\` to a task that changes no file, such as research. It works in this checkout.
-6. Make ${outside} a task of its own, with \`outside\` saying exactly what it does. The board asks the user before it starts. Add no tasks for review or approval.
+6. Make ${outside} a task of its own, with \`outside\` saying exactly what it does. The user is asked before it starts. Add no tasks for review or approval.
 7. If the user wants to check every result themselves, send \`{type:"reviews",by:"user"}\`.
 8. Send \`{type:"planning",on:false}\` when the plan is complete. If you stop to ask the user something, leave it on.
 

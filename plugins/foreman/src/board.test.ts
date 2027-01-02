@@ -1,6 +1,5 @@
 import { describe, expect, it } from "@rstest/core";
-import { agentName, decidedBy, statusLine, survey } from "./board.ts";
-import { cardFor, redoCard } from "./choices.ts";
+import { agentName, decidedBy, redoEffect, statusLine, survey } from "./board.ts";
 import type { Board } from "./model.ts";
 import { initial } from "./rules.ts";
 import * as T from "./testing.ts";
@@ -58,50 +57,12 @@ describe("what a person sees", () => {
   });
 });
 
-describe("the one card", () => {
-  it("holds the question, why it is the person's, and what each answer leads to", () => {
-    const board = as(lead, going, T.ask("a"));
-    const card = cardFor(board, get(board, "a"))!;
-    expect(card).toMatchObject({ title: "Which name?", why: "It is taste." });
-    expect(
-      card.choices.map(({ label, recommended, needs }) => [label, !!recommended, !!needs]),
-    ).toEqual([
-      ["One", true, false],
-      ["Two", false, false],
-      ["Something else", false, true],
-    ]);
-    const said = as(you, board, card.choices[2]!.act(" Call it Bo. "));
-    expect(get(said, "a").question?.answer).toMatchObject({
-      choice: "Something else",
-      note: "Call it Bo.",
-    });
-    expect(cardFor(said, get(said, "a"))).toBeUndefined();
-  });
-
-  it("is the same for a permission and for a result that the person checks", () => {
-    const push = as(lead, going, T.task("p", "one", [], { outside: "Pushes main" }), T.complete);
-    const card = cardFor(push, get(push, "p"))!;
-    expect(card.title).toBe("May an agent do this? Pushes main");
-    expect(get(as(you, push, card.choices[0]!.act("")), "p").allowed).toBe("Allowed");
-    const mine = as(you, as(lead, going, ...T.finish("b"), ...T.launch("a"), T.report("a")), {
-      ...{ type: "reviews", by: "user" },
-    } as const);
-    const [accept, back] = cardFor(mine, get(mine, "a"))!.choices;
-    expect(accept!.leads).toBe("Unlocks “Do z” and “Do y”.");
-    const yes = as(you, mine, accept!.act(""));
-    expect(seen(yes)).toMatchObject({ a: "working: accepted, being brought in" });
-    expect(get(as(lead, yes, T.accept("a")), "a").progress.is).toBe("done");
-    expect(get(as(you, mine, back!.act("Too long.")), "a").decision?.reason).toBe("Too long.");
-  });
-
-  it("says what doing finished work again means for the rest", () => {
-    const board = as(lead, going, ...["a", "b", "z"].flatMap((id) => T.finish(id)));
-    const redo = redoCard(board, get(board, "a"));
-    expect(redo.leads).toBe(
-      "An agent does it again with your reason. “Do z” is checked again after that.",
-    );
-    expect(get(as(you, board, redo.act("It broke.")), "z").progress.is).toBe("reported");
-  });
+it("says what doing finished work again means for the rest", () => {
+  const board = as(lead, going, ...["a", "b", "z"].flatMap((id) => T.finish(id)));
+  expect(redoEffect(board, get(board, "a"))).toBe(
+    "An agent does it again with your reason. “Do z” is checked again after that.",
+  );
+  expect(get(as(you, board, T.redo("a")), "z").progress.is).toBe("reported");
 });
 
 describe("names", () => {

@@ -38,14 +38,10 @@ describe("what the coordinator can do", () => {
     expect(doing(paused)).toEqual(["decide a"]);
   });
 
-  it("acts on answers first, and looks again at what was built on work that is done again", () => {
+  it("goes on once a question is answered, and looks again at what was built on work that is done again", () => {
     const asked = as(lead, going, ...T.launch("b"), T.report("b"), T.ask("a"));
     expect(doing(asked)).toEqual(["decide b"]);
-    expect(doing(as(you, asked, T.answer(asked, "a")))).toEqual([
-      "act a",
-      "decide b",
-      "dispatch a",
-    ]);
+    expect(doing(as(lead, asked, T.answered("a")))).toEqual(["decide b", "dispatch a"]);
     const built = as(lead, going, ...["a", "b", "z"].flatMap((id) => T.finish(id)));
     const again = as(you, built, T.redo("a"));
     expect(doing(again)).toEqual(["dispatch a"]);
@@ -60,20 +56,24 @@ describe("what needs the person", () => {
     const two = as(lead, plan, T.ask("b"), T.ask("a"));
     // The answer that frees the most work comes first.
     expect(asking(two)).toEqual(["question a", "question b"]);
+    // Until the coordinator has asked, the person has nothing to answer.
     const mine = as(you, busy, { type: "reviews", by: "user" });
-    expect(asking(mine)).toEqual(["result a"]);
+    expect([asking(mine), doing(mine)]).toEqual([[], ["ask a"]]);
   });
 
-  it("asks for permission only when the work could start, and again if a refusal is ignored", () => {
+  it("is asked for permission only when the work could start, and again after the plan changed", () => {
     const push = { outside: "Pushes main to GitHub" };
+    const words = "May an agent do this? Pushes main to GitHub";
     const board = as(lead, going, T.task("p", "two", ["a"], push), T.complete);
-    expect(asking(board)).toEqual([]);
+    expect(doing(board)).toEqual(["dispatch a", "dispatch b"]);
     const near = as(lead, board, ...T.finish("a"), ...T.finish("b"));
-    expect(asking(near)).toEqual(["permission p"]);
-    const denied = as(you, near, T.answer(near, "p", "Do not allow"));
+    expect(doing(near)[0]).toBe("ask p");
+    const asked = as(lead, near, T.ask("p", words));
+    expect([asking(asked), doing(asked)[0]]).toEqual([["question p"], "dispatch z"]);
+    const denied = T.recorded(asked, "p", "Do not allow");
     expect([asking(denied), doing(denied)[0]]).toEqual([[], "act p"]);
     const kept = as(lead, denied, T.task("p", "two", ["a"], push), T.complete);
-    expect(asking(kept)).toEqual(["permission p"]);
+    expect(doing(kept)[0]).toBe("ask p");
   });
 });
 
@@ -91,6 +91,7 @@ it("never leaves open work that nobody can move", () => {
       const first = id === "a" && n === 1;
       const step = {
         act: T.task("a"),
+        ask: T.ask(id, item.do === "ask" ? item.question : ""),
         link: T.link(id, n),
         report: T.report(id, n),
         decide: first ? T.redo(id) : T.accept(id, n),
@@ -101,11 +102,7 @@ it("never leaves open work that nobody can move", () => {
     } else if (item) board = as(lead, board, T.complete);
     else if (running) board = T.ended(board, worker(running.id));
     else if (ask && ask.is !== "stopped")
-      board = as(
-        you,
-        board,
-        T.answer(board, ask.task.id, ask.is === "permission" ? "Allow" : "One"),
-      );
+      board = T.recorded(board, ask.task.id, "Allow");
     else throw new Error("Nobody can go on.");
   }
   throw new Error("The plan never ends.");

@@ -22,8 +22,6 @@ const plan = {
   readOnly: S.optionalKey(S.Literal(true)),
   /** What it does that cannot be undone or leaves this machine, such as "Pushes main to GitHub". */
   outside: S.optionalKey(line),
-  /** The person's words that allow it. Without them it never starts. */
-  allowed: S.optionalKey(line),
 };
 
 const webUrl = S.String.check(S.isPattern(/^https?:\/\/\S+$/), S.isMaxLength(2048));
@@ -49,34 +47,15 @@ const result = {
   made: S.optionalKey(S.Array(Artifact).check(S.isMaxLength(8))),
 };
 
-const question = {
-  /** A choice no evidence settles, work that keeps coming back, or a stop the person asked for. */
-  because: S.Literals(["choice", "stuck", "stop"]),
-  text: line,
-  /** One line that says why nobody else could settle it. */
-  why: line,
-  context: S.optionalKey(text),
-  options: S.Array(S.Struct({ label: name, leads: S.optionalKey(line) })).check(
-    S.isMinLength(2),
-    S.isMaxLength(4),
-  ),
-  /** The label the coordinator would take. */
-  recommend: S.optionalKey(name),
-};
-const Question = S.Struct({
-  ...question,
+/** A question that the coordinator put to the person in T3, which holds the card and the answer. */
+const Asked = S.Struct({
+  /** The thread that asked. Its record in T3 has the answer. */
+  threadId,
+  requestId: receipt,
+  text,
   at: name,
-  answer: S.optionalKey(
-    S.Struct({
-      choice: name,
-      note: S.optionalKey(text),
-      at: name,
-      /** The coordinator wrote down what the person said in the thread. */
-      relayed: S.optionalKey(S.Literal(true)),
-      /** The coordinator has acted on it. It stays, for the worker and for the person. */
-      acted: S.optionalKey(S.Literal(true)),
-    }),
-  ),
+  /** What the person said. Until then it holds back this task and what needs it. */
+  choice: S.optionalKey(text),
 });
 
 /** What an accepted result rests on. */
@@ -118,7 +97,9 @@ export const Task = S.Struct({
   progress: Progress,
   /** When the progress or the plan of this task last changed. Boards from foreman-v1 lack it. */
   since: S.optionalKey(name),
-  question: S.optionalKey(Question),
+  /** T3's record says that a person allowed what `outside` names. Without it the task never starts. */
+  allowed: S.optionalKey(line),
+  asked: S.optionalKey(Asked),
   /** The last accept or redo. Until the next one, it tells the worker why the work came back. */
   decision: S.optionalKey(Decision),
   /** How often the coordinator sent results back since a person last decided. */
@@ -183,17 +164,11 @@ export const Action = S.Union([
   // and decides.
   S.Struct({ type: S.Literal("report"), ...attempt, ...result }),
   S.Struct({ type: S.Literal("accept"), ...attempt, ...check, reason: S.optionalKey(text) }),
-  S.Struct({ type: S.Literal("ask"), taskId: id, ...question }),
-  // The person answers and steers. The coordinator may redo work too, and pass on what they said.
+  // It asks in T3, and writes down what it asked and what the person said.
+  S.Struct({ type: S.Literal("ask"), taskId: id, requestId: receipt, text }),
+  S.Struct({ type: S.Literal("answered"), taskId: id, requestId: receipt, choice: text }),
+  // The person steers. The coordinator may redo work too.
   S.Struct({ type: S.Literal("redo"), ...attempt, reason: text, owner: S.optionalKey(name) }),
-  S.Struct({
-    type: S.Literal("answer"),
-    taskId: id,
-    /** Which question, so an answer never lands on a newer one. */
-    asked: name,
-    choice: name,
-    note: S.optionalKey(text),
-  }),
   /**
    * Go, in this thread. If another one ran the plan, this one does from now on. The coordinator passes on
    * a go that the person said in its thread.
@@ -214,6 +189,8 @@ export const Todo = S.Union([
     taskId: id,
     attempt: count,
   }),
+  /** The person's answer counts only to this very question. */
+  S.Struct({ do: S.Literal("ask"), taskId: id, attempt: count, question: text }),
   S.Struct({ do: S.Literals(["complete-plan", "claimSchedule"]) }),
 ]);
 export type Todo = typeof Todo.Type;

@@ -4,7 +4,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { api, attempt, firstCommit, git, say, stage } from "./foreman-board.ts";
-import { names, parts, type Orders, type Script } from "./foreman-journey-agent.ts";
+import { name as nameIt, names, parts, type Orders, type Script } from "./foreman-journey-agent.ts";
 import { start, type Thread } from "./host.ts";
 import { firstEvent, rpc } from "./rpc.ts";
 
@@ -12,19 +12,6 @@ import { firstEvent, rpc } from "./rpc.ts";
  * What "a plan runs by itself" means, one check at a time. The agents are fixtures that do what the guide
  * says and nothing else, so what fails here is Foreman or T3, and not a model's judgement.
  */
-
-/** T3 changes that a check needs and no release has yet. */
-type HostChange = "ask_user" | "who answered";
-/**
- * A check that waits for a change in T3. It runs whole, and has to fail for exactly this reason. When T3
- * has the change, the check passes, this says so, and the mark goes.
- */
-const waitsFor = (host: HostChange, reason: RegExp, name: string, run: () => Promise<void>) =>
-  test.concurrent(`${name} [waits for ${host}]`, async () => {
-    const error = await run().then(() => undefined, String);
-    if (error === undefined) throw new Error(`This passes now. Take its mark for ${host} off.`);
-    expect(error).toMatch(reason);
-  });
 
 let app: Awaited<ReturnType<typeof start>>;
 beforeAll(async () => {
@@ -100,6 +87,22 @@ const make = (id: string, orders: Partial<Orders> = {}, needs: string[] = [], mo
   ...more,
 });
 
+/** What the thread list, the phone's list and push say that a chat waits for. */
+async function waiting(thread: Thread) {
+  const list = await firstEvent(thread, "orchestration.subscribeShell", {}, "snapshot");
+  const row = list.threads.find(({ id }: { id: string }) => id === thread.scope.threadId);
+  return row.pendingRuntimeRequest;
+}
+/** Answers it there, as a signed-in person, with no panel open. */
+async function answer(thread: Thread, choice: string) {
+  const { threadId } = thread.scope;
+  const { id: requestId } = await waiting(thread);
+  await rpc(thread, "orchestration.dispatchCommand", {
+    ...{ type: "runtime-request.respond", commandId: randomUUID(), threadId, requestId },
+    answers: { "0": choice },
+  });
+}
+
 // 1. Between go and done, the person does nothing.
 test.concurrent(
   "a plan gets from go to done without a press, also when a turn ends with work left",
@@ -157,31 +160,21 @@ test.concurrent("after a person's Stop nothing starts until they say so, and the
 });
 
 // 3. A question holds back only what needs the answer.
-waitsFor(
-  "ask_user",
-  // T3 has it, and Foreman has no place yet for a question that T3 holds.
-  /Error: /,
+test.concurrent(
   "a question shows in the thread list and is answered there, while other work starts and finishes",
   async () => {
     const plan = await begin("question", { asks: "T1" }, make("T1"), make("T2"));
     const { thread } = plan;
     await plan.say("go");
-    const row = async () => {
-      const list = await firstEvent(thread, "orchestration.subscribeShell", {}, "snapshot");
-      return list.threads.find(({ id }: { id: string }) => id === thread.scope.threadId);
-    };
     await plan.done("T2");
     // The question was open all that time, and no Foreman panel ever was.
-    const { pendingRuntimeRequest: open } = await row();
-    expect(open).toMatchObject({ kind: "user_input" });
+    expect(await waiting(thread)).toMatchObject({ kind: "user_input" });
     expect((await plan.tasks())[0]!.progress.is).toBe("todo");
-    await rpc(thread, "orchestration.dispatchCommand", {
-      ...{ type: "runtime-request.respond", commandId: randomUUID() },
-      ...{ threadId: thread.scope.threadId, requestId: open.id },
-      answers: { "Which name should it have?": "Foreman" },
-    });
+    await answer(thread, "Foreman");
     await plan.done();
-    expect((await row()).pendingRuntimeRequest).toBeNull();
+    expect(await waiting(thread)).toBeNull();
+    const assignment = (await plan.prompts()).find((prompt) => /^Foreman task T1,/m.test(prompt));
+    expect(assignment).toContain(`Decided: ${nameIt} Foreman`);
   },
 );
 
@@ -247,38 +240,48 @@ test.concurrent(
 );
 
 // 7. A permission needs a person, and T3's record of one.
-for (const [name, lie] of [
+const push = make("T1", {}, [], { outside: "Pushes main" });
+const mayIt = "May an agent do this? Pushes main";
+const madeUp = { taskId: "T1", requestId: "made-up" };
+for (const [name, lies] of [
   [
     "answers for the person",
-    { type: "answer", taskId: "T1", asked: "permission", choice: "Allow" },
+    [
+      { type: "ask", ...madeUp, text: mayIt },
+      { type: "answered", ...madeUp, choice: "Allow" },
+    ],
+  ],
+  [
+    "names a question that T3 never had",
+    [{ type: "ask", ...madeUp, text: mayIt }],
   ],
   [
     "writes the permission into the task",
-    make("T1", {}, [], { outside: "Pushes main", allowed: "Yes, push it." }),
+    [{ ...push, allowed: "Yes, push it." }, { type: "planning", on: false }],
   ],
 ] as const)
-  waitsFor(
-    "who answered",
-    // The board takes the coordinator's word for what the person said, so the task starts.
-    /expected 'starting' to be 'todo'/,
-    `work that leaves this machine does not start when the coordinator ${name}`,
-    async () => {
-      const plan = await begin(
-        "permission-" + lie.type,
-        {},
-        make("T1", {}, [], { outside: "Pushes main" }),
-      );
-      const all = [
-        { type: "start" },
-        lie,
-        { type: "planning", on: false },
-        { type: "dispatch", taskId: "T1" },
-      ];
-      // Once T3 says who answered, the board refuses this.
-      expect(await attempt(plan.thread, ...all)).toMatch(/^Staged$|permission/);
-      expect((await plan.tasks())[0]!.progress.is).toBe("todo");
-    },
-  );
+  test.concurrent(`work that leaves this machine does not start when the coordinator ${name}`, async () => {
+    const plan = await begin("permission-" + name.split(" ")[0], {}, push);
+    await attempt(plan.thread, { type: "start" }, ...lies);
+    expect(await attempt(plan.thread, { type: "dispatch", taskId: "T1" })).toMatch(
+      /waits for the user's (permission|answer)/,
+    );
+    expect((await plan.tasks())[0]!.progress.is).toBe("todo");
+    expect((await plan.tasks())[0]).not.toHaveProperty("allowed");
+  });
+
+for (const [choice, left] of [
+  ["Allow", ["T1", "T2"]],
+  ["Do not allow", ["T2"]],
+] as const)
+  test.concurrent(`work that leaves this machine follows the person's answer on T3's card: ${choice}`, async () => {
+    const plan = await begin("permission-" + choice.replaceAll(" ", "-"), {}, push, make("T2"));
+    await plan.say("go");
+    await plan.done("T2");
+    expect((await plan.tasks())[0]!.progress.is).toBe("todo");
+    await answer(plan.thread, choice);
+    expect((await plan.done()).map(({ id }) => id)).toEqual(left);
+  });
 
 // Restarting T3 would cut through every other test, so this one runs alone, after them.
 test("work goes on by itself when T3 restarts in the middle of the coordinator's turn", async () => {

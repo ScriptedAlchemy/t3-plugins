@@ -1,4 +1,4 @@
-import { asks, isApproved, todo } from "./lists.ts";
+import { asks, isApproved, isOfficial, todo } from "./lists.ts";
 import type { Action, Board, Task, Todo } from "./model.ts";
 import { release } from "./release.ts";
 
@@ -23,10 +23,13 @@ function step(board: Board, item: Todo): string {
       ? "Finish writing the plan, then say that it is complete."
       : `Ask T3 to wake this thread at ${board.at}.`;
   const task = board.tasks.find(({ id }) => id === item.taskId)!;
-  const answer = task.question?.answer;
   switch (item.do) {
     case "act":
-      return `Act on the answer about ${named(task)}: ${task.question?.text} ${[answer?.choice, answer?.note].filter(Boolean).join(". ")}`;
+      return task.progress.is === "reported"
+        ? `The user did not accept ${named(task)}, attempt ${item.attempt}: ${task.asked?.choice}. Send it back with what they want.`
+        : `The user did not allow ${named(task)}: ${task.asked?.choice}. Drop it, or change the plan so that it is not needed.`;
+    case "ask":
+      return `Ask the user about ${named(task)}, in these words: ${item.question}`;
     case "link":
       return `Link the launch of ${named(task)}, attempt ${item.attempt}. T3 never confirmed it here.`;
     case "report":
@@ -56,16 +59,18 @@ const closing =
 export function standing(board: Board, now: string): string {
   const done = board.tasks.filter(({ progress }) => progress.is === "done").length;
   const steps = nextSteps(board, now);
-  const waiting = asks(board, now).flatMap((ask) =>
-    ask.is === "stopped" ? [] : [named(ask.task)],
-  );
+  const waiting = asks(board, now).flatMap((ask) => (ask.is === "stopped" ? [] : [ask.task]));
+  const official = waiting.filter((task) => isOfficial(task, task.asked!.text));
   const ready = !board.going && !board.planning && board.tasks.length > 0;
   return [
     `This thread coordinates the plan “${board.title}” on this project's Foreman board. It hands out the work, answers the workers, checks each result itself and decides. ${done} of ${board.tasks.length} tasks are done.`,
     ready && "The user has not said go. Start nothing new before they do.",
     board.paused && "The user paused new work.",
     board.coordinator?.stopped && "The user stopped this plan. Go on only if they ask for it.",
-    waiting.length > 0 && `The user has to answer about ${waiting.join(", ")}. The rest goes on.`,
+    waiting.length > 0 &&
+      `The user has to answer about ${waiting.map(named).join(", ")}. The rest goes on.`,
+    official.length > 0 &&
+      `If they just answered about ${official.map(named).join(", ")}, end your turn once the rest is done. Foreman then reads the answer from T3 and wakes you.`,
     steps.length > 0 && ["Next:", ...steps, "", closing].join("\n"),
     "Before you change the board, read it with t3_p_t3__foreman_board. Input {guide:true} adds the rules.",
   ]
@@ -80,12 +85,11 @@ export const wakeText = ({ planning, title }: Board) =>
     : `Work is left on the plan “${title}”. Read the board and go on.`;
 
 /** What the next worker should know from the last attempt and from the person. */
-function background({ decision, question, outside }: Task): string[] {
-  const answer = question?.answer;
+function background(task: Task): string[] {
+  const { decision, asked, outside } = task;
   return [
     decision && !decision.accepted && `The last attempt was sent back: ${decision.reason}`,
-    answer &&
-      `Decided: ${question.text} ${[answer.choice, answer.note].filter(Boolean).join(". ")}`,
+    asked?.choice && !isOfficial(task, asked.text) && `Decided: ${asked.text} ${asked.choice}`,
     outside && `Allowed for this task, and nothing beyond it: ${outside}`,
   ].filter((line) => typeof line === "string");
 }

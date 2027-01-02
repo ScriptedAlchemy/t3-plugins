@@ -90,25 +90,19 @@ let knows = false;
 export const learn = () => void (knows = true);
 type Agent = Awaited<ReturnType<typeof connect>>;
 
+/** The question of a task that `asks`. */
+export const name = "Which name should it have?";
+
 /** Does one thing that `todo` asks for, the way the guide says, and returns what is left. */
-async function step({ board, call, edit }: Agent, item: Step, script: Script) {
+async function step({ board, call, edit, ask }: Agent, item: Step, script: Script) {
   const { do: what, taskId, attempt = 1 } = item;
   const now = { taskId, attempt };
   const task = (await board()).board.tasks.find(({ id }: { id: string }) => id === taskId);
   switch (what) {
     case "dispatch": {
       if (script.asks === taskId && !existsSync(join(shared(), "asked"))) {
-        const question = "Which name should it have?";
-        const options = [
-          { label: "Foreman", description: "Keeps the name." },
-          { label: "Overseer", description: "New." },
-        ];
-        const { requestId } = await call("ask_user", {
-          clientRequestId: `${taskId}-name`,
-          questions: [{ header: "Name", question, options }],
-        });
-        writeFileSync(join(shared(), "asked"), requestId);
-        return edit({ type: "ask", taskId, requestId, text: question });
+        writeFileSync(join(shared(), "asked"), "");
+        return ask(taskId!, name, ["Foreman", "Overseer"]);
       }
       const { request } = await edit({ type: "dispatch", taskId });
       await call("orchestrator_capabilities", {});
@@ -137,6 +131,10 @@ async function step({ board, call, edit }: Agent, item: Step, script: Script) {
       git("merge", "-q", "--no-edit", sha);
       return edit({ type: "accept", ...now, checked: `Read ${sha}.` });
     }
+    case "ask":
+      return ask(taskId!, item.question!, ["Allow", "Do not allow"]);
+    case "act":
+      return edit({ type: "drop", taskId, reason: "The user said no." });
     default:
       throw new Error(`Unexpected step ${what}`);
   }
@@ -151,7 +149,15 @@ async function coordinate(servers: StdioServer[], prompt: string, script: Script
   const agent = await connect(servers);
   try {
     if (parts(prompt)[1] === "go") await agent.edit({ type: "start" });
-    const first = await agent.board();
+    let first = await agent.board();
+    // The person's answer arrives as a message, with the question above it.
+    const answer = parts(prompt)[1].split(`${name}\n`)[1];
+    for (const { id, asked } of first.board.tasks)
+      if (answer && asked?.text === name && !asked.choice) {
+        const { requestId } = asked;
+        await agent.edit({ type: "answered", taskId: id, requestId, choice: answer.trim() });
+        first = await agent.board();
+      }
     let todo: Step[] = first.todo;
     // T3 may wake the thread for a worker before Foreman has heard that its run is over.
     for (const { id, attempt, progress } of first.board.tasks)

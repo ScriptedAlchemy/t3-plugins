@@ -9,12 +9,18 @@ const isLater = (iso: string, now: string) => Date.parse(iso) > Date.parse(now);
 
 const isDone = ({ progress }: Task) => progress.is === "done";
 const isBusy = ({ progress }: Task) => progress.is === "starting" || progress.is === "working";
-const isOpen = ({ question }: Task) => question !== undefined && !question.answer;
+/** The person has not answered yet. */
+export const isOpen = ({ asked }: Task) => asked !== undefined && asked.choice === undefined;
 const isForbidden = ({ progress, outside, allowed }: Task) =>
   progress.is === "todo" && outside !== undefined && allowed === undefined;
 
-/** What the board asks by itself before work that leaves this machine. */
-export const permissionText = (outside: string) => `May an agent do this? ${outside}`.slice(0, 300);
+/** The two questions that only a person may answer, in the words that they have to be asked in. */
+export const permissionText = (outside: string) => `May an agent do this? ${outside}`;
+const resultText = ({ title, attempt }: Task) =>
+  `Accept the result of “${title}”?${attempt > 1 ? ` This is attempt ${attempt}.` : ""}`;
+/** Whether this is such a question, and not one that the coordinator thought of. */
+export const isOfficial = (task: Task, text: string) =>
+  text === (task.outside && permissionText(task.outside)) || text === resultText(task);
 
 /** What the person holds back: those tasks and everything that needs them. Nothing else has to wait. */
 function heldByPerson(board: Board): ReadonlySet<string> {
@@ -48,21 +54,17 @@ export const isBlocked = (board: Board, task: Task) => {
 export const isApproved = ({ progress, decision }: Task) =>
   progress.is === "reported" && decision?.accepted === true;
 
-/** What a task asks the person now: a stored question, a permission, or whether to accept its result. */
-export function asksFor(
-  board: Board,
-  task: Task,
-): "question" | "permission" | "result" | undefined {
-  if (isDone(task)) return undefined;
-  if (isOpen(task)) return "question";
-  if (isBlocked(board, task)) return undefined;
-  // A refusal is the coordinator's to act on. If it keeps the task as it was, the person is asked again.
-  const { outside, question } = task;
-  const refused = outside && question?.text === permissionText(outside) && !question.answer?.acted;
-  if (isForbidden(task) && !refused) return "permission";
+/** What the person has to say before this task can go on, if anything. */
+export function officialQuestion(board: Board, task: Task): string | undefined {
+  if (isDone(task) || isBlocked(board, task)) return undefined;
+  if (isForbidden(task)) return permissionText(task.outside!);
   const undecided = task.progress.is === "reported" && !isApproved(task);
-  return undecided && board.reviews === "user" ? "result" : undefined;
+  return undecided && board.reviews === "user" ? resultText(task) : undefined;
 }
+
+/** The person has to say something before anyone may decide about this task. */
+export const waitsForPerson = (board: Board, task: Task) =>
+  isOpen(task) || officialQuestion(board, task) !== undefined;
 
 /** Why a task cannot start now, or null when it can. */
 export function refusal(board: Board, task: Task, now: string): string | null {
@@ -76,7 +78,8 @@ export function refusal(board: Board, task: Task, now: string): string | null {
   const [first] = [...needs, ...earlier];
   if (first) return `${id} waits for ${first.id} to be accepted.`;
   if (isOpen(task)) return `${id} waits for the user's answer.`;
-  if (isForbidden(task)) return `${id} waits for the user's permission: ${task.outside}`;
+  if (isForbidden(task))
+    return `${id} waits for the user's permission: ${task.outside}. Only T3's record of their answer gives it, and Foreman reads that when your turn ends.`;
   return board.tasks.filter(isBusy).length < board.capacity
     ? null
     : `All ${board.capacity} agents are busy.`;
@@ -99,10 +102,17 @@ export function todo(board: Board, now: string): readonly Todo[] {
     for (const { id, attempt } of tasks) list.push({ do: what, taskId: id, attempt });
   };
   const { tasks } = board;
-  const answered = tasks.filter(
-    (task) => !isDone(task) && task.question?.answer && !task.question.answer.acted,
+  const official = tasks.flatMap((task) => {
+    const question = isOpen(task) ? undefined : officialQuestion(board, task);
+    return question === undefined ? [] : [{ task, question }];
+  });
+  const isAnswered = ({ task, question }: (typeof official)[number]) =>
+    task.asked?.text === question;
+  // The person said no, or something else than yes.
+  add(
+    "act",
+    official.filter(isAnswered).map(({ task }) => task),
   );
-  add("act", answered);
   add(
     "link",
     tasks.filter(({ progress }) => progress.is === "starting"),
@@ -116,14 +126,20 @@ export function todo(board: Board, now: string): readonly Todo[] {
     tasks.filter(
       (task) =>
         task.progress.is === "reported" &&
-        !answered.includes(task) &&
         !isBlocked(board, task) &&
-        !asksFor(board, task),
+        !waitsForPerson(board, task),
     ),
   );
   // Nothing starts from a plan that may be half changed, or before the person said go.
   if (board.planning) list.push({ do: "complete-plan" });
-  else if (board.going) add("dispatch", ready(board, now));
+  else if (board.going) {
+    for (const one of official)
+      if (!isAnswered(one)) {
+        const { task, question } = one;
+        list.push({ do: "ask", taskId: task.id, attempt: task.attempt, question });
+      }
+    add("dispatch", ready(board, now));
+  }
   const later = board.at !== null && isLater(board.at, now);
   if (later && !board.paused && !board.scheduleReceipt) list.push({ do: "claimSchedule" });
   return list;
@@ -146,7 +162,7 @@ export function stopped(board: Board, now: string): readonly Todo[] {
 }
 
 export type Ask =
-  | { readonly is: NonNullable<ReturnType<typeof asksFor>>; readonly task: Task }
+  | { readonly is: "question"; readonly task: Task }
   | { readonly is: "stopped"; readonly left: readonly Todo[] };
 
 /** How much unfinished work cannot start until this task is done. */
@@ -160,10 +176,9 @@ function heldBy(board: Board, task: Task) {
 
 /** What only the person can do. The answer that frees the most work comes first. */
 export function asks(board: Board, now: string): readonly Ask[] {
-  const questions = board.tasks.flatMap((task): Ask[] => {
-    const is = asksFor(board, task);
-    return is ? [{ is, task }] : [];
-  });
+  const questions = board.tasks.flatMap((task): Ask[] =>
+    isOpen(task) && !isDone(task) ? [{ is: "question", task }] : [],
+  );
   const weight = (ask: Ask) => (ask.is === "stopped" ? 0 : heldBy(board, ask.task));
   questions.sort((a, b) => weight(b) - weight(a));
   const rest = stopped(board, now);

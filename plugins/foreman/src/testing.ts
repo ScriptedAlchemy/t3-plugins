@@ -1,3 +1,4 @@
+import { hear } from "./answers.ts";
 import { decide, initial, runEnded, type Ended } from "./rules.ts";
 import type { Action, Board, Task } from "./model.ts";
 
@@ -61,18 +62,21 @@ export const redo = (id: string, n = 1, reason = "Not right."): Action => ({
 });
 export const launch = (id: string, n = 1) => [dispatch(id), link(id, n)];
 export const finish = (id: string, n = 1) => [...launch(id, n), report(id, n), accept(id, n)];
-export const ask = (taskId: string, more = {}): Action => ({
-  ...{ type: "ask", taskId, because: "choice", text: "Which name?", why: "It is taste." },
-  options: [{ label: "One", leads: "Short." }, { label: "Two" }],
-  recommend: "One",
-  ...more,
+/** What the coordinator writes down after it asked in T3. */
+export const ask = (taskId: string, text = "Which name?", requestId = `q-${taskId}`): Action => ({
+  ...{ type: "ask", taskId, requestId, text },
 });
+/** What it writes down when the answer arrives. */
+export const answered = (taskId: string, choice = "Two", requestId = `q-${taskId}`): Action => ({
+  ...{ type: "answered", taskId, requestId, choice },
+});
+/** The board after Foreman read T3's record of the answer to this task's question. */
+export const recorded = (board: Board, taskId: string, answer: string, byPerson = true) => {
+  const { requestId, text } = get(board, taskId).asked!;
+  const replies = [{ question: text, answer }];
+  return hear(board, lead, new Map([[requestId, { is: "answered", byPerson, replies }]]), noon)!;
+};
 export const go = (threadId = lead): Action => ({ type: "start", threadId });
-export const answer = (board: Board, taskId: string, choice = "One", more = {}): Action => ({
-  ...{ type: "answer", taskId, asked: get(board, taskId).question?.at ?? "permission", choice },
-  ...more,
-});
-
 /** Two stages. `z` needs `a`, and `y` only comes later. */
 export const plan = as(
   lead,

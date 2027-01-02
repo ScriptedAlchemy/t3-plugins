@@ -81,11 +81,15 @@ const launch = (id: string, receipt = `receipt-${id}`) => [
   { type: "link", ...one(id), receipt, threadId: `worker-${id}` },
 ];
 const report = (id: string, evidence: string) => ({ type: "report", ...one(id), evidence });
-const ask = (taskId: string, text = "Which name should it have?") => ({
-  ...{ type: "ask", taskId, because: "choice", text, why: "It is a matter of taste." },
-  options: [{ label: "Foreman", leads: "Keeps the name." }, { label: "Overseer" }],
-  recommend: "Foreman",
+const question = "Which name should it have?";
+/** The chat's agent asks this in T3, as the guide says. */
+const ask = (taskId: string) => ({
+  ...{ type: "ask", taskId, text: question, options: ["Foreman", "Overseer"] },
 });
+/** T3's own card. Picking an answer sends it. */
+const card = (page: Page) => page.getByRole("group", { name: question });
+const choiceOf = async (thread: Thread) =>
+  (await (await api(thread)).read()).board.tasks[0].asked?.choice;
 
 /** Runs one story, and shows the page when it goes wrong. */
 async function story(
@@ -168,7 +172,7 @@ test("the thread that runs the plan is told its role and what comes next, and no
   }));
 
 test.each(["desktop", "compact", "expanded"] as const)(
-  "an answer needs two presses and survives a reload, also on the full page (%s)",
+  "a question is one line on the full page, which opens T3's own card (%s)",
   (layout) =>
     story(
       "foreman-" + layout,
@@ -180,29 +184,19 @@ test.each(["desktop", "compact", "expanded"] as const)(
         await stage({ ...thread, page: chat.page }, ...plan, { type: "start" }, ask("T1"));
         await chat.close();
         const { read } = await api(thread);
-        await page.goto("/extensions/t3/foreman/map?" + new URLSearchParams(scope));
+        const map = "/extensions/t3/foreman/map?" + new URLSearchParams(scope);
+        await page.goto(map);
         const details = page.getByRole("complementary", { name: "Details" });
-        await details.getByRole("heading", { name: "Which name should it have?" }).waitFor();
-        if (layout === "compact") {
-          // The map comes first. An answer is offered only where there is room to read the question.
-          expect(await button(/^Foreman/).count()).toBe(0);
-          await button("Read and answer").click();
-          expect(await inView(details.getByText("It is a matter of taste."))).toBe(true);
-          expect(await inView(button(/^Foreman.*Recommended/))).toBe(true);
-        }
+        await details.getByText(question).waitFor();
+        expect(await inView(button("Open the chat"))).toBe(true);
         const sideways = () =>
           page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         expect(await sideways()).toBeLessThanOrEqual(0);
-        expect(await button("Confirm").count()).toBe(0);
-        await button(/^Something else/).click();
-        expect(await button("Confirm").isDisabled()).toBe(true);
-        // A phone shows only the picked answer, so that the question stays readable.
-        if (layout === "compact") await button("Cancel").click();
-        await button(/^Foreman/).click();
-        expect((await read()).board.tasks[0].question).not.toHaveProperty("answer");
-        await button("Confirm").click();
-        await details.getByText("Answered: “Package the remote”.").waitFor();
-        expect((await read()).board.tasks[0].question.answer).toMatchObject({ choice: "Foreman" });
+        await button("Open the chat").click();
+        await card(page).getByRole("button", { name: /Overseer/ }).click();
+        // The agent writes nothing down. Foreman reads the answer from T3 when the turn it started ends.
+        await expect.poll(() => choiceOf(thread), { timeout: 20_000 }).toBe("Overseer");
+        await page.goto(map);
         await button("Options").click();
         await details.getByRole("button", { name: "Pause" }).click();
         await details.getByText("New work is paused", { exact: true }).waitFor();
@@ -219,28 +213,35 @@ test.each(["desktop", "compact", "expanded"] as const)(
     ),
 );
 
-test("a live change neither loses a half-written answer nor lets it land on a newer question", () =>
-  story("foreman-conflicts", async (thread) => {
+test("a question opens from the panel beside the chat, and goes once it is answered", () =>
+  story("foreman-question", async (thread) => {
+    const { page } = thread;
     await stage(thread, ...plan, { type: "start" }, ask("T1"));
-    const other = await second(thread);
-    try {
-      const panel = await beside(other);
-      const button = (name: string | RegExp) => panel.getByRole("button", { name });
-      await button(/^Something else/).click();
-      const words = panel.getByRole("textbox");
-      await words.fill("Call it Bo.");
-      await stage(thread, task("T3", "Write notes"), complete);
-      await panel.getByText("0 of 3 done").first().waitFor();
-      expect(await words.inputValue()).toBe("Call it Bo.");
-      await stage(thread, ask("T1", "Which colour should it have?"));
-      await panel.getByRole("heading", { name: "Which colour should it have?" }).waitFor();
-      expect(await panel.getByRole("textbox").count()).toBe(0);
-      expect((await (await api(thread)).read()).board.tasks[0].question).not.toHaveProperty(
-        "answer",
-      );
-    } finally {
-      await other.close();
-    }
+    const panel = await beside(thread);
+    await panel.getByText(question).waitFor();
+    await panel.getByText("0 of 2 done · 1 needs you").waitFor();
+    await panel.getByRole("button", { name: "Open the chat" }).click();
+    await card(page).getByRole("button", { name: /Foreman/ }).click();
+    await expect.poll(() => choiceOf(thread), { timeout: 20_000 }).toBe("Foreman");
+    await panel.getByText(question).waitFor({ state: "detached" });
+  }));
+
+test("finished work goes back with a reason, and the thread is woken for it", () =>
+  story("foreman-redo", async (thread) => {
+    const done = { type: "accept", ...one("T1"), checked: "Opened it." };
+    await stage(thread, ...plan, { type: "start" }, ...launch("T1"), report("T1", "It loads."), done);
+    const panel = await beside(thread);
+    const button = (name: string | RegExp) => panel.getByRole("button", { name });
+    const before = await wakes(thread);
+    await button(/^Package the remote/)
+      .first()
+      .click();
+    await button("Do it again").click();
+    expect(await button("Do it again").isDisabled()).toBe(true);
+    await panel.getByRole("textbox").fill("It is too slow.");
+    await button("Do it again").click();
+    await panel.getByText(/Came back.*It is too slow/).waitFor();
+    await expect.poll(() => wakes(thread), { timeout: 15_000 }).toBeGreaterThan(before);
   }));
 
 test("one press starts the plan, and it runs to the end beside a half-written message", () =>
@@ -339,9 +340,11 @@ test("on a phone the start button is in view, and a tab shows what it names", ()
       await button(/^Needs you/)
         .first()
         .click();
-      await details.getByRole("heading", { name: "Which name should it have?" }).waitFor();
-      await button("Read and answer").click();
-      expect(await inView(details.getByText("It is a matter of taste."))).toBe(true);
+      await details.getByText(question).waitFor();
+      expect(await inView(button("Open the chat"))).toBe(true);
+      await button(/Write notes.*Needs you/s).first().click();
+      await button("Show more").click();
+      await details.getByText(question).waitFor();
       await button("Map").click();
       await panel.getByRole("region", { name: "Work map" }).waitFor();
     },
@@ -380,15 +383,18 @@ test("a phone screen and the map share one board", () =>
     });
     const { show, press, read } = await api(thread);
     expect(JSON.stringify(await show("map"))).toContain("No plan yet");
-    await stage(thread, ...plan, { type: "start" }, ask("T1"));
+    await stage(thread, ...plan, ask("T1"));
     const panel = await beside(thread);
-    await panel.getByRole("heading", { name: "Which name should it have?" }).waitFor();
-    expect(JSON.stringify(await show("task", { task: "T1" }))).toContain("Foreman (recommended)");
-    const answer = { do: "answer", task: "T1", card: "Which name should it have?", note: "" };
-    await expect(press({ ...answer, answer: "" })).rejects.toThrow(/Choose an answer/);
-    const sent = await press({ ...answer, answer: "1" });
-    expect(sent.value.message).toMatch(/^Answered\. Foreman goes on/);
-    // The question opened by itself, so it gives way once someone answers it elsewhere.
-    await panel.getByText("Nothing waits on you").waitFor();
-    expect((await read()).board.tasks[0].question.answer.choice).toBe("Foreman");
+    await panel.getByText(question).waitFor();
+    // The line opens the question in T3. An older app follows it to the task.
+    const home = await show("map");
+    const { requestId } = (await read()).board.tasks[0].asked;
+    expect(JSON.stringify(home)).toContain(JSON.stringify(requestId));
+    expect(JSON.stringify(await show("task", { task: "T1" }))).toContain("Answer it in the chat");
+    expect(JSON.stringify(home)).toContain("Start the plan");
+    const before = await wakes(thread);
+    expect((await press({ do: "start" })).value.message).toMatch(/goes on by itself/);
+    expect((await read()).board.going).toBe(true);
+    // T1 waits for the answer and T2 for T1, so there is nothing to wake the thread for.
+    expect(await wakes(thread)).toBe(before);
   }));

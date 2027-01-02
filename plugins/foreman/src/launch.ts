@@ -1,7 +1,6 @@
 import { refusal } from "./lists.ts";
 import type { Board, Task } from "./model.ts";
 import {
-  acted,
   change,
   changeTask,
   fail,
@@ -28,7 +27,7 @@ export function launch(board: Board, task: Task, call: Call): Outcome {
   const attempt = task.attempt + 1;
   const message = `Launched attempt ${attempt} of ${task.id}.`;
   return changeTask(without(board, "planning"), call, message, {
-    ...acted(task),
+    ...task,
     attempt,
     progress: { is: "starting", claim: { threadId: thread, key } },
     since: now,
@@ -42,7 +41,7 @@ export function link(board: Board, task: Task, action: Of<"link">, call: Call): 
   const label = `attempt ${action.attempt} of ${task.id}`;
   const threadId = action.threadId ?? ("threadId" in progress ? progress.threadId : undefined);
   const next: Task = {
-    ...acted(task),
+    ...task,
     progress: {
       is: "working",
       ...("claim" in progress && { claim: progress.claim }),

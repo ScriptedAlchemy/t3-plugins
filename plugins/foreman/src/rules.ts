@@ -1,8 +1,15 @@
 import { claimSchedule, launch, link, scheduled } from "./launch.ts";
-import { asksFor, blockers, isApproved, left, permissionText } from "./lists.ts";
+import {
+  blockers,
+  isApproved,
+  isOfficial,
+  isOpen,
+  left,
+  officialQuestion,
+  waitsForPerson,
+} from "./lists.ts";
 import type { Action, Board, Decision, Task } from "./model.ts";
 import {
-  acted,
   change,
   changeTask,
   fail,
@@ -36,7 +43,7 @@ export const worksFor = (board: Board, thread: string) =>
 const planEdits: readonly Action["type"][] = ["planning", "configure", "wave", "task"];
 const coordinatorOnly: readonly Action["type"][] = [
   ...["planning", "wave", "task", "drop", "dispatch", "link", "claimSchedule"],
-  ...["scheduled", "report", "accept", "ask"],
+  ...["scheduled", "report", "accept", "ask", "answered"],
 ] as Action["type"][];
 
 /** Two parties write here: the person, and the one thread that runs the plan. */
@@ -97,22 +104,30 @@ function defineTask(board: Board, { type: _, ...fields }: Of<"task">, call: Call
     return change(board, call, `Added ${task.id}.`, { tasks: [...board.tasks, task] }, task.id);
   }
   // Unless this edit says so again, the task may change files.
-  const { readOnly: _r, allowed, ...kept } = acted(old);
-  // Permission covers what the person read, not what the task says now.
+  const { readOnly: _r, allowed, asked, ...kept } = old;
+  // Permission covers what the person read, not what the task says now. After a no, the changed task asks anew.
   const same = fields.outside === undefined || fields.outside === old.outside;
-  const next = { ...kept, ...(same && allowed && { allowed }), ...fields, since: call.now };
+  const stale = asked && (isOfficial(old, asked.text) ? !same || asked.choice : false);
+  const next = {
+    ...kept,
+    ...(same && allowed && { allowed }),
+    ...(asked && !stale && { asked }),
+    ...fields,
+    since: call.now,
+  };
   return changeTask(board, call, `Edited ${fields.id}.`, next);
 }
 
 /** Done or not, the attempt is over, and its receipt never counts for another one. */
 function requeue(task: Task, decision: Decision, now: string): Task {
-  const { progress, question } = task;
+  const { asked, ...rest } = task;
+  const { progress } = task;
   const prior = task.priorReceipts ?? [];
-  const { question: _, ...rest } = task;
+  const aboutResult = asked && progress.is === "reported" && isOfficial(task, asked.text);
   return {
     ...rest,
-    // A question about a result that is gone has no answer.
-    ...(question?.answer && acted({ ...task, question })),
+    // A question about a result that is gone has no answer. What the person decided still holds.
+    ...(asked?.choice && !aboutResult && { asked }),
     progress: { is: "todo" },
     since: now,
     decision,
@@ -141,13 +156,15 @@ function recheckAfter(board: Board, id: string): Board {
 function redo(board: Board, task: Task, action: Omit<Of<"redo">, "type">, call: Call): Outcome {
   const { progress } = task;
   const { reason, owner, attempt } = action;
-  const byUser = call.thread === undefined;
+  // The coordinator carries out what the person said about a result.
+  const { asked } = task;
+  const refused = asked?.choice !== undefined && asked.text === officialQuestion(board, task);
+  const byUser = call.thread === undefined || refused;
   if (progress.is === "todo" || attempt !== task.attempt)
     return fail(`Attempt ${attempt} of ${task.id} is not open.`);
   let returns = byUser ? 0 : (task.returns ?? 0);
   if (!byUser && progress.is === "reported") {
-    const asked = asksFor(board, task);
-    if (asked) return fail(`${task.id} waits for the user.`);
+    if (waitsForPerson(board, task)) return fail(`${task.id} waits for the user.`);
     if (returns >= maxReturns)
       return fail(`${task.id} came back ${maxReturns} times already. Ask the user, or drop it.`);
     returns += 1;
@@ -176,7 +193,7 @@ function accept(
   const [first] = blockers(board, task).needs;
   if (first) return fail(`${task.id} builds on ${first.id}, which is not done.`);
   const next: Task = {
-    ...acted(task),
+    ...task,
     progress: { ...progress, is: "done" },
     since: call.now,
     decision: { ...decision, accepted: true, at: call.now },
@@ -184,64 +201,32 @@ function accept(
   return changeTask(board, call, `Accepted attempt ${task.attempt} of ${task.id}.`, next);
 }
 
-function answer(board: Board, task: Task, action: Of<"answer">, call: Call): Outcome {
-  const { asked, choice, note } = action;
-  const { now, thread } = call;
-  const open = asksFor(board, task);
-  const late = fail("This question is no longer open.");
-  const said = {
-    ...{ choice, at: now },
-    ...(note && { note }),
-    ...(thread && { relayed: true as const }),
-  };
-  const message = `The user answered ${task.id}: ${choice}${note ? `. ${note}` : ""}`;
-  switch (open) {
-    case "result": {
-      if (asked !== `result-${task.attempt}`) return late;
-      if (choice === "Accept") {
-        const decision = { by: "user" as const, ...(note && { reason: note }) };
-        if (task.readOnly) return accept(board, task, decision, call);
-        // Its commits are still in the worker's checkout. The coordinator brings them in and then accepts.
-        const approved = { ...decision, accepted: true, at: now };
-        return changeTask(board, call, message, { ...task, decision: approved });
-      }
-      if (!note) return fail("Say what has to change.");
-      // A person decides here, even if the coordinator writes it down.
-      return redo(
-        board,
-        task,
-        { attempt: task.attempt, taskId: task.id, reason: note },
-        {
-          ...call,
-          thread: undefined,
-        },
-      );
-    }
-    case "permission": {
-      if (asked !== "permission" || !task.outside) return late;
-      if (choice === "Allow")
-        return changeTask(board, call, message, {
-          ...task,
-          allowed: note ? `Allowed. ${note}`.slice(0, 300) : "Allowed",
-        });
-      const question = {
-        because: "choice" as const,
-        text: permissionText(task.outside),
-        why: "It leaves this machine or cannot be undone.",
-        options: [{ label: "Allow" }, { label: choice }],
-        ...{ at: now, answer: said },
-      };
-      return changeTask(board, call, message, { ...task, question });
-    }
-    case "question": {
-      const { question } = task;
-      if (!question || question.at !== asked) return late;
-      const next = { ...task, question: { ...question, answer: said }, returns: 0 };
-      return changeTask(board, call, message, next);
-    }
-    default:
-      return late;
-  }
+/** The coordinator asked the person in T3, with the tool that does not stop its turn. */
+function ask(board: Board, task: Task, { requestId, text }: Of<"ask">, call: Call): Outcome {
+  if (task.progress.is === "done") return fail(`${task.id} is done.`);
+  if (task.asked?.requestId === requestId) return keep(board);
+  const question = officialQuestion(board, task);
+  if (question !== undefined && question !== text)
+    return fail(`Withdraw that question and ask the user exactly this: ${question}`);
+  const other = board.tasks.find(({ asked }) => asked?.requestId === requestId);
+  // One answer allows one thing.
+  if (question !== undefined && other)
+    return fail(`That question was about ${other.id}. Ask about ${task.id} on its own.`);
+  const asked = { threadId: call.thread!, requestId, text, at: call.now };
+  return changeTask(board, call, `Asked about ${task.id}: ${text}`, { ...task, asked });
+}
+
+function answered(board: Board, task: Task, action: Of<"answered">, call: Call): Outcome {
+  const { asked } = task;
+  const { requestId, choice } = action;
+  if (!asked || !isOpen(task) || asked.requestId !== requestId)
+    return fail(`${task.id} has no such open question.`);
+  if (isOfficial(task, asked.text))
+    return fail(
+      `Only T3's record of the user's answer counts for this permission or result. Foreman reads it when your turn ends, and wakes you.`,
+    );
+  const message = `The user answered ${task.id}: ${choice}`;
+  return changeTask(board, call, message, { ...task, asked: { ...asked, choice }, returns: 0 });
 }
 
 /** Go, in this thread. From then on, it alone runs the plan. A plan that is half written is finished first. */
@@ -267,7 +252,7 @@ function report(board: Board, task: Task, action: Of<"report">, call: Call): Out
     if (progress.is === "working") {
       const { ended: _, claim: __, ...run } = progress;
       return changeTask(board, call, `${task.id} reported: ${evidence}`, {
-        ...acted(task),
+        ...task,
         progress: { ...run, is: "reported", evidence, ...(made && { made }) },
         since: call.now,
       });
@@ -286,7 +271,6 @@ function onTask(
   if (!task) return fail(`There is no task ${action.taskId}.`);
   if ("attempt" in action && (action.attempt < 1 || action.attempt > task.attempt))
     return fail(`${task.id} has had no attempt ${action.attempt}.`);
-  const { now, key, thread } = call;
   switch (action.type) {
     case "dispatch":
       return launch(board, task, call);
@@ -296,7 +280,7 @@ function onTask(
       return report(board, task, action, call);
     case "accept": {
       if (action.attempt !== task.attempt) return fail(`That attempt of ${task.id} is over.`);
-      if (asksFor(board, task)) return fail(`${task.id} waits for the user.`);
+      if (waitsForPerson(board, task)) return fail(`${task.id} waits for the user.`);
       if (!action.checked) return fail("Say in checked what you looked at and ran yourself.");
       const { type: _, taskId: __, attempt: ___, ...check } = action;
       const said = isApproved(task) ? task.decision : undefined;
@@ -304,18 +288,10 @@ function onTask(
     }
     case "redo":
       return redo(board, task, action, call);
-    case "ask": {
-      const { type: _, taskId: __, ...question } = action;
-      if (task.progress.is === "done") return fail(`${task.id} is done.`);
-      const labels = question.options.map(({ label }) => label);
-      if (new Set(labels).size !== labels.length) return fail("Give each option its own label.");
-      if (question.recommend !== undefined && !labels.includes(question.recommend))
-        return fail("Recommend one of the options.");
-      const message = `Asked about ${task.id}: ${question.text}`;
-      return changeTask(board, call, message, { ...task, question: { ...question, at: now } });
-    }
-    case "answer":
-      return answer(board, task, action, call);
+    case "ask":
+      return ask(board, task, action, call);
+    case "answered":
+      return answered(board, task, action, call);
     case "drop": {
       if (task.progress.is !== "todo" && task.progress.is !== "reported")
         return fail(`${task.id} is ${task.progress.is}. Only open work that nobody does can go.`);
@@ -390,7 +366,6 @@ function carryOut(board: Board, action: Action, call: Call): Outcome {
 /** What the person does, besides Start, to have the work go on. It undoes their Stop. */
 const goesOn = (action: Action) =>
   action.type === "redo" ||
-  action.type === "answer" ||
   (action.type === "pause" && !action.paused) ||
   (action.type === "schedule" && action.at !== null);
 

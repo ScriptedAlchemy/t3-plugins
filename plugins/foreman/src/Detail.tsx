@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import {
   ago,
@@ -9,13 +9,12 @@ import {
   findWave,
   looks,
   madeBy,
+  redoEffect,
   shortSha,
   stopReason,
   type Survey,
 } from "./board.ts";
-import { cardFor, redoCard } from "./choices.ts";
 import { runTitle } from "./coordinator.ts";
-import { Decide } from "./Decide.tsx";
 import css from "./foreman.module.css";
 import { Icon, type IconName } from "./icons.tsx";
 import type { Action, Artifact, Task } from "./model.ts";
@@ -26,6 +25,8 @@ type Openable = Exclude<Artifact, { readonly kind: "commit" }>;
 /** What T3 can open from here. A page outside a thread can open only web links. */
 export type Target =
   | { readonly kind: "thread"; readonly threadId: string }
+  /** A question that T3 holds, with the controls to answer it. */
+  | { readonly kind: "question"; readonly threadId: string; readonly requestId: string }
   | { readonly kind: "artifact"; readonly item: Openable; readonly threadId: string | undefined };
 export interface Opener {
   readonly can: (target: Target) => boolean;
@@ -100,24 +101,84 @@ function Go(props: Shared & { readonly label: string }) {
   );
 }
 
-/** What follows by itself once the person has answered. */
-const then = ({ view }: Pick<Shared, "view">) =>
-  view.board.paused ? "New work starts after you resume." : "Foreman goes on by itself.";
-
-export interface Receipt {
-  /** What the person did, such as "Accepted". */
-  readonly past: string;
-  readonly title: string;
+/** An open question in one line. T3 has the card, the options and the answer. */
+export function Question({ task, opener }: Pick<Shared, "opener"> & { readonly task: Task }) {
+  const { text, threadId, requestId } = task.asked!;
+  const target = [
+    { kind: "question", threadId, requestId } as const,
+    { kind: "thread", threadId } as const,
+  ].find((one) => opener?.can(one));
+  return (
+    <div className={css.question}>
+      <Icon name="asks" />
+      <span>{text}</span>
+      {target ? (
+        <button
+          type="button"
+          className={css.button}
+          data-kind="primary"
+          onClick={() => opener?.open(target)}
+        >
+          Open the chat
+        </button>
+      ) : (
+        <small>Answer it in the chat.</small>
+      )}
+    </div>
+  );
 }
-/** What the last answer did. It names the past, so it stays true while the board moves on. */
-export const Sent = ({ receipt }: { readonly receipt: Receipt }) => (
-  <p className={css.receipt} role="status">
-    <Icon name="done" />
-    <span>
-      <b>{receipt.past}</b>: “{receipt.title}”.
-    </span>
-  </p>
-);
+
+/** The person's way to step in: any result or finished task can be done again. */
+function Redo(props: Shared & { readonly task: Task; readonly onClose: () => void }) {
+  const { task, view, busy, send, onClose } = props;
+  const [reason, setReason] = useState("");
+  const id = useId();
+  const missing = !reason.trim();
+  return (
+    <form
+      className={css.foot}
+      aria-labelledby={id}
+      onSubmit={async (event) => {
+        event.preventDefault();
+        const { id: taskId, attempt } = task;
+        if (!missing && (await send({ type: "redo", taskId, attempt, reason: reason.trim() })))
+          onClose();
+      }}
+    >
+      <p className={css.say} id={id}>
+        {redoEffect(view.board, task)}
+      </p>
+      <textarea
+        rows={2}
+        maxLength={2048}
+        aria-labelledby={id}
+        placeholder="What has to change"
+        value={reason}
+        disabled={busy}
+        onChange={(event) => setReason(event.target.value)}
+      />
+      <div className={css.confirm}>
+        <button
+          type="button"
+          className={css.button}
+          data-kind="quiet"
+          disabled={busy}
+          onClick={onClose}
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          className={css.button}
+          data-kind="primary"
+          disabled={busy || missing}
+        >
+          Do it again
+        </button>
+      </div>
+    </form>
+  );
+}
 
 const Fact = (props: {
   readonly icon: IconName;
@@ -254,91 +315,55 @@ export function TaskDetail(
     /** A phone first shows a task under the map, then over it. Other screens have room for both. */
     readonly size: "peek" | "full" | undefined;
     readonly onSize: () => void;
-    readonly onSent: (past: string) => void;
     readonly onClose: () => void;
   },
 ) {
-  const { view, task, opener, size, onSize, onSelect } = props;
+  const { view, task, opener, size, onSize } = props;
   const { board, now, questions } = view;
   const [again, setAgain] = useState(false);
-  const { progress, decision, question } = task;
-  const card = cardFor(board, task);
-  const place = questions.indexOf(task);
-  const next = questions[(place + 1) % Math.max(1, questions.length)];
+  const { progress, decision, asked } = task;
   const after = dependents(board, task.id);
   const before = board.tasks.filter(({ id }) => task.needs.includes(id));
   const result = progress.is === "reported" || progress.is === "done" ? progress : undefined;
   const done = progress.is === "done" ? decision : undefined;
   const back = decision && !decision.accepted ? decision : undefined;
-  const answer = question?.answer;
   const line = [looks[view.state(task)].label, view.detail(task)].filter(Boolean).join(" · ");
   const peek = size === "peek";
   return (
     <>
       <div className={css.detailTop}>
-        {size === "full" && (
+        {size === "full" ? (
           <button type="button" className={css.button} data-kind="quiet" onClick={onSize}>
             <Icon name="back" />
             Map
           </button>
-        )}
-        {card ? (
-          <span>
-            <b>Needs you</b>
-            {questions.length > 1 && ` · ${place + 1} of ${questions.length}`}
-          </span>
         ) : (
-          size !== "full" && (
-            <button type="button" className={css.button} data-kind="quiet" onClick={props.onClose}>
-              <Icon name={view.needs ? "back" : "close"} />
-              {view.needs ? `Needs you (${view.needs})` : "Close"}
-            </button>
-          )
-        )}
-        {card && next && next !== task ? (
-          <button
-            type="button"
-            className={css.button}
-            data-kind="quiet"
-            onClick={() => onSelect(next.id)}
-          >
-            Next
-            <Icon name="chevron" />
+          <button type="button" className={css.button} data-kind="quiet" onClick={props.onClose}>
+            <Icon name={view.needs ? "back" : "close"} />
+            {view.needs ? `Needs you (${view.needs})` : "Close"}
           </button>
-        ) : (
-          peek &&
-          !card && (
-            <button type="button" className={css.button} data-kind="quiet" onClick={onSize}>
-              Show more
-            </button>
-          )
+        )}
+        {peek && (
+          <button type="button" className={css.button} data-kind="quiet" onClick={onSize}>
+            Show more
+          </button>
         )}
       </div>
       <div className={css.detailBody}>
         <Header
           where={`${board.title} › ${findWave(board, task.waveId)?.title ?? ""}`}
-          title={card?.title ?? task.title}
+          title={task.title}
           line={
-            card ? (
-              `About “${task.title}”`
-            ) : (
-              <>
-                {line} · <span title={task.owner}>{view.name(task)}</span>
-              </>
-            )
+            <>
+              {line} · <span title={task.owner}>{view.name(task)}</span>
+            </>
           }
         />
-        {card && <p className={css.note}>{card.why}</p>}
-        <Words title="More about it" text={card?.context} />
+        {questions.includes(task) && <Question task={task} opener={opener} />}
         <Words title={done ? "Result" : "What the worker reports"} text={result?.evidence} />
         <Words title="What was checked" text={done?.checked} />
         <Words title="Not tested" text={done?.untested} />
-        {answer && (
-          <Words
-            title={answer.relayed ? "You said in the thread" : "You answered"}
-            text={[answer.choice, answer.note].filter(Boolean).join(". ")}
-          />
-        )}
+        <Words title={asked?.choice ? `You answered “${asked.text}”` : ""} text={asked?.choice} />
         {back && (
           <p className={css.note}>
             Came back {ago(back.at, now)}: “{back.reason}”
@@ -390,36 +415,10 @@ export function TaskDetail(
           <p className={css.prose}>{task.brief}</p>
         </details>
       </div>
-      {card ? (
-        <>
-          <Decide
-            key={`${task.attempt} ${card.title}`}
-            {...props}
-            act={props.send}
-            choices={card.choices}
-            then={then(props)}
-            hidden={peek}
-          />
-          {/* Reading comes first. A phone has no room for a result and its answers under the map. */}
-          {peek && (
-            <div className={css.foot}>
-              <button type="button" className={css.button} data-kind="primary" onClick={onSize}>
-                Read and answer
-              </button>
-            </div>
-          )}
-        </>
-      ) : (
-        result &&
+      {result &&
         !peek &&
         (again ? (
-          <Decide
-            {...props}
-            act={props.send}
-            choices={[redoCard(board, task)]}
-            then={then(props)}
-            onCancel={() => setAgain(false)}
-          />
+          <Redo {...props} onClose={() => setAgain(false)} />
         ) : (
           <div className={css.foot}>
             <button type="button" className={css.button} onClick={() => setAgain(true)}>
@@ -427,8 +426,7 @@ export function TaskDetail(
               Do it again
             </button>
           </div>
-        ))
-      )}
+        ))}
     </>
   );
 }
@@ -561,6 +559,14 @@ export function Overview(props: Shared) {
   const tasks = count(board.tasks.length, "task");
   const size = `${tasks} in ${count(board.waves.length, "stage")}`;
   const thread = threadId ? "the thread" : "a thread";
+  const questions = view.questions.length > 0 && (
+    <section aria-label="Needs you">
+      <h3>Needs you</h3>
+      {view.questions.map((task) => (
+        <Question key={task.id} task={task} opener={opener} />
+      ))}
+    </section>
+  );
   if (phase === "stopped")
     return (
       <>
@@ -570,6 +576,7 @@ export function Overview(props: Shared) {
             title={board.going ? "Foreman stopped with work left" : "The plan was not finished"}
             line={stopReason(board)}
           />
+          {questions}
           {board.going && left.length > 0 && (
             <dl className={css.facts}>
               <Fact icon="clock" label="Left">
@@ -634,6 +641,7 @@ export function Overview(props: Shared) {
       <>
         <div className={css.detailBody}>
           <Header where={board.title} title="Plan ready" line={size} />
+          {questions}
           <dl className={css.facts}>
             <Fact icon="user" label="Agents">
               {view.agents.length === 1 && `${view.agents[0]}, `}up to {board.capacity} at once
@@ -660,19 +668,21 @@ export function Overview(props: Shared) {
   const working = view.withState("working");
   return (
     <div className={css.detailBody}>
-      <div className={css.calm}>
-        <Icon name="done" />
-        <b>Nothing waits on you</b>
-        <p>
-          {board.paused
-            ? "New work is paused."
-            : board.planning
-              ? "The plan is being changed. New work starts when that is done."
-              : board.reviews
-                ? "You are asked when a result is in."
-                : "You are asked only what Foreman cannot settle."}
-        </p>
-      </div>
+      {questions || (
+        <div className={css.calm}>
+          <Icon name="done" />
+          <b>Nothing waits on you</b>
+          <p>
+            {board.paused
+              ? "New work is paused."
+              : board.planning
+                ? "The plan is being changed. New work starts when that is done."
+                : board.reviews
+                  ? "You are asked when a result is in."
+                  : "You are asked only what Foreman cannot settle."}
+          </p>
+        </div>
+      )}
       {working.map((task) => (
         <button
           key={task.id}

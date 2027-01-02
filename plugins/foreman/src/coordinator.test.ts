@@ -24,13 +24,16 @@ describe("what a worker is told", () => {
     const back = [...T.launch("a"), T.report("a"), T.redo("a", 1, "The Linux build fails.")];
     expect(launched(...back).args.task).toContain("sent back: The Linux build fails.");
     const asked = as(lead, going, T.ask("a"));
-    const board = as(lead, as(you, asked, T.answer(asked, "a", "Two")), T.dispatch("a"));
+    const board = as(lead, asked, T.answered("a"), T.dispatch("a"));
     const request = requestFor(board, { type: "dispatch", taskId: "a" });
     expect(JSON.stringify(request)).toContain("Decided: Which name? Two");
-    expect(
-      launched(T.task("a", "one", [], { outside: "Pushes main", allowed: "Yes" }), T.complete).args
-        .task,
-    ).toContain("nothing beyond it: Pushes main");
+    const push = T.task("a", "one", [], { outside: "Pushes main" });
+    const words = "May an agent do this? Pushes main";
+    const allowed = T.recorded(as(lead, going, push, T.complete, T.ask("a", words)), "a", "Allow");
+    const started = as(lead, allowed, T.dispatch("a"));
+    const order = JSON.stringify(requestFor(started, { type: "dispatch", taskId: "a" }));
+    expect(order).toContain("nothing beyond it: Pushes main");
+    expect(order).not.toContain("Decided");
   });
 });
 
@@ -60,8 +63,9 @@ describe("where a worker works", () => {
 
   it("is left to the coordinator when the person accepted the result", () => {
     const mine = as(lead, going, { type: "reviews", by: "user" }, ...T.launch("a"), T.report("a"));
-    const yes = { type: "answer", taskId: "a", asked: "result-1", choice: "Accept" } as const;
-    expect(standing(as(you, mine, yes), noon)).toMatch(
+    const asked = as(lead, mine, T.ask("a", "Accept the result of “Do a”?"));
+    expect(standing(asked, noon)).toMatch(/just answered about a “Do a”, end your turn/);
+    expect(standing(T.recorded(asked, "a", "Accept"), noon)).toMatch(
       /- The user accepted a “Do a”, attempt 1. Bring its commits in, then accept it/,
     );
   });
@@ -140,13 +144,15 @@ it("plans with the project's own model evaluations, and the person's choice firs
   expect(skills.run).toContain(guide);
 });
 
-it("asks the person last, and only for what the board accepts", () => {
+it("asks the person last, through T3, and goes on meanwhile", () => {
   for (const rule of [
     "Try to settle it first",
-    "`choice`",
-    "`stuck`",
-    "`stop`",
     "pick one, say so and go on",
+    "Call `ask_user`, never a question tool that waits",
+    '{type:"ask",taskId,requestId,text}',
+    '{type:"answered",taskId,requestId,choice}',
+    "withdraw",
+    "Only T3's own record that a person answered counts",
   ])
     expect(guide).toContain(rule);
 });

@@ -1,3 +1,4 @@
+import { hear, type Heard } from "./answers.ts";
 import { wakeText } from "./coordinator.ts";
 import type { ThreadWake } from "./host.ts";
 import { left, maxIdle } from "./lists.ts";
@@ -33,10 +34,27 @@ export const afterPress = (
 ) =>
   board.going || actions.some(({ type }) => type === "start") ? wakeFor(board, now, revision) : [];
 
-/** After any run in the project. Undefined when the run has nothing to do with the plan. */
-export function afterRun(board: Board, run: Ended, now: string, revision: number) {
-  const next = runEnded(board, run, now);
-  if (!next) return undefined;
+const nothing: ReadonlyMap<string, Heard> = new Map();
+/**
+ * After any run in the project, with what T3 recorded for the questions that its thread asked. Undefined
+ * when the run has nothing to do with the plan.
+ */
+export function afterRun(
+  before: Board,
+  run: Ended,
+  now: string,
+  revision: number,
+  heard = nothing,
+) {
+  const answered = hear(before, run.threadId, heard, now);
+  const board = answered ?? before;
+  const ended = runEnded(board, run, now) ?? answered;
+  if (!ended) return undefined;
+  // An answer is news, so the turns before it no longer count.
+  const next: Board =
+    answered && ended.coordinator
+      ? { ...ended, coordinator: { ...ended.coordinator, idle: 0 } }
+      : ended;
   const { coordinator, going, tasks } = next;
   // T3 itself wakes the thread that launched a worker. It cannot tell a turn that had just ended by then.
   const passedOn = tasks.some(

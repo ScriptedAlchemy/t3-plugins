@@ -4,10 +4,8 @@ import { findTask, statusLine, survey, type Survey } from "./board.ts";
 import {
   Options,
   Overview,
-  Sent,
   TaskDetail,
   type Opener,
-  type Receipt,
   type Send,
   type Shared,
 } from "./Detail.tsx";
@@ -25,9 +23,6 @@ function useNow() {
   }, []);
   return now;
 }
-
-/** How long an answer stays confirmed. */
-const receiptStays = 8_000;
 
 /** T3 opens its side panel narrow, so the details sit beside the map only when both fit. */
 type Layout = "phone" | "stacked" | "wide";
@@ -133,33 +128,20 @@ export function Foreman(props: {
   const now = useNow();
   const view = useMemo(() => survey(board, now), [board, now]);
   const { root, layout } = useLayout();
-  const [chosen, setChosen] = useState<{ readonly id: string; readonly opened?: true }>();
+  const [chosen, setChosen] = useState<string>();
   const [options, setOptions] = useState(false);
   const [full, setFull] = useState(false);
-  const [receipt, setReceipt] = useState<Receipt>();
   const [scope, setScope] = useState<Scope>(() => (view.needs ? "asks" : "working"));
   const [shown, setShown] = useState<"map" | "list">("map");
   const [query, setQuery] = useState("");
   const [zoom, setZoom] = useState(1);
 
-  // The first question opens by itself. It then stays, so a new one cannot take its place mid-answer.
-  // Once someone else settles it, the next one may. A plan that stopped comes before any question.
-  const task = findTask(board, chosen?.id);
-  const [first] = view.left.length ? [] : view.questions;
-  const settled = chosen?.opened && task && !view.questions.includes(task);
-  if (!options && (settled || (!task && first))) setChosen(first && { id: first.id, opened: true });
-
+  const task = findTask(board, chosen);
   const select = (id: string | undefined) => {
-    setReceipt(undefined);
     setOptions(false);
     if (id === undefined) setFull(false);
-    setChosen(id === undefined ? undefined : { id });
+    setChosen(id);
   };
-  useEffect(() => {
-    if (!receipt) return;
-    const timer = setTimeout(() => setReceipt(undefined), receiptStays);
-    return () => clearTimeout(timer);
-  }, [receipt]);
   const show = (next: Scope) => {
     setScope(next);
     // The details must show what the tab is about, not what was open before.
@@ -206,10 +188,7 @@ export function Foreman(props: {
               className={css.button}
               data-kind={phone ? undefined : "quiet"}
               aria-pressed={options}
-              onClick={() => {
-                setReceipt(undefined);
-                setOptions(!options);
-              }}
+              onClick={() => setOptions(!options)}
             >
               <Icon name={board.paused ? "pause" : "options"} />
               {board.paused ? "Paused" : "Options"}
@@ -269,7 +248,6 @@ export function Foreman(props: {
         </div>
       </div>
       <aside className={css.detail} aria-label="Details">
-        {receipt && !options && <Sent receipt={receipt} />}
         {options ? (
           <Options {...common} onClose={() => setOptions(false)} />
         ) : task ? (
@@ -279,12 +257,6 @@ export function Foreman(props: {
             task={task}
             size={phone ? (full ? "full" : "peek") : undefined}
             onSize={() => setFull(!full)}
-            onSent={(past) => {
-              // The next question opens by itself, below the map that shows what this one unlocked.
-              setReceipt({ past, title: task.title });
-              setChosen(undefined);
-              setFull(false);
-            }}
             onClose={() => select(undefined)}
           />
         ) : (

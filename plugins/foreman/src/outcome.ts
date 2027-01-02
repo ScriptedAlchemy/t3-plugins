@@ -9,7 +9,7 @@ export interface Call {
   readonly thread: string | undefined;
 }
 
-const historyLimit = 200;
+export const historyLimit = 200;
 
 export const fail = (error: string): Outcome => ({ ok: false, error });
 export const keep = (board: Board): Outcome => ({ ok: true, board });
@@ -41,13 +41,6 @@ export const changeTask = (board: Board, call: Call, message: string, next: Task
     { tasks: board.tasks.map((task) => (task.id === next.id ? next : task)) },
     next.id,
   );
-
-/** The coordinator did something about the answer. */
-export function acted(task: Task): Task {
-  const { question } = task;
-  if (!question?.answer) return task;
-  return { ...task, question: { ...question, answer: { ...question.answer, acted: true } } };
-}
 
 /** Something about an attempt that is over. It is written down once and changes nothing. */
 export function retain(board: Board, call: Call, message: string, task: Task): Outcome {

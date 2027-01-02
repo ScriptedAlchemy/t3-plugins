@@ -9,7 +9,7 @@ export type StdioServer = {
   args: string[];
   env: { name: string; value: string }[];
 };
-export type Step = { do: string; taskId?: string; attempt?: number };
+export type Step = { do: string; taskId?: string; attempt?: number; question?: string };
 type Reply = {
   revision: number;
   todo: Step[];
@@ -54,6 +54,19 @@ export async function connect(servers: StdioServer[]) {
     clientInfo: { name: "foreman-test", version: "1" },
   });
   send({ method: "notifications/initialized" });
+  /** Asks the person in T3 without waiting, and writes down what was asked. */
+  async function ask(taskId: string, question: string, labels: readonly string[]) {
+    const options = labels.map((label) => ({ label, description: `${label}.` }));
+    const clientRequestId = `${taskId}-${question}`.slice(0, 100);
+    const { requestId } = await call("ask_user", {
+      clientRequestId,
+      questions: [{ header: "Question", question, options }],
+    });
+    return edit({ type: "ask", taskId, requestId, text: question });
+  }
+  /** Each action names its own task and attempt, so it needs no revision. */
+  const edit = async (action: object): Promise<Reply> =>
+    (await call(write, { commandId: crypto.randomUUID(), input: { action } })).value;
   const write = "t3_p_t3__foreman_change";
   const read = "t3_p_t3__foreman_board";
   const listed = await request("tools/list", {});
@@ -65,9 +78,8 @@ export async function connect(servers: StdioServer[]) {
   return {
     call,
     board: async (input = {}) => (await call(read, { input })).value,
-    /** Each action names its own task and attempt, so it needs no revision. */
-    edit: async (action: object): Promise<Reply> =>
-      (await call(write, { commandId: crypto.randomUUID(), input: { action } })).value,
+    edit,
+    ask,
     close: () => bridge.kill(),
   };
 }
@@ -77,7 +89,10 @@ export async function stageBoard(servers: StdioServer[], file: string) {
   const { step, actions } = JSON.parse(await readFile(file, "utf8"));
   const agent = await connect(servers);
   try {
-    for (const action of actions) await agent.edit(action);
+    for (const action of actions)
+      if (action.type === "ask" && !action.requestId)
+        await agent.ask(action.taskId, action.text, action.options);
+      else await agent.edit(action);
     return `Staged ${step}`;
   } finally {
     agent.close();

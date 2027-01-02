@@ -20,7 +20,7 @@ const saved = (...tasks: object[]) => ({
 });
 
 it("keeps every step of a plan through saving and reading", () => {
-  const push = { outside: "Pushes main", allowed: "Push it" };
+  const push = { outside: "Pushes main" };
   const steps = [T.task("p", "two", [], push), ...T.launch("a"), T.report("a"), T.redo("a")];
   const more = [...T.launch("a", 2), T.report("a", 2), T.accept("a", 2), T.ask("b")];
   let board = going;
@@ -28,7 +28,7 @@ it("keeps every step of a plan through saving and reading", () => {
     board = as(lead, board, action);
     expect(read(decode(write(board)))).toEqual(board);
   }
-  const said = as(you, board, T.answer(board, "b", "Two", { note: "Short." }));
+  const said = as(lead, board, T.answered("b"));
   expect(S.decodeUnknownSync(Board)(read(decode(write(said))))).toEqual(said);
 });
 

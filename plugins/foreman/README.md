@@ -20,7 +20,7 @@ Both send a short message, such as `$foreman:run Go on with the plan.` T3 gives 
 1. Say what you want done and choose **Plan with Foreman**. The plan appears task by task. Change it by asking in the thread.
 2. Press **Start the plan** in the panel, on the page or on the phone, or choose **Run Foreman** in the thread. That is the last click a plan needs.
 3. The thread that wrote the plan runs it. It hands each task to an agent, answers that agent's questions, checks the result itself and starts what comes next, up to the number of agents you allow.
-4. You are asked only what is yours to decide. The first question opens by itself, with the options and what Foreman would take. Answer there, or in the thread. Only the work that needs the answer waits for it.
+4. You are asked only what is yours to decide, on T3's own question card. It shows in the thread list, on the phone and in push notifications, with no panel open. Foreman shows each open question in one line with a button that opens it. Only the work that needs the answer waits for it.
 5. At the end you see what was made, what was checked and what nobody tested. **Do it again** sends any result back with your reason.
 
 | You see | Meaning |
@@ -63,9 +63,10 @@ T3 wakes the coordinator when one of its workers finishes or asks. When a run en
 - A turn that ends early is woken again while `todo` has work, from [wake.ts](src/wake.ts). Any write resets the count of turns that changed nothing. A plan that is not complete is finished only when the person asks.
 - `dispatch` asks T3 for a checkout of its own (`isolation: "worktree"`), unless the task is `readOnly`. The coordinator merges the commits that `made` lists, then sends `accept`. If the user accepts results themselves, the task is done once the coordinator has done the same.
 - `dispatch` and `claimSchedule` return a T3 request. Send it unchanged, and record T3's answer with `link` or `scheduled`. T3 returns the same task for the same request, so repeat a launch that was not confirmed in the thread that made it.
+- Questions live in T3. The coordinator calls `ask_user`, which does not stop its turn, and records the request with `ask` and the answer with `answered`. The two questions that `todo` words itself, a permission and the person's verdict on a result, are different: only T3's record that a person answered exactly that question counts. Foreman reads it when the run ends, in [answers.ts](src/answers.ts), so an agent cannot give itself permission.
 - A worker never writes to the board. Its assignment says to ask the coordinator, with its question tool or by ending its turn with the question.
 
-[lists.ts](src/lists.ts) has the two lists that everything else reads: `todo`, and `asks` for what only a person can do. Boards from earlier releases keep their saved form. [stored.ts](src/stored.ts) turns them into tasks with one kind of progress and back. A plan from an earlier release waits for its own go, even if some of its work has run.
+[lists.ts](src/lists.ts) has the two lists that everything else reads: `todo`, and `asks` for what only a person can do. What Foreman needs of T3 that no released plugin API has yet is in [host.ts](src/host.ts). Boards from earlier releases keep their saved form. [stored.ts](src/stored.ts) turns them into tasks with one kind of progress and back. A plan from an earlier release waits for its own go, even if some of its work has run.
 
 The program fits in four 56,000-byte pages, including repeated wave metadata. Recent history keeps up to 200 events within 24,000 bytes. A write over budget fails atomically.
 
@@ -83,4 +84,4 @@ pnpm exec rstest run --config rstest.app.config.ts test/app/foreman.test.ts
 
 The app test uses a temporary T3 home and an ACP fixture. Through the real T3 MCP bridge, the fixture plans, delegates to children, checks their results and finishes the plan, while each child tries to approve its own work. The tests also cover the panel and page at three sizes and the phone screens' data.
 
-`test/app/foreman-journey.test.ts` says what a plan that runs by itself has to do, one check at a time. A check that still needs a change in T3 is marked `waits for`. It has to fail for the reason beside it, and the test says so once it passes.
+`test/app/foreman-journey.test.ts` says what a plan that runs by itself has to do, one check at a time. This release declares `threadWake`, so these tests need a T3 Code that has it.

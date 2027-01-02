@@ -63,32 +63,37 @@ describe("phone screens", () => {
     expect(said(again, screens.home)).not.toContain("Continue");
   });
 
-  it("asks with the map's own card, and picks nothing in advance", () => {
+  it("shows a question in one line that opens it in T3, and never a form of its own", () => {
     const asked = as(lead, going, T.ask("a"));
-    const shown = said(asked, screens.task, at);
-    for (const text of ["Which name?", "It is taste.", "One (recommended)", "One: Short."])
-      expect(shown).toContain(text);
-    const form = button(asked, screens.task, at, "Confirm");
-    expect(outcome(asked, form)).toBe("Choose an answer first.");
-    expect(outcome(asked, { ...form, answer: "3" })).toBe("Say what you want instead first.");
-    const done = press(asked, { ...form, answer: "2" });
-    expect(get(done, "a").question?.answer?.choice).toBe("Two");
-    expect(outcome(done, { ...form, answer: "2" })).toMatch(/no longer open/);
+    for (const [screenId, parameters] of [
+      [screens.home, {}],
+      [screens.task, at],
+    ] as const) {
+      const shown = screenView({ screenId, parameters }, asked, noon);
+      if (typeof shown === "string") throw new Error(shown);
+      const line = shown.sections.flatMap((one) => one.items).find((item) => "request" in item);
+      expect(line).toMatchObject({
+        ...{ kind: "link", label: "Which name?", screenId: screens.task, parameters: at },
+        request: { threadId: lead, requestId: "q-a" },
+      });
+      expect(items(asked, screenId, parameters).some(({ kind }) => kind === "choice")).toBe(false);
+    }
+    // A T3 Code that cannot open it lands on the task, which says where to answer.
+    expect(said(asked, screens.task, at)).toContain("Answer it in the chat.");
+    const done = as(lead, asked, T.answered("a", "Two"));
+    expect(said(done, screens.task, at)).toContain("Two");
   });
 
   it("lets the person check every result, and do finished work again", () => {
     const own = press(going, button(going, screens.pace, {}, "Check them myself"));
-    const review = as(lead, own, ...T.launch("a"), T.report("a"));
-    const form = button(review, screens.task, at, "Confirm");
-    expect(outcome(review, { ...form, answer: "2" })).toBe("What has to change first.");
-    const done = as(lead, press(review, { ...form, answer: "1" }), T.accept("a"));
-    expect(get(done, "a").decision).toMatchObject({ by: "user", accepted: true });
+    expect(own.reviews).toBe("user");
+    expect(press(own, button(own, screens.pace, {}, "Let Foreman check")).reviews).toBeUndefined();
+    const done = as(lead, going, ...T.finish("a"));
     const redo = button(done, screens.task, at, "Do it again");
     expect(outcome(done, redo)).toBe("Write what has to change first.");
     expect(said(press(done, { ...redo, note: "It broke." }), screens.task, at)).toContain(
       "It broke.",
     );
-    expect(press(own, button(own, screens.pace, {}, "Let Foreman check")).reviews).toBeUndefined();
   });
 
   it("ends with what was made and what nobody tested", () => {

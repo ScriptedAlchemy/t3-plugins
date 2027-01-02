@@ -151,12 +151,30 @@ function Program({
   );
 }
 
-function Page({ scope: { environmentId, projectId } }: PluginPageProps) {
+function Page({ scope: { environmentId, projectId }, actions }: PluginPageProps) {
+  // No chat is open beside the page. It opens only a question, in T3's own controls.
+  const opener = useMemo<Opener>(
+    () => ({
+      can: ({ kind }) => kind === "question" && actions !== undefined,
+      open: (target) => {
+        if (target.kind !== "question" || !environmentId) return;
+        const { threadId, requestId } = target;
+        void actions?.openRuntimeRequest({
+          kind: "runtime-request",
+          environmentId,
+          threadId,
+          requestId,
+        });
+      },
+    }),
+    [actions, environmentId],
+  );
   return environmentId && projectId ? (
     <Program
       key={JSON.stringify([environmentId, projectId])}
       environmentId={environmentId}
       projectId={projectId}
+      opener={opener}
     />
   ) : (
     <p className={css.loading}>Open Foreman from a project.</p>
@@ -167,6 +185,8 @@ function resourceOf(target: Target, scope: WorkspacePanelProps["scope"]): Worksp
   const { environmentId, threadId, projectId } = scope;
   const here = { environmentId, threadId };
   if (target.kind === "thread") return { ...here, kind: "thread", targetThreadId: target.threadId };
+  if (target.kind === "question")
+    return { environmentId, ...target, kind: "runtime-request" };
   const { item } = target;
   switch (item.kind) {
     case "pull-request":
