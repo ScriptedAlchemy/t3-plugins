@@ -82,8 +82,8 @@ const launch = (id: string, receipt = `receipt-${id}`) => [
 const report = (id: string, evidence: string) => ({ type: "report", ...one(id), evidence });
 const question = "Which name should it have?";
 /** The chat's agent asks this in T3, as the guide says. */
-const ask = (taskId: string) => ({
-  ...{ type: "ask", taskId, text: question, options: ["Foreman", "Overseer"] },
+const ask = (taskId: string, text = question) => ({
+  ...{ type: "ask", taskId, text, options: ["Foreman", "Overseer"] },
 });
 const detailsOf = (part: Page | Locator) =>
   part.getByRole("complementary", { name: "Details" });
@@ -242,15 +242,16 @@ test("the map shows what belongs to a task and moves nothing, and the overview l
   story("foreman-map", async (thread) => {
     const { page, scope } = thread;
     const later = { waveId: "W2" };
+    const asked = "iPhone  or\n  Android?";
     await stage(
       thread,
       ...plan.slice(0, 2),
-      { type: "wave", id: "W2", title: "Ship" },
+      ...[{ type: "wave", id: "W2", title: "Ship" }, { type: "wave", id: "W3", title: "After" }],
       ...[task("T1", "Package the remote"), task("T2", "Smoke test", ["T1"])],
       task("T3", "Write notes"),
       task("T4", "Publish it", ["T2", "T3"], later),
       ...[task("T5", "Tell people", ["T4"], later), task("T6", "Clean up", ["T1"], later)],
-      ...[complete, { type: "start" }, ...launch("T1"), ask("T3")],
+      ...[complete, { type: "start" }, ...launch("T1"), ask("T3", asked)],
     );
     await page.goto("/extensions/t3/foreman/map?" + new URLSearchParams(scope));
     const map = page.getByRole("region", { name: "Work map" });
@@ -269,7 +270,12 @@ test("the map shows what belongs to a task and moves nothing, and the overview l
 
     // Each part says its own, with the question in full and not only on the card.
     const part = (name: string) => details.getByRole("region", { name });
-    await part("Needs you").getByText(question).waitFor();
+    const shown = part("Needs you").locator("[data-asked]");
+    // As it was asked: nothing is made a capital, and its spaces and line break stay.
+    expect(await shown.innerText()).toBe(asked);
+    const drawn = (await card("T3").innerText()).replaceAll("\n", "");
+    expect(drawn).toContain("iPhone  or");
+    expect(drawn).toContain("  Android?");
     await part("Needs you").getByRole("button", { name: /^Publish it/ }).waitFor();
     await part("Now").getByRole("button", { name: /^Package the remote/ }).waitFor();
     await part("Now").getByRole("button", { name: /starts here once you answer/ }).waitFor();
@@ -308,6 +314,12 @@ test("the map shows what belongs to a task and moves nothing, and the overview l
     expect(await map.locator("[data-task]").count()).toBe(6);
     await ship.click();
     await expect.poll(() => placesOf(map)).toEqual(before);
+
+    // A stage without a task has its place, and folds like any other.
+    const empty = map.getByRole("button", { name: "After, 0 tasks" });
+    await empty.click();
+    expect(await empty.getAttribute("aria-expanded")).toBe("false");
+    await empty.click();
 
     await card("T1").focus();
     await page.keyboard.press("ArrowRight");

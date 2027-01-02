@@ -219,6 +219,17 @@ test.concurrent("two workers never see each other's files or the person's, and a
   const left = (await git(plan.thread, "worktree", "list", "--porcelain")).match(/^worktree /gm);
   expect(left).toHaveLength(2);
   expect(await git(plan.thread, "log", "--all", "--format=%s")).toContain("T2, attempt 1");
+  // Once a minute, T3 settles the threads of workers whose result is in, also of the one that was sent back.
+  // The thread that runs the plan stays open.
+  const open = async () => {
+    const { threads } = await firstEvent(plan.thread, "orchestration.subscribeShell", {}, "snapshot");
+    const { projectId } = plan.thread.scope;
+    return threads
+      .filter((one: { projectId: string }) => one.projectId === projectId)
+      .filter((one: { settledOverride: string | null }) => one.settledOverride !== "settled")
+      .map(({ id }: { id: string }) => id);
+  };
+  await expect.poll(open, { timeout: 90_000, interval: 2_000 }).toEqual([plan.thread.scope.threadId]);
   // What the person had not committed is still there, and still theirs.
   expect(await git(plan.thread, "status", "--porcelain", "draft.txt")).toBe("?? draft.txt");
 });

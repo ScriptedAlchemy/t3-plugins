@@ -36,13 +36,13 @@ The lines say what holds a task back:
 | Dashed, in the colour of a warning | It waits for your answer |
 | Thin | What it needed is done |
 
-Point at a task, or press it, to light what it needs and what it unlocks. Everything that has nothing to do with it fades, and nothing moves. A task that needs you never fades. Press it again, press an empty spot or press Escape to let go. **Find a task** fades what does not match, and the three tabs on a phone do the same. The arrow keys go to the nearest card and Enter opens it. The last of the three zoom buttons shows the whole plan. **List** shows the same tasks in rows.
+Point at a task, or press it, to light what it needs and what it unlocks. While you point, the map shows that task, and then the one you pressed again. Everything that has nothing to do with it fades, and nothing moves. A task that needs you never fades. Press it again, press an empty spot or press Escape to let go. **Find a task** fades what does not match, and the three tabs on a phone do the same. The arrow keys go to the nearest card and Enter opens it. The last of the three zoom buttons shows the whole plan. **List** shows the same tasks in rows.
 
 Above the map you see how many tasks are done, how many need you, and one mark for each agent the plan may use. A dashed mark is an agent that has finished and whose result is not in yet.
 
 ### Read the overview
 
-While no task is chosen, the details beside or below the map say what matters now. A part with nothing in it is left out.
+While no task is chosen, the details say what matters now. They are below the map, and beside it on a very wide screen. A part with nothing in it is left out.
 
 - **Needs you:** each open question, the task it is about and the work it holds back.
 - **Now:** one place for each agent, with what it works on, or what starts there next. Below them are the results that are being checked, which use no agent.
@@ -70,6 +70,8 @@ Work stops for you only in these cases:
 **Options** pauses new work, sets how many agents run at once, sets a start time and says who checks the results.
 
 Each agent that changes files works in a Git checkout of its own, made from your last commit. It sees neither your uncommitted files nor another agent's. The thread that runs the plan checks the work there and brings its commits into your checkout only when the result is accepted, always as a fast-forward, so nothing on your branch ever has to be undone. It then removes that agent's checkout and branch, if they are clean and every commit is in. A result that is sent back brings nothing in, and its checkout stays, so nothing of it is lost. A task keeps saying that a result came back and why. In a folder without Git, agents work in the folder itself, one at a time.
+
+T3 settles a worker's thread within about a minute after its result is in, so finished workers do not pile up in the thread list. They still open from the map. The thread that runs the plan stays open, and your own settings say when T3 settles it.
 
 When you redo finished work, its commits stay, and the next attempt starts from them. What was built on it keeps its result and is checked again afterwards. Work that is still running goes on.
 
