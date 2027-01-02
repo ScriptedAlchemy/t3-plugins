@@ -1,5 +1,5 @@
 import { expect, it } from "@rstest/core";
-import { heardFrom, isComing } from "./host.ts";
+import { heardFrom, isComing, workerFrom } from "./host.ts";
 
 /** Records as T3 stores them (runtime request and its item in the chat). */
 const item = JSON.stringify({
@@ -42,4 +42,17 @@ it("counts only a turn that starts by itself as one that comes", () => {
   ]);
   // T3 holds the queue after a turn that failed, and nothing but a new message frees it.
   expect([run({ queueHeld: true }), "not json"].map(isComing)).toEqual([false, false]);
+});
+
+it("knows that T3 still has to tell the thread about a worker that is over", () => {
+  const worker = (status: string, state?: string) =>
+    workerFrom(JSON.stringify({ status, ...(state && { completionDelivery: { state } }) }));
+  expect(worker("completed", "claimed")).toEqual({ over: true, owed: true });
+  expect(worker("failed", "pending")).toEqual({ over: true, owed: true });
+  // The thread has the message, or read the result itself, or a person's Stop ended the matter.
+  for (const state of ["delivered", "acknowledged", "disposed", undefined])
+    expect(worker("completed", state)).toEqual({ over: true, owed: false });
+  // Every worker starts as pending.
+  expect(worker("running", "pending")).toEqual({ over: false, owed: false });
+  expect(workerFrom("not json")).toEqual({ over: false, owed: false });
 });

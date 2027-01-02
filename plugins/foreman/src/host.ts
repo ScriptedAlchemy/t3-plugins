@@ -47,17 +47,28 @@ export const isComing = (json: string) => {
   return run !== undefined && run.queueHeld !== true;
 };
 
-const Worker = S.fromJsonString(S.Struct({ status: S.String }));
+const Worker = S.fromJsonString(
+  S.Struct({
+    status: S.String,
+    completionDelivery: S.optionalKey(S.Struct({ state: S.String })),
+  }),
+);
 const decodeWorker = S.decodeUnknownOption(Worker);
-const isOver = (json: string) =>
-  ["completed", "failed", "cancelled", "interrupted"].includes(
-    Option.getOrUndefined(decodeWorker(json))?.status ?? "",
-  );
+/**
+ * Whether a worker is over, and whether T3 still has to tell its thread. T3 writes down that a worker is over
+ * a moment before it queues the turn that says so, and until then no record of a turn shows that one comes.
+ */
+export function workerFrom(json: string) {
+  const worker = Option.getOrUndefined(decodeWorker(json));
+  const over = ["completed", "failed", "cancelled", "interrupted"].includes(worker?.status ?? "");
+  const owed = ["pending", "claimed"].includes(worker?.completionDelivery?.state ?? "");
+  return { over, owed: over && owed };
+}
 
 /**
  * What T3 knows at the end of a run about its thread: what became of the questions that it asked, which of
- * the workers that it started are over, and whether another turn runs or is queued already. Nothing is said
- * about a question that is still open. It fails only when the thread changed during the read, and then T3
+ * the workers that it started are over, and whether another turn runs, is queued or is sure to be. Nothing is
+ * said about a question that is still open. It fails only when the thread changed during the read, and then T3
  * runs the task again.
  */
 export function readThread(
@@ -85,6 +96,8 @@ export function readThread(
       active.items.map(({ id }) => id),
     );
     busy = turns.records.some(({ json }) => isComing(json));
+    // While T3 holds the queue, what it owes is held as well.
+    const held = turns.records.some(({ json }) => !isComing(json));
     const itemId = (id: string) => `turn-item:${id}`;
     const requests = yield* read("runtime-request", questions);
     const items = yield* read("turn-item", questions.map(itemId));
@@ -94,8 +107,11 @@ export function readThread(
     }
     for (const { id, reason } of requests.omitted)
       if (reason === "not-found") heard.set(id, { is: "unknown" });
-    for (const { id, json } of (yield* read("subagent", workers)).records)
-      if (isOver(json)) over.add(id);
+    for (const { id, json } of (yield* read("subagent", workers)).records) {
+      const worker = workerFrom(json);
+      if (worker.over) over.add(id);
+      if (worker.owed && !held) busy = true;
+    }
   }).pipe(
     Effect.catchIf(
       ({ reason }) => reason !== "stale",
