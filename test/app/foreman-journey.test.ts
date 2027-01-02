@@ -255,7 +255,8 @@ test.concurrent("an assignment, a worker's end and the standing context all say 
   await plan.done();
   const prompts = (await plan.prompts()).map(parts);
   for (const [context, message] of prompts) {
-    if (context) expect(context).toMatch(/^\[Plugin context: t3\/foreman\/coordinator\/plan\]/);
+    // Other plugins add standing context too. Each part names the plugin that T3 took it from.
+    if (context) expect(context).toMatch(/^\[Plugin context: t3\/[a-z-]+\//);
     if (!said.includes(message) && !isForemanWake(message))
       expect(message).toMatch(/^\[T3 message source: agent/);
   }

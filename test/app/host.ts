@@ -272,7 +272,7 @@ export async function start() {
         protocol: orchestrationProtocolVersion,
       };
     };
-    return { open, restart, close: () => resources.disposeAsync(), requests, cuaDriverError };
+    return { open, restart, cli, origin, close: () => resources.disposeAsync(), requests, cuaDriverError };
   } catch (e) {
     await resources.disposeAsync();
     throw e;
