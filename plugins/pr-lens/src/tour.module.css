@@ -1,0 +1,334 @@
+.tour {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: 0.25rem 1rem 0.75rem;
+}
+
+/* T3's segmented control: a muted track, and the chosen segment raised out of it. */
+.switch {
+  display: flex;
+  gap: 0.125rem;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0.125rem;
+  border-radius: 0.5rem;
+  background: var(--muted);
+}
+
+.switch button {
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 1.75rem;
+  padding: 0 0.75rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0.375rem;
+  color: var(--muted-foreground);
+  background: none;
+  font: inherit;
+  font-size: var(--text-small);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.switch button[aria-pressed="true"] {
+  color: var(--foreground);
+  background: var(--background);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+/* Above the words, so the buttons stay put however long a stop's words run. */
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.progress {
+  display: flex;
+  flex: 1;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.progress i {
+  flex: 0 1 1.25rem;
+  height: 0.1875rem;
+  border-radius: 0.125rem;
+  background: color-mix(in srgb, var(--muted-foreground) 35%, transparent);
+}
+
+.progress i[data-on] {
+  background: var(--foreground);
+}
+
+.button {
+  min-height: 1.75rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  color: inherit;
+  background: var(--background);
+  font: inherit;
+  font-size: var(--text-small);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.button[data-primary] {
+  border-color: var(--foreground);
+}
+
+.button:hover {
+  background: var(--muted);
+}
+
+.button:disabled {
+  color: var(--muted-foreground);
+  cursor: default;
+  opacity: 0.55;
+}
+
+.tour :is(button, a, summary):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* A heading and two lines are held for every stop, so the map under them rarely moves. */
+.words {
+  display: grid;
+  align-content: start;
+  gap: 0.125rem;
+  min-height: calc(var(--text) * 1.45 + var(--text-small) * 2.9 + 0.125rem);
+}
+
+.words h3 {
+  margin: 0;
+  font-size: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.words p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+
+.words .detail {
+  margin-top: 0.25rem;
+  color: var(--foreground);
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A word that leads somewhere. */
+.cite,
+.place {
+  position: relative;
+  color: var(--foreground);
+  text-decoration: underline;
+  text-decoration-color: var(--muted-foreground);
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.cite[aria-current],
+.place[aria-current] {
+  font-weight: 600;
+  text-decoration-color: var(--foreground);
+}
+
+.words .places {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.75rem;
+  margin-top: 0.25rem;
+}
+
+/* The camera moves the picture; the reader does not pan it, so a swipe here still scrolls the page. */
+.stage {
+  position: relative;
+  min-height: 4rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--card, var(--background));
+  transition: height 0.35s ease;
+}
+
+.layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  transition: transform 0.55s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: arrive 0.25s ease;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+.layer img {
+  display: block;
+  max-width: none;
+}
+
+.veil {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  color: var(--foreground);
+  pointer-events: none;
+}
+
+/* What the stop is about stays lit; everything around it fades toward the page. */
+.shade {
+  fill: var(--card, var(--background));
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.veil[data-on] .shade {
+  opacity: 0.72;
+}
+
+.route {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.card {
+  position: absolute;
+  border-radius: 0.5rem;
+}
+
+/* Whose the lit thing is, held over the top of the stage when the camera cannot keep both in view. */
+.band {
+  position: absolute;
+  inset: 0 0 auto;
+  border-bottom: 1px solid var(--border);
+  animation: arrive 0.25s ease;
+}
+
+.pin {
+  position: absolute;
+  overflow: hidden;
+}
+
+.pin img {
+  position: absolute;
+  display: block;
+  max-width: none;
+}
+
+/* Where the map came from. Its room is held from the start, so news arriving moves nothing. */
+.foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.75rem;
+  min-height: 2rem;
+  color: var(--muted-foreground);
+  font-size: var(--text-small);
+}
+
+.source {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.source p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.foot .switch {
+  flex: none;
+}
+
+.missing summary {
+  width: fit-content;
+  color: var(--foreground);
+  cursor: pointer;
+}
+
+.foot .missing ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.75rem;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.missing a {
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage,
+  .layer,
+  .band,
+  .shade {
+    transition: none;
+    animation: none;
+  }
+}
+
+/* A fingertip needs 44 px. */
+@media (pointer: coarse) {
+  .button,
+  .switch button {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .foot {
+    min-height: 3rem;
+  }
+
+  .place {
+    display: inline-flex;
+    align-items: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .missing summary {
+    min-width: 2.75rem;
+    padding-block: 0.75rem;
+  }
+
+  /* A word in a sentence keeps its line; the finger's target is laid over it. */
+  .cite::after {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 100%;
+    min-width: 2.75rem;
+    height: 2.75rem;
+    transform: translate(-50%, -50%);
+    content: "";
+  }
+}
