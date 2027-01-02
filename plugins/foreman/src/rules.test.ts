@@ -1,384 +1,307 @@
 import { describe, expect, it } from "@rstest/core";
 import * as S from "effect/Schema";
-import { Action, Board } from "./model.ts";
-import { decide, initial, ready } from "./rules.ts";
+import { refusal as cannotStart } from "./lists.ts";
+import { Board, type Action } from "./model.ts";
+import { initial, runEnded } from "./rules.ts";
+import * as T from "./testing.ts";
+import { after, as, at, get, is, lead, noon, plan, refusal, worker, you } from "./testing.ts";
 
-const now = "2027-01-01T12:00:00.000Z";
-const later = "2027-01-01T13:00:00.000Z";
+const reported = as(lead, plan, ...T.launch("a"), T.report("a"));
+const can = (board: Board, id: string, now = noon) =>
+  cannotStart(board, get(board, id), now) === null;
 
-function freeze<T>(value: T): T {
-  if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
-    Object.freeze(value);
-    Object.values(value).forEach(freeze);
-  }
-  return value;
-}
-
-const attempt = (board: Board, action: Action, at = now) =>
-  freeze(decide(freeze(board), S.decodeUnknownSync(Action)(action), at));
-function apply(board: Board, ...actions: Action[]): Board {
-  for (const action of actions) {
-    const result = attempt(board, action);
-    if (!result.ok) throw new Error(`${action.type}: ${result.error}`);
-    board = S.decodeUnknownSync(Board)(result.board);
-  }
-  return board;
-}
-function refuses(board: Board, action: Action, at = now) {
-  expect(attempt(board, action, at)).toEqual({ ok: false, error: expect.stringMatching(/\S/) });
-}
-const get = (board: Board, id: string) => {
-  const task = board.tasks.find((candidate) => candidate.id === id);
-  if (!task) throw new Error(`No task ${id}`);
-  return task;
-};
-const messages = (board: Board) => board.history.map(({ message }) => message).join("\n");
-
-const wave = (id: string): Action => ({ type: "wave", id, title: `Wave ${id}` });
-const task = (id: string, waveId = "one", needs: string[] = []): Action => ({
-  type: "task",
-  id,
-  waveId,
-  title: `Task ${id}`,
-  brief: "Do it.",
-  owner: "author",
-  needs,
-});
-const dispatch = (taskId: string): Action => ({ type: "dispatch", taskId });
-const link = (taskId: string, n = 1, receipt = `${taskId}-${n}`): Action => ({
-  type: "link",
-  taskId,
-  attempt: n,
-  receipt,
-});
-const report = (taskId: string, n = 1, evidence = `proof ${taskId}-${n}`): Action => ({
-  type: "report",
-  taskId,
-  attempt: n,
-  evidence,
-});
-const verify = (taskId: string, n = 1, decision: "accept" | "reject" = "accept"): Action => ({
-  type: "verify",
-  taskId,
-  attempt: n,
-  reviewer: "reviewer",
-  decision,
-  reason: `${decision} because`,
-});
-const replace = (taskId: string, n = 1): Action => ({
-  type: "replace",
-  taskId,
-  attempt: n,
-  owner: "second",
-  reason: "no answer",
-});
-const start = (id: string) => [dispatch(id), link(id)];
-const finish = (id: string) => [...start(id), report(id), verify(id)];
-
-const two = apply(initial, wave("one"), wave("two"), task("a"), task("b"), task("z", "two"));
-
-describe("program", () => {
-  it("starts empty with three slots", () => {
-    expect(S.decodeUnknownSync(Board)(initial)).toMatchObject({
-      title: "Foreman",
-      capacity: 3,
-      waves: [],
-      tasks: [],
-    });
-  });
-
-  it("keeps waves in the order they were added, even when one is renamed", () => {
-    const board = apply(two, { type: "wave", id: "one", title: "First" });
-    expect(board.waves).toEqual([
-      { id: "one", title: "First" },
-      { id: "two", title: "Wave two" },
-    ]);
-  });
-
-  it("starts nothing while paused", () => {
-    const paused = apply(two, { type: "pause", paused: true });
-    expect(ready(paused, get(paused, "a"), now)).toBe(false);
-    refuses(paused, dispatch("a"));
-    apply(paused, { type: "pause", paused: false }, dispatch("a"));
-  });
-
-  it("counts unconfirmed and running work against the slots, but not work in review", () => {
-    const full = apply(two, { type: "configure", title: "Small", capacity: 1 }, dispatch("a"));
-    refuses(full, dispatch("b"));
-    const running = apply(full, link("a"));
-    expect(ready(running, get(running, "b"), now)).toBe(false);
-    refuses(running, dispatch("b"));
-    apply(running, report("a"), dispatch("b"));
-  });
-});
-
-describe("schedule", () => {
-  const scheduled = apply(two, { type: "schedule", at: later });
-
-  it("holds work until the time is reached", () => {
-    expect(ready(scheduled, get(scheduled, "a"), now)).toBe(false);
-    refuses(scheduled, dispatch("a"));
-    expect(ready(scheduled, get(scheduled, "a"), later)).toBe(true);
-    expect(attempt(scheduled, dispatch("a"), later).ok).toBe(true);
-    apply(scheduled, { type: "schedule", at: null }, dispatch("a"));
-  });
-
-  it("compares moments, not text, across time zones", () => {
-    const offset = apply(two, { type: "schedule", at: "2027-01-01T13:30:00+02:00" });
-    expect(ready(offset, get(offset, "a"), now)).toBe(true);
-  });
-
-  it.each(["tomorrow", "2027-01-01", "2027-01-01T13:00:00", "2027-13-01T13:00:00Z"])(
-    "refuses %s",
-    (at) => {
-      refuses(two, { type: "schedule", at });
-    },
-  );
-
-  it("confirms only the current time, once", () => {
-    const confirm = (at: string, receipt: string): Action => ({ type: "scheduled", at, receipt });
-    refuses(two, confirm(later, "s1"));
-    refuses(scheduled, confirm(now, "s1"));
-    const confirmed = apply(scheduled, confirm(later, "s1"));
-    expect(confirmed.scheduleReceipt).toBe("s1");
-    expect(apply(confirmed, confirm(later, "s1"))).toEqual(confirmed);
-    refuses(confirmed, confirm(later, "s2"));
-    const moved = apply(confirmed, { type: "schedule", at: "2027-01-02T00:00:00Z" });
-    expect(moved.scheduleReceipt).toBeNull();
-    expect(messages(moved)).toContain("replaces s1");
-  });
-});
-
-describe("plan", () => {
-  it("waits for earlier waves and for needs", () => {
-    const board = apply(two, task("b", "one", ["a"]));
-    refuses(board, dispatch("b"));
-    refuses(board, dispatch("z"));
-    const first = apply(board, ...finish("a"));
-    refuses(first, dispatch("z"));
-    apply(first, ...finish("b"), dispatch("z"));
+describe("the plan", () => {
+  it("waits for earlier stages and for needs, within the number of agents", () => {
+    expect([can(plan, "a"), can(plan, "z"), can(plan, "y")]).toEqual([true, false, false]);
+    const full = as(lead, plan, ...T.launch("a"), T.dispatch("b"));
+    expect(refusal(as(lead, full, T.task("c")), lead, T.dispatch("c"))).toMatch(/agents are busy/);
+    // A result that is being checked uses no agent.
+    expect(can(as(lead, full, T.report("a"), T.task("c"), T.complete), "c")).toBe(true);
   });
 
   it("refuses unknown waves, unknown needs, cycles and needs in a later wave", () => {
-    refuses(two, task("c", "nowhere"));
-    refuses(two, task("c", "one", ["ghost"]));
-    refuses(two, task("a", "one", ["a"]));
-    refuses(two, task("a", "one", ["z"]));
-    const chain = apply(two, task("b", "one", ["a"]), task("c", "one", ["b"]));
-    refuses(chain, task("a", "one", ["c"]));
-    refuses(chain, task("a", "two"));
+    for (const bad of [
+      T.task("c", "nowhere"),
+      T.task("c", "one", ["ghost"]),
+      T.task("a", "one", ["a"]),
+      T.task("a", "one", ["z"]),
+      T.task("a", "two"),
+    ])
+      expect(refusal(as(lead, plan, T.task("b", "one", ["a"])), lead, bad)).toBeTruthy();
+    const chain = as(lead, plan, T.task("b", "one", ["a"]), T.task("c", "one", ["b"]));
+    expect(refusal(chain, lead, T.task("a", "one", ["c"]))).toMatch(/lead back/);
   });
 
-  it("edits waiting tasks only", () => {
-    const edit = { ...task("a"), title: "Better" } as Action;
-    expect(get(apply(two, edit), "a")).toMatchObject({
-      title: "Better",
-      attempt: 0,
-      status: "waiting",
-    });
-    const steps = finish("a");
-    steps.forEach((_, index) => refuses(apply(two, ...steps.slice(0, index + 1)), edit));
+  it("changes only work that has not started, and puts nothing in front of what has", () => {
+    const board = as(lead, plan, ...T.finish("a"), ...T.finish("b"), T.dispatch("z"));
+    expect(refusal(board, lead, T.task("a"))).toBeTruthy();
+    expect(refusal(board, lead, T.task("c", "one"))).toMatch(/would block z/);
+    expect(refusal(board, lead, T.task("c", "two"))).toBeUndefined();
   });
 
-  it("keeps the attempt count when rejected work is edited", () => {
-    const board = apply(
-      two,
-      ...start("a"),
-      report("a"),
-      verify("a", 1, "reject"),
-      task("a"),
-      dispatch("a"),
-    );
-    expect(get(board, "a").attempt).toBe(2);
+  it("drops open work that nothing else needs", () => {
+    expect(refusal(plan, lead, { type: "drop", taskId: "a", reason: "No." })).toMatch(/z needs a/);
+    expect(as(lead, plan, { type: "drop", taskId: "y", reason: "No." }).tasks).toHaveLength(3);
   });
 
-  it("refuses new or moved work in front of a later wave that has started", () => {
-    const started = apply(two, ...finish("a"), ...finish("b"), task("y", "two"), dispatch("z"));
-    refuses(started, task("c", "one"));
-    refuses(started, task("y", "one"));
-    apply(started, task("c", "two"));
+  it("holds work until its start time, in any time zone", () => {
+    const later = (time: string | null): Action => ({ type: "schedule", at: time });
+    const board = as(you, plan, later("2027-01-01T15:00:00+02:00"));
+    expect([can(board, "a"), can(board, "a", after(60))]).toEqual([false, true]);
+    for (const bad of ["tomorrow", "2027-01-01T13:00:00", "2027-13-01T13:00:00Z"])
+      expect(refusal(plan, you, later(bad))).toMatch(/time zone/);
+    const claimed = as(lead, board, { type: "claimSchedule", at: "2027-01-01T15:00:00+02:00" });
+    expect(refusal(claimed, lead, { type: "claimSchedule", at: board.at! })).toMatch(/Already/);
+    const done = { type: "scheduled", at: board.at!, receipt: "s1" } as const;
+    expect(refusal(claimed, lead, done)).toMatch(/no longer owns/);
+    expect(as(lead, claimed, { ...done, key: "key" }).scheduleReceipt).toBe("s1");
   });
 });
 
-describe("attempts", () => {
-  it("goes from dispatch to accepted", () => {
-    let board = apply(two, dispatch("a"));
-    expect(get(board, "a")).toMatchObject({ status: "unconfirmed", attempt: 1, receipt: null });
-    board = apply(board, link("a"));
-    expect(get(board, "a")).toMatchObject({ status: "running", receipt: "a-1" });
-    board = apply(board, report("a"));
-    expect(get(board, "a")).toMatchObject({ status: "review", evidence: "proof a-1" });
-    board = apply(board, verify("a"));
-    expect(get(board, "a")).toMatchObject({
-      status: "accepted",
-      receipt: "a-1",
-      evidence: "proof a-1",
+describe("who writes", () => {
+  it("is one thread, from the plan to the last result, without one click", () => {
+    const done = as(lead, plan, ...["a", "b", "z", "y"].flatMap((id) => T.finish(id)));
+    expect(S.decodeUnknownSync(Board)(done).tasks.every((one) => one.progress.is === "done")).toBe(
+      true,
+    );
+    expect(get(done, "a").decision).toMatchObject({
+      by: "coordinator",
+      checked: expect.any(String),
     });
-    expect(messages(board)).toMatch(/proof a-1[^]*accept because/);
   });
 
-  it("never dispatches again without an explicit replacement", () => {
-    const steps = finish("a");
-    steps.forEach((_, index) => refuses(apply(two, ...steps.slice(0, index + 1)), dispatch("a")));
-    const board = apply(two, dispatch("a"), replace("a"), dispatch("a"));
-    expect(get(board, "a")).toMatchObject({ status: "unconfirmed", attempt: 2, owner: "second" });
+  it("is never the worker, another thread or the person in the coordinator's place", () => {
+    for (const thread of [worker("a"), "stranger", you]) {
+      for (const action of [T.accept("a"), T.dispatch("b"), T.ask("a"), T.task("c")])
+        expect(refusal(reported, thread, action)).toBeTruthy();
+      if (thread) expect(refusal(reported, thread, T.redo("a"))).toBeTruthy();
+    }
+    expect(refusal(reported, "stranger", T.accept("a"))).toMatch(/Thread lead runs this plan/);
+    // Nobody can do a task and then judge it.
+    const started = as(lead, plan, T.dispatch("a"));
+    expect(refusal(started, lead, { ...T.link("a"), threadId: lead } as Action)).toMatch(
+      /Another thread/,
+    );
   });
 
-  it("accepts a repeated receipt and refuses a conflicting or borrowed one", () => {
-    const board = apply(two, ...start("a"), dispatch("b"));
-    expect(apply(board, link("a"))).toEqual(board);
-    refuses(board, link("a", 1, "other"));
-    refuses(board, link("b", 1, "a-1"));
-    const review = apply(board, report("a"));
-    expect(apply(review, link("a"), report("a"))).toEqual(review);
+  it("says what it checked, and sends a result back twice at most before the person decides", () => {
+    const { checked: _, ...bare } = T.accept("a") as Extract<Action, { type: "accept" }>;
+    expect(refusal(reported, lead, bare)).toMatch(/checked/);
+    const twice = as(
+      lead,
+      reported,
+      ...[1, 2].flatMap((n) => [T.redo("a", n), ...T.launch("a", n + 1), T.report("a", n + 1)]),
+    );
+    expect(refusal(twice, lead, T.redo("a", 3))).toMatch(/Ask the user/);
+    const asked = as(lead, twice, T.ask("a", { because: "stuck" }));
+    expect(refusal(as(you, asked, T.answer(asked, "a")), lead, T.redo("a", 3))).toBeUndefined();
+  });
+
+  it("is the person for every result once they ask for that", () => {
+    const mine = as(lead, reported, { type: "reviews", by: "user" });
+    for (const action of [
+      T.accept("a"),
+      T.redo("a"),
+      { type: "reviews", by: "coordinator" } as const,
+    ])
+      expect(refusal(mine, lead, action)).toMatch(/user/);
+    const say = (choice: string, more = {}) =>
+      ({ type: "answer", taskId: "a", asked: "result-1", choice, ...more }) as const;
+    expect(get(as(you, mine, say("Accept")), "a")).toMatchObject({
+      progress: { is: "done", evidence: "Did a." },
+      decision: { by: "user", accepted: true },
+    });
+    expect(refusal(mine, you, say("Send back"))).toMatch(/what has to change/);
+    const back = as(you, mine, say("Send back", { note: "Too long." }));
+    expect(get(back, "a")).toMatchObject({
+      progress: { is: "todo" },
+      decision: { reason: "Too long." },
+    });
+  });
+});
+
+describe("one attempt", () => {
+  it("keeps its receipt for good", () => {
+    const started = as(lead, plan, ...T.launch("a"), T.dispatch("b"));
+    expect(refusal(started, lead, T.link("b", 1, "a-1"))).toMatch(/belongs to a/);
+    expect(
+      refusal(started, lead, { ...T.link("a", 1, "other"), threadId: "else" } as Action),
+    ).toMatch(/already has/);
+    const again = as(lead, started, T.redo("a"), T.dispatch("a"));
+    expect(refusal(again, lead, T.link("a", 2, "a-1"))).toMatch(/belongs/);
+    // The same worker goes on under a new receipt after the coordinator answered it.
+    const on = as(lead, runEnded(started, worker("a"), noon)!, T.link("a", 1, "a-1b"));
+    expect(get(on, "a").progress).toEqual({
+      is: "working",
+      receipt: "a-1b",
+      threadId: worker("a"),
+    });
+  });
+
+  it("writes late receipts and reports down once and changes nothing else", () => {
+    const again = as(lead, plan, ...T.launch("a"), T.redo("a"), ...T.launch("a", 2));
+    const late = [T.link("a", 1, "orphan"), T.report("a", 1, "Old.")];
+    const noted = as(lead, again, ...late, ...late);
+    expect(noted.tasks).toEqual(again.tasks);
+    expect(noted.history.slice(again.history.length)).toHaveLength(2);
+    expect(refusal(noted, lead, T.accept("a", 1))).toBeTruthy();
   });
 
   it("refuses steps out of order and attempts that never happened", () => {
-    for (const action of [link("a", 0), report("a"), verify("a"), replace("a"), link("ghost")])
-      refuses(two, action);
-    const dispatched = apply(two, dispatch("a"));
-    for (const action of [report("a"), verify("a"), link("a", 2)]) refuses(dispatched, action);
-    refuses(apply(two, ...finish("a")), replace("a"));
+    for (const action of [T.link("a"), T.report("a"), T.accept("a"), T.redo("a"), T.link("ghost")])
+      expect(refusal(plan, lead, action)).toBeTruthy();
+    const started = as(lead, plan, T.dispatch("a"));
+    for (const action of [T.report("a"), T.accept("a"), T.link("a", 2), T.dispatch("a")])
+      expect(refusal(started, lead, action)).toBeTruthy();
+  });
+});
+
+describe("questions", () => {
+  it("hold back only what needs the answer, in later stages too", () => {
+    const asked = as(lead, plan, T.ask("a"), ...T.finish("b"));
+    expect([can(asked, "a"), can(asked, "z"), can(asked, "y")]).toEqual([false, false, true]);
+    // The task can still be changed once the later stage runs.
+    const ahead = as(lead, asked, ...T.launch("y"), T.task("a", "one", [], { title: "New" }));
+    expect(get(ahead, "a").title).toBe("New");
   });
 
-  it("needs a reviewer other than the owner", () => {
-    const board = apply(two, ...start("a"), report("a"));
-    for (const reviewer of ["author", "Author"])
-      refuses(board, { ...verify("a"), reviewer } as Action);
-    apply(board, verify("a"));
-  });
-
-  it("returns rejected work to waiting and keeps the evidence and reason", () => {
-    const board = apply(two, ...start("a"), report("a"), verify("a", 1, "reject"));
-    expect(get(board, "a")).toMatchObject({
-      status: "waiting",
-      receipt: null,
-      evidence: null,
-      owner: "author",
+  it("are answered once, by the person or in their words", () => {
+    const asked = as(lead, plan, T.ask("a"));
+    const said = as(you, asked, T.answer(asked, "a", "Two"));
+    expect(refusal(said, you, T.answer(asked, "a"))).toMatch(/no longer open/);
+    const relayed = as(lead, asked, T.answer(asked, "a", "Two"));
+    expect(get(relayed, "a").question?.answer).toMatchObject({ relayed: true });
+    expect(get(as(lead, said, T.dispatch("a")), "a").question?.answer).toMatchObject({
+      choice: "Two",
+      acted: true,
     });
-    expect(messages(board)).toMatch(/proof a-1[^]*reject because/);
+    expect(refusal(plan, lead, T.ask("a", { recommend: "Three" }))).toMatch(/one of the options/);
   });
 
-  it.each([1, 2, 3])("replaces active work after %i steps and keeps the reason", (steps) => {
-    const board = apply(two, ...finish("a").slice(0, steps), replace("a"));
-    expect(get(board, "a")).toMatchObject({
-      status: "waiting",
-      owner: "second",
-      receipt: null,
-      evidence: null,
+  it("come before anything that leaves this machine", () => {
+    const push = { outside: "Pushes main to GitHub" };
+    const board = as(lead, plan, T.task("p", "one", [], push), T.complete);
+    expect(refusal(board, lead, T.dispatch("p"))).toMatch(/permission/);
+    expect(can(as(lead, board, ...T.finish("a"), ...T.finish("b")), "y")).toBe(true);
+    const allowed = as(you, board, T.answer(board, "p", "Allow"));
+    expect(can(allowed, "p")).toBe(true);
+    // Permission covers what the person read.
+    const more = as(lead, allowed, T.task("p", "one", [], { outside: "Deletes the repository" }));
+    expect(can(more, "p")).toBe(false);
+    const denied = as(you, board, T.answer(board, "p", "Do not allow"));
+    expect(can(denied, "p")).toBe(false);
+    expect(as(lead, denied, { type: "drop", taskId: "p", reason: "No." }).tasks).toHaveLength(4);
+  });
+});
+
+describe("doing work again", () => {
+  it("decides once more on what was built on it, after it is done", () => {
+    const built = as(
+      lead,
+      plan,
+      ...["a", "b", "z"].flatMap((id) => T.finish(id)),
+      ...T.launch("y"),
+    );
+    const again = as(you, built, T.redo("a"));
+    expect(["a", "b", "z", "y"].map((id) => is(again, id))).toEqual([
+      ...["todo", "done", "reported", "working"],
+    ]);
+    expect(refusal(again, lead, T.accept("z"))).toMatch(/builds on a/);
+    const redone = as(lead, again, ...T.finish("a", 2), T.accept("z"));
+    expect([is(redone, "a"), is(redone, "z")]).toEqual(["done", "done"]);
+  });
+});
+
+describe("saying go", () => {
+  it("is the person's, and lasts until the plan is done", () => {
+    expect(plan.going).toBeUndefined();
+    expect(as(you, plan, T.go()).going).toBe(true);
+    // In the thread, the person says it in words, and the coordinator passes it on.
+    expect(as(lead, plan, { type: "start" }).going).toBe(true);
+    expect(refusal(plan, lead, T.go("else"))).toMatch(/Only the user/);
+    expect(refusal(plan, "stranger", T.go("stranger"))).toMatch(/runs this plan/);
+    expect(as(you, plan, { type: "schedule", at: after(60) }).going).toBe(true);
+    // Continue on half a plan gets it finished. The person still reads it before anything starts.
+    const half = as(lead, plan, T.task("c"));
+    expect(as(you, half, T.go()).going).toBeUndefined();
+    expect(refusal(half, lead, { type: "start" })).toMatch(/complete first/);
+    const done = as(lead, plan, ...["a", "b", "z", "y"].flatMap((id) => T.finish(id)));
+    expect(as(lead, done, T.task("new", "two")).going).toBeUndefined();
+    expect(as(lead, as(lead, plan, ...T.launch("a")), T.task("new", "two")).going).toBe(true);
+  });
+
+  it("in another thread moves the plan there, with one coordinator and no result lost", () => {
+    const moved = as(you, as(lead, reported, ...T.launch("b")), T.go("next"));
+    expect(moved.coordinator).toMatchObject({ threadId: "next" });
+    expect(refusal(moved, lead, T.accept("a"))).toMatch(/Thread next runs this plan/);
+    expect(runEnded(moved, lead, after(1))).toBeUndefined();
+    // T3 never wakes the new thread for the old one's workers.
+    expect(get(moved, "b").progress).toMatchObject({ is: "working", ended: noon });
+    expect(is(as("next", moved, T.accept("a")), "a")).toBe("done");
+    expect(refusal(reported, you, T.go(worker("a")))).toMatch(/cannot judge/);
+  });
+
+  it("is not needed to plan anew from another thread once everything is done", () => {
+    const done = as(lead, plan, ...["a", "b", "z", "y"].flatMap((id) => T.finish(id)));
+    expect(refusal(done, "stranger", T.redo("a"))).toBeTruthy();
+    expect(as("stranger", done, { type: "planning", on: true }).coordinator?.threadId).toBe(
+      "stranger",
+    );
+  });
+});
+
+describe("the end of a run", () => {
+  it("is kept until the coordinator writes again, and never counts against a newer run", () => {
+    const ended = runEnded(plan, lead, after(1))!;
+    expect(ended.coordinator?.ended).toBe(after(1));
+    expect(runEnded(ended, lead, after(1))).toBeUndefined();
+    // A later turn that changed nothing here ended too.
+    const halted = runEnded(ended, lead, after(2), true)!;
+    expect(halted.coordinator).toMatchObject({ ended: after(2), halted: true });
+    expect(runEnded(halted, lead, after(3))?.coordinator).not.toHaveProperty("halted");
+    expect(as(you, halted, T.go()).coordinator).not.toHaveProperty("halted");
+    const again = at(after(3))(lead, ended, T.dispatch("a"));
+    expect(again.coordinator).toEqual({ threadId: lead, at: after(3) });
+    expect(runEnded(again, lead, after(2))).toBeUndefined();
+    expect(runEnded(plan, "stranger", after(1))).toBeUndefined();
+  });
+
+  it("of a worker says that there is something to report", () => {
+    const working = as(lead, plan, ...T.launch("a"));
+    expect(get(runEnded(working, worker("a"), after(1))!, "a").progress).toMatchObject({
+      ended: after(1),
     });
-    expect(messages(board)).toContain("no answer");
-    if (steps > 1) expect(board.history.at(-1)?.message).toContain("a-1");
-  });
-
-  it("records late receipts and reports once without moving the task", () => {
-    const waiting = apply(two, dispatch("a"), replace("a"));
-    for (const board of [
-      waiting,
-      apply(waiting, dispatch("a")),
-      apply(waiting, dispatch("a"), link("a", 2)),
-    ]) {
-      const after = apply(board, link("a", 1, "orphan"), report("a", 1, "old proof"));
-      expect(after.tasks).toEqual(board.tasks);
-      expect(messages(after)).toMatch(/orphan[^]*old proof/);
-      expect(apply(after, link("a", 1, "orphan"), report("a", 1, "old proof"))).toEqual(after);
-      refuses(after, verify("a", 1));
-      refuses(after, replace("a", 1));
-    }
-  });
-
-  it("keeps a second report out of the evidence under review", () => {
-    const board = apply(two, ...start("a"), report("a"), report("a", 1, "another proof"));
-    expect(get(board, "a")).toMatchObject({ status: "review", evidence: "proof a-1" });
-    expect(messages(board)).toContain("another proof");
+    expect(runEnded(working, worker("a"), after(-1))).toBeUndefined();
   });
 });
 
 it("runs 118 tasks in four waves within the slots and bounds the history", () => {
   const ids = Array.from({ length: 118 }, (_, index) => `t${index}`);
   const waveOf = (index: number) => Math.floor(index / 30);
-  let board = apply(
+  let board = as(
+    lead,
     initial,
     { type: "configure", title: "Large", capacity: 7 },
-    ...["w0", "w1", "w2", "w3"].map(wave),
+    ...["w0", "w1", "w2", "w3"].map(T.wave),
+    ...ids.map((id, i) => T.task(id, `w${waveOf(i)}`, i % 30 > 9 ? [`t${i - 10}`] : [])),
   );
-  ids.forEach((id, index) => {
-    board = apply(board, task(id, `w${waveOf(index)}`, index % 30 > 9 ? [`t${index - 10}`] : []));
-  });
-
   const order: number[] = [];
   let widest = 0;
   while (order.length < ids.length) {
     const started: string[] = [];
     for (const { id } of board.tasks) {
-      if (!ready(board, get(board, id), now)) continue;
-      board = apply(board, ...start(id));
+      if (!can(board, id)) continue;
+      board = as(lead, board, ...T.launch(id));
       started.push(id);
     }
-    if (started.length === 0) throw new Error("The program is stuck.");
+    if (!started.length) throw new Error("The plan is stuck.");
     widest = Math.max(widest, started.length);
     for (const id of started) {
-      board = apply(board, report(id), verify(id));
+      board = as(lead, board, T.report(id), T.accept(id));
       order.push(waveOf(ids.indexOf(id)));
     }
   }
-
   expect(widest).toBe(7);
   expect(order).toEqual(order.toSorted());
-  expect(board.tasks.map(({ id, status }) => [id, status])).toEqual(
-    ids.map((id) => [id, "accepted"]),
-  );
   expect(board.history).toHaveLength(200);
-  expect(board.history.at(-1)).toMatchObject({ at: now, taskId: "t117" });
-});
-
-describe("one coordinator per launch", () => {
-  const claim = { type: "claim", taskId: "a", attempt: 1, threadId: "first" } as const;
-  const other = { ...claim, threadId: "second" };
-
-  it("claims a reservation only once and keeps the previous receipt on replacement", () => {
-    const reserved = apply(two, dispatch("a"));
-    const first = decide(reserved, claim, now, "launch1");
-    if (!first.ok) throw Error(first.error);
-    expect(get(first.board, "a").claim).toEqual({ key: "launch1", threadId: "first" });
-    expect(decide(first.board, other, now, "launch2").ok).toBe(false);
-    const next = apply(first.board, link("a"), replace("a"), dispatch("a"));
-    expect(get(next, "a").claim).toBeUndefined();
-    expect(get(next, "a").priorReceipts).toEqual(["a-1"]);
-    expect(decide(next, claim, now, "launch3").ok).toBe(false);
-    refuses(next, link("a", 2, "a-1"));
-  });
-
-  it("claims a direct dispatch atomically and honors a paused UI reservation", () => {
-    const first = decide(two, { type: "dispatch", taskId: "a", threadId: "first" }, now, "launch1");
-    if (!first.ok) throw Error(first.error);
-    expect(decide(first.board, other, now, "launch2").ok).toBe(false);
-    const paused = apply(two, dispatch("a"), { type: "pause", paused: true });
-    expect(decide(paused, claim, now, "launch1").ok).toBe(false);
-  });
-
-  it("serializes scheduler claims and clears them on a new schedule", () => {
-    const plan = apply(two, { type: "schedule", at: later });
-    const request = { type: "claimSchedule", at: later, threadId: "first" } as const;
-    const first = decide(plan, request, now, "schedule1");
-    if (!first.ok) throw Error(first.error);
-    expect(decide(first.board, { ...request, threadId: "second" }, now, "schedule2").ok).toBe(
-      false,
-    );
-    const cleared = apply(first.board, { type: "schedule", at: null });
-    expect(cleared.scheduleClaim).toBeUndefined();
-    const restored = apply(cleared, { type: "schedule", at: later });
-    refuses(restored, { type: "scheduled", at: later, key: "schedule1", receipt: "old" });
-    expect(decide(cleared, request, now, "schedule3").ok).toBe(false);
-  });
-
-  it("keeps the verdict after the event leaves recent history", () => {
-    const board = apply(two, ...finish("a"));
-    expect(get({ ...board, history: [] }, "a").verdict).toMatchObject({
-      reviewer: "reviewer",
-      decision: "accept",
-      attempt: 1,
-      at: now,
-    });
-  });
 });

@@ -1,9 +1,21 @@
-import type { Action, Board, Task } from "./model.ts";
+import { claimSchedule, launch, link, scheduled } from "./launch.ts";
+import { asksFor, blockers, permissionText } from "./lists.ts";
+import type { Action, Board, Decision, Task } from "./model.ts";
+import {
+  acted,
+  change,
+  changeTask,
+  fail,
+  keep,
+  retain,
+  without,
+  type Call,
+  type Of,
+  type Outcome,
+} from "./outcome.ts";
 
-type Decision = { ok: true; board: Board } | { ok: false; error: string };
-type Of<Type extends Action["type"]> = Extract<Action, { type: Type }>;
-
-const historyLimit = 200;
+/** The coordinator may send a result back this often before the person decides. */
+const maxReturns = 2;
 // Without an offset, the same text would mean a different moment on each machine.
 const timestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 
@@ -18,95 +30,60 @@ export const initial: Board = {
   history: [],
 };
 
-const fail = (error: string): Decision => ({ ok: false, error });
-const unchanged = (board: Board): Decision => ({ ok: true, board });
+export const worksFor = (board: Board, thread: string) =>
+  board.tasks.some(({ progress }) => "threadId" in progress && progress.threadId === thread);
 
-function change(
-  board: Board,
-  now: string,
-  message: string,
-  patch: Partial<Board>,
-  taskId: string | null = null,
-): Decision {
-  const history = [...board.history, { at: now, message, taskId }].slice(-historyLimit);
-  return { ok: true, board: { ...board, ...patch, history } };
+const planEdits: readonly Action["type"][] = ["planning", "configure", "wave", "task"];
+const coordinatorOnly: readonly Action["type"][] = [
+  ...["planning", "wave", "task", "drop", "dispatch", "link", "claimSchedule"],
+  ...["scheduled", "report", "accept", "ask"],
+] as Action["type"][];
+
+/** Two parties write here: the person, and the one thread that runs the plan. */
+function refusedCaller(board: Board, action: Action, { thread }: Call): string | undefined {
+  if (!thread)
+    return coordinatorOnly.includes(action.type)
+      ? "Only the thread that runs the plan does this."
+      : undefined;
+  if (action.type === "start" && action.threadId && action.threadId !== thread)
+    return "Only the user moves the plan to another thread, in Foreman.";
+  if (action.type === "reviews" && action.by === "coordinator" && board.reviews)
+    return "Only the user can hand the results back to you, in Foreman.";
+  if (worksFor(board, thread))
+    return "This thread did work for the plan, so it changes nothing here. Tell the thread that gave you the work.";
+  const { coordinator } = board;
+  // With nothing left to decide, a new plan may come from anywhere.
+  const over = board.tasks.every(({ progress }) => progress.is === "done");
+  if (!coordinator || coordinator.threadId === thread || (over && planEdits.includes(action.type)))
+    return undefined;
+  return `Thread ${coordinator.threadId} runs this plan. To go on here, the user presses Continue in Foreman beside this thread. Change nothing until then.`;
 }
 
-function changeTask(
-  board: Board,
-  now: string,
-  message: string,
-  task: Task,
-  patch: Partial<Task>,
-): Decision {
-  const tasks = board.tasks.map((other) => {
-    if (other.id !== task.id) return other;
-    // A task that waits again keeps nothing of the attempt that ended.
-    const { claim: _, threadId: __, made: ___, ...fresh } = other;
-    return {
-      ...(patch.status === "waiting" ? fresh : other),
-      ...(patch.status && patch.status !== other.status && { since: now }),
-      ...patch,
-    };
-  });
-  return change(board, now, message, { tasks }, task.id);
-}
-
-const waveOrder = (board: Board) => new Map(board.waves.map(({ id }, index) => [id, index]));
-
-function blocker(board: Board, task: Task, now: string): string | null {
-  if (task.status === "unconfirmed") {
-    return `Attempt ${task.attempt} of ${task.id} is unconfirmed. Link its receipt or replace it.`;
-  }
-  if (task.status !== "waiting") return `${task.id} is ${task.status}, not waiting.`;
-  if (board.paused) return "The program is paused.";
-  if (board.at !== null && !(Date.parse(board.at) <= Date.parse(now)))
-    return `Work starts at ${board.at}.`;
-
-  const order = waveOrder(board);
-  const wave = order.get(task.waveId) ?? 0;
-  const pending = board.tasks.find(
-    (other) =>
-      other.status !== "accepted" &&
-      (task.needs.includes(other.id) || (order.get(other.waveId) ?? 0) < wave),
-  );
-  if (pending) return `${task.id} waits for ${pending.id} to be accepted.`;
-
-  const busy = board.tasks.filter(
-    ({ status }) => status === "unconfirmed" || status === "running",
-  ).length;
-  return busy < board.capacity ? null : `All ${board.capacity} slots are in use.`;
-}
-
-export const ready = (board: Board, task: Task, now: string): boolean =>
-  blocker(board, task, now) === null;
-
-function defineTask(board: Board, { type: _, ...fields }: Of<"task">, now: string): Decision {
-  const existing = board.tasks.find(({ id }) => id === fields.id);
-  if (existing && existing.status !== "waiting") {
-    return fail(`${fields.id} is ${existing.status}. Only waiting tasks can be edited.`);
-  }
-  const order = waveOrder(board);
+function defineTask(board: Board, { type: _, ...fields }: Of<"task">, call: Call): Outcome {
+  const old = board.tasks.find(({ id }) => id === fields.id);
+  if (old && old.progress.is !== "todo")
+    return fail(
+      `${fields.id} is ${old.progress.is}. Only work that has not started can be edited.`,
+    );
+  const order = new Map(board.waves.map(({ id }, index) => [id, index]));
   const wave = order.get(fields.waveId);
   if (wave === undefined) return fail(`There is no wave ${fields.waveId}.`);
   const isLater = (task: Task) => (order.get(task.waveId) ?? 0) > wave;
 
-  const started = board.tasks.find((task) => task.status !== "waiting" && isLater(task));
+  // An edit in place blocks nothing new. A later stage may run while this task waits for the person.
+  const started =
+    old?.waveId !== fields.waveId &&
+    board.tasks.find((task) => task.progress.is !== "todo" && isLater(task));
   if (started) return fail(`${fields.id} would block ${started.id}, which has already started.`);
 
   const byId = new Map(board.tasks.map((task) => [task.id, task]));
   for (const need of fields.needs) {
     const needed = byId.get(need);
     if (!needed) return fail(`There is no task ${need}.`);
-    if (isLater(needed)) {
-      return fail(`${fields.id} cannot need ${need}, which is in a later wave.`);
-    }
+    if (isLater(needed)) return fail(`${fields.id} cannot need ${need}, which is in a later wave.`);
   }
   const stranded = board.tasks.find(
-    (task) =>
-      task.id !== fields.id &&
-      task.needs.includes(fields.id) &&
-      (order.get(task.waveId) ?? 0) < wave,
+    (task) => task.needs.includes(fields.id) && (order.get(task.waveId) ?? 0) < wave,
   );
   if (stranded) return fail(`${stranded.id} needs ${fields.id} and is in an earlier wave.`);
 
@@ -115,207 +92,359 @@ function defineTask(board: Board, { type: _, ...fields }: Of<"task">, now: strin
   for (const id of upstream) for (const need of byId.get(id)?.needs ?? []) upstream.add(need);
   if (upstream.has(fields.id)) return fail(`The needs of ${fields.id} lead back to itself.`);
 
-  if (existing) return changeTask(board, now, `Edited ${fields.id}.`, existing, fields);
-  const task: Task = { ...fields, attempt: 0, status: "waiting", receipt: null, evidence: null };
-  return change(board, now, `Added ${task.id}.`, { tasks: [...board.tasks, task] }, task.id);
+  if (!old) {
+    const task: Task = { ...fields, attempt: 0, progress: { is: "todo" }, since: call.now };
+    return change(board, call, `Added ${task.id}.`, { tasks: [...board.tasks, task] }, task.id);
+  }
+  // Permission covers what the person read, not what the task says now.
+  const { allowed: _a, ...unasked } = acted(old);
+  const moved = fields.outside !== undefined && fields.outside !== old.outside;
+  const next = { ...(moved ? unasked : acted(old)), ...fields, since: call.now };
+  return changeTask(board, call, `Edited ${fields.id}.`, next);
 }
 
-function retain(board: Board, now: string, message: string, task: Task): Decision {
-  const known = board.history.some(
-    (entry) => entry.taskId === task.id && entry.message === message,
-  );
-  return known ? unchanged(board) : change(board, now, message, {}, task.id);
-}
-
-function requeue(task: Task): Partial<Task> {
+/** Done or not, the attempt is over, and its receipt never counts for another one. */
+function requeue(task: Task, decision: Decision, now: string): Task {
+  const { progress, question } = task;
   const prior = task.priorReceipts ?? [];
+  const { question: _, ...rest } = task;
   return {
-    status: "waiting",
-    receipt: null,
-    evidence: null,
-    priorReceipts: task.receipt ? [...prior, task.receipt] : prior,
+    ...rest,
+    // A question about a result that is gone has no answer.
+    ...(question?.answer && acted({ ...task, question })),
+    progress: { is: "todo" },
+    since: now,
+    decision,
+    ...("receipt" in progress && { priorReceipts: [...prior, progress.receipt] }),
   };
 }
 
-function decideAttempt(
-  board: Board,
-  action: Of<"link" | "report" | "verify" | "replace">,
-  now: string,
-): Decision {
-  const task = board.tasks.find(({ id }) => id === action.taskId);
-  if (!task) return fail(`There is no task ${action.taskId}.`);
-  const label = `attempt ${action.attempt} of ${task.id}`;
-  if (action.attempt < 1 || action.attempt > task.attempt) return fail(`There was no ${label}.`);
-  const current = action.attempt === task.attempt && task.status !== "waiting";
+/**
+ * Work that was built on a task keeps its result, but nobody trusts it unseen. Once the task is done
+ * again, the coordinator decides once more on what was built on it. Work that still runs goes on.
+ */
+function recheckAfter(board: Board, id: string): Board {
+  const built = new Set([id]);
+  // A Set visits the members added while it is being walked.
+  for (const one of built)
+    for (const task of board.tasks) if (task.needs.includes(one)) built.add(task.id);
+  const tasks = board.tasks.map((task): Task =>
+    built.has(task.id) && task.progress.is === "done"
+      ? { ...task, progress: { ...task.progress, is: "reported" } }
+      : task,
+  );
+  return { ...board, tasks };
+}
 
-  switch (action.type) {
-    case "link": {
-      if (!current) return retain(board, now, `Late receipt for ${label}: ${action.receipt}`, task);
-      if (task.receipt === action.receipt) return unchanged(board);
-      if (task.receipt !== null)
-        return fail(`The ${label} already has the receipt ${task.receipt}.`);
-      const holder = board.tasks.find(
-        ({ receipt, priorReceipts }) =>
-          receipt === action.receipt || priorReceipts?.includes(action.receipt),
+function redo(board: Board, task: Task, action: Omit<Of<"redo">, "type">, call: Call): Outcome {
+  const { progress } = task;
+  const { reason, owner, attempt } = action;
+  const byUser = call.thread === undefined;
+  if (progress.is === "todo" || attempt !== task.attempt)
+    return fail(`Attempt ${attempt} of ${task.id} is not open.`);
+  let returns = byUser ? 0 : (task.returns ?? 0);
+  if (!byUser && progress.is === "reported") {
+    const asked = asksFor(board, task);
+    if (asked) return fail(`${task.id} waits for the user.`);
+    if (returns >= maxReturns)
+      return fail(`${task.id} came back ${maxReturns} times already. Ask the user, or drop it.`);
+    returns += 1;
+  }
+  const by = byUser ? "user" : "coordinator";
+  const next = {
+    ...requeue(task, { by, accepted: false, reason, at: call.now }, call.now),
+    returns,
+    ...(owner && { owner }),
+  };
+  const message = `Attempt ${attempt} of ${task.id} (${task.owner}) is done again: ${reason}`;
+  const outcome = changeTask(board, call, message, next);
+  return outcome.ok && progress.is === "done"
+    ? keep(recheckAfter(outcome.board, task.id))
+    : outcome;
+}
+
+function accept(
+  board: Board,
+  task: Task,
+  decision: Omit<Decision, "accepted" | "at">,
+  call: Call,
+): Outcome {
+  const { progress } = task;
+  if (progress.is !== "reported") return fail(`${task.id} has no result to accept.`);
+  const [first] = blockers(board, task).needs;
+  if (first) return fail(`${task.id} builds on ${first.id}, which is not done.`);
+  const next: Task = {
+    ...acted(task),
+    progress: { ...progress, is: "done" },
+    since: call.now,
+    decision: { ...decision, accepted: true, at: call.now },
+  };
+  return changeTask(board, call, `Accepted attempt ${task.attempt} of ${task.id}.`, next);
+}
+
+function answer(board: Board, task: Task, action: Of<"answer">, call: Call): Outcome {
+  const { asked, choice, note } = action;
+  const { now, thread } = call;
+  const open = asksFor(board, task);
+  const late = fail("This question is no longer open.");
+  const said = {
+    ...{ choice, at: now },
+    ...(note && { note }),
+    ...(thread && { relayed: true as const }),
+  };
+  const message = `The user answered ${task.id}: ${choice}${note ? `. ${note}` : ""}`;
+  switch (open) {
+    case "result": {
+      if (asked !== `result-${task.attempt}`) return late;
+      const reason = note && { reason: note };
+      if (choice === "Accept") return accept(board, task, { by: "user", ...reason }, call);
+      if (!note) return fail("Say what has to change.");
+      // A person decides here, even if the coordinator writes it down.
+      return redo(
+        board,
+        task,
+        { attempt: task.attempt, taskId: task.id, reason: note },
+        {
+          ...call,
+          thread: undefined,
+        },
       );
-      if (holder) return fail(`The receipt ${action.receipt} belongs to ${holder.id}.`);
-      return changeTask(board, now, `Started ${label}: ${action.receipt}`, task, {
-        status: "running",
-        receipt: action.receipt,
-        ...(action.threadId && { threadId: action.threadId }),
+    }
+    case "permission": {
+      if (asked !== "permission" || !task.outside) return late;
+      if (choice === "Allow")
+        return changeTask(board, call, message, {
+          ...task,
+          allowed: note ? `Allowed. ${note}`.slice(0, 300) : "Allowed",
+        });
+      const question = {
+        because: "choice" as const,
+        text: permissionText(task.outside),
+        why: "It leaves this machine or cannot be undone.",
+        options: [{ label: "Allow" }, { label: choice }],
+        ...{ at: now, answer: said },
+      };
+      return changeTask(board, call, message, { ...task, question });
+    }
+    case "question": {
+      const { question } = task;
+      if (!question || question.at !== asked) return late;
+      const next = { ...task, question: { ...question, answer: said }, returns: 0 };
+      return changeTask(board, call, message, next);
+    }
+    default:
+      return late;
+  }
+}
+
+/** Go, in this thread. From then on, it alone runs the plan. A plan that is half written is finished first. */
+function start(board: Board, action: Of<"start">, call: Call): Outcome {
+  const { coordinator, planning } = board;
+  const threadId = call.thread ?? action.threadId;
+  if (!threadId) return fail("Say in which thread the work goes on.");
+  if (call.thread && planning) return fail("Say that the plan is complete first.");
+  const go = !planning && { going: true as const };
+  if (coordinator?.threadId === threadId) {
+    const { halted: _, ...runs } = coordinator;
+    return change(board, call, "The user said go.", { ...go, coordinator: runs });
+  }
+  if (worksFor(board, threadId))
+    return fail("That thread did work for this plan, so it cannot judge the results.");
+  const ended = call.now;
+  // T3 wakes the old thread for its workers, so the new one has to look after each by itself.
+  const tasks = board.tasks.map((task): Task =>
+    task.progress.is === "working" ? { ...task, progress: { ...task.progress, ended } } : task,
+  );
+  return change(board, call, `The user said go in ${threadId}.`, {
+    ...go,
+    coordinator: { threadId, at: call.now, ended },
+    tasks,
+  });
+}
+
+function report(board: Board, task: Task, action: Of<"report">, call: Call): Outcome {
+  const { progress } = task;
+  const { evidence, made, attempt } = action;
+  if (attempt === task.attempt) {
+    if (progress.is === "starting") return fail(`Link the receipt of ${task.id} first.`);
+    if (progress.is === "working") {
+      const { ended: _, ...run } = progress;
+      return changeTask(board, call, `${task.id} reported: ${evidence}`, {
+        ...acted(task),
+        progress: { ...run, is: "reported", evidence, ...(made && { made }) },
+        since: call.now,
       });
     }
-    case "report": {
-      if (current && task.status === "unconfirmed")
-        return fail(`Link the receipt for ${label} first.`);
-      if (current && task.status === "running") {
-        return changeTask(board, now, `Report for ${label}: ${action.evidence}`, task, {
-          status: "review",
-          evidence: action.evidence,
-          ...(action.made && { made: action.made }),
-        });
-      }
-      if (current && task.evidence === action.evidence) return unchanged(board);
-      return retain(board, now, `Late report for ${label}: ${action.evidence}`, task);
+    if ("evidence" in progress && progress.evidence === evidence) return keep(board);
+  }
+  return retain(board, call, `Late report for attempt ${attempt} of ${task.id}: ${evidence}`, task);
+}
+
+function onTask(
+  board: Board,
+  action: Extract<Action, { readonly taskId: string }>,
+  call: Call,
+): Outcome {
+  const task = board.tasks.find(({ id }) => id === action.taskId);
+  if (!task) return fail(`There is no task ${action.taskId}.`);
+  if ("attempt" in action && (action.attempt < 1 || action.attempt > task.attempt))
+    return fail(`${task.id} has had no attempt ${action.attempt}.`);
+  const { now, key, thread } = call;
+  switch (action.type) {
+    case "dispatch":
+      return launch(board, task, call);
+    case "link":
+      return link(board, task, action, call);
+    case "report":
+      return report(board, task, action, call);
+    case "accept": {
+      if (action.attempt !== task.attempt) return fail(`That attempt of ${task.id} is over.`);
+      if (asksFor(board, task)) return fail(`${task.id} waits for the user.`);
+      if (!action.checked) return fail("Say in checked what you looked at and ran yourself.");
+      const { type: _, taskId: __, attempt: ___, ...check } = action;
+      return accept(board, task, { by: "coordinator", ...check }, call);
     }
-    case "verify": {
-      if (!current || task.status !== "review") return fail(`The ${label} is not in review.`);
-      if (action.reviewer.toLowerCase() === task.owner.toLowerCase()) {
-        return fail(`${task.owner} did this work, so someone else must review it.`);
-      }
-      const { reviewer, reason, decision, attempt } = action;
-      const verdict = { reviewer, reason, decision, attempt, at: now };
-      return decision === "accept"
-        ? changeTask(board, now, `${action.reviewer} accepted ${label}: ${action.reason}`, task, {
-            status: "accepted",
-            verdict,
-          })
-        : changeTask(board, now, `${action.reviewer} rejected ${label}: ${action.reason}`, task, {
-            ...requeue(task),
-            verdict,
-          });
+    case "redo":
+      return redo(board, task, action, call);
+    case "ask": {
+      const { type: _, taskId: __, ...question } = action;
+      if (task.progress.is === "done") return fail(`${task.id} is done.`);
+      const labels = question.options.map(({ label }) => label);
+      if (new Set(labels).size !== labels.length) return fail("Give each option its own label.");
+      if (question.recommend !== undefined && !labels.includes(question.recommend))
+        return fail("Recommend one of the options.");
+      const message = `Asked about ${task.id}: ${question.text}`;
+      return changeTask(board, call, message, { ...task, question: { ...question, at: now } });
     }
-    case "replace": {
-      if (!current || task.status === "accepted") return fail(`The ${label} is not active.`);
-      // The replaced agent may still run, so its receipt must stay findable.
-      const previous = `${task.owner}, ${task.receipt ?? "no receipt"}`;
-      return changeTask(
-        board,
-        now,
-        `Replaced ${label} (${previous}) with ${action.owner}: ${action.reason}`,
-        task,
-        { ...requeue(task), owner: action.owner },
-      );
+    case "answer":
+      return answer(board, task, action, call);
+    case "drop": {
+      if (task.progress.is !== "todo" && task.progress.is !== "reported")
+        return fail(`${task.id} is ${task.progress.is}. Only open work that nobody does can go.`);
+      const needed = board.tasks.find(({ needs }) => needs.includes(task.id));
+      if (needed) return fail(`${needed.id} needs ${task.id}. Change or drop it first.`);
+      const tasks = board.tasks.filter((other) => other !== task);
+      const message = `Dropped ${task.id} (${task.title}): ${action.reason}`;
+      return change(board, call, message, { tasks }, task.id);
     }
   }
 }
 
-export function decide(board: Board, action: Action, now: string, key?: string): Decision {
+function carryOut(board: Board, action: Action, call: Call): Outcome {
+  if ("taskId" in action) return onTask(board, action, call);
+  const { now, key, thread } = call;
   switch (action.type) {
+    case "start":
+      return start(board, action, call);
+    case "planning":
+      if (!action.on)
+        return board.planning
+          ? change(without(board, "planning"), call, "The plan is complete.", {})
+          : keep(board);
+      return change(board, call, "Planning.", { planning: true });
     case "configure": {
       const { title, capacity } = action;
-      if (title === board.title && capacity === board.capacity) return unchanged(board);
-      return change(board, now, `Set the title to ${title} with ${capacity} slots.`, {
-        title,
-        capacity,
-      });
+      if (title === board.title && capacity === board.capacity) return keep(board);
+      const message = `Set the title to ${title} with ${capacity} agents at once.`;
+      return change(board, call, message, { title, capacity });
     }
     case "pause": {
       const { paused } = action;
-      if (paused === board.paused) return unchanged(board);
-      return change(board, now, paused ? "Paused." : "Resumed.", { paused });
+      if (paused === board.paused) return keep(board);
+      return change(board, call, paused ? "Paused." : "Resumed.", { paused });
+    }
+    case "reviews": {
+      if (action.by === "user") return keep({ ...board, reviews: "user" });
+      return keep(without(board, "reviews"));
     }
     case "wave": {
       const { id, title } = action;
-      const existing = board.waves.find((wave) => wave.id === id);
-      if (existing?.title === title) return unchanged(board);
-      return existing
-        ? change(board, now, `Renamed wave ${id} to ${title}.`, {
-            waves: board.waves.map((wave) => (wave.id === id ? { id, title } : wave)),
-          })
-        : change(board, now, `Added wave ${id}: ${title}`, {
-            waves: [...board.waves, { id, title }],
-          });
+      const old = board.waves.find((wave) => wave.id === id);
+      if (old?.title === title) return keep(board);
+      const waves = old
+        ? board.waves.map((wave) => (wave.id === id ? { id, title } : wave))
+        : [...board.waves, { id, title }];
+      return change(board, call, `${old ? "Renamed" : "Added"} wave ${id}: ${title}`, { waves });
     }
     case "task":
-      return defineTask(board, action, now);
+      return defineTask(board, action, call);
     case "schedule": {
       const { at } = action;
-      if (at === board.at) return unchanged(board);
-      if (at !== null && !(timestamp.test(at) && Number.isFinite(Date.parse(at)))) {
+      if (at === board.at) return keep(board);
+      if (at !== null && !(timestamp.test(at) && Number.isFinite(Date.parse(at))))
         return fail(`${at} is not an ISO timestamp with a time zone.`);
-      }
       // The old schedule still exists in T3 until the caller cancels it, so its receipt must stay findable.
       const previous =
         board.scheduleReceipt === null ? "" : ` This replaces ${board.scheduleReceipt}.`;
-      const { scheduleClaim: _, ...cleared } = board;
-      return change(
-        cleared,
-        now,
-        (at === null ? "Cleared the schedule." : `Scheduled for ${at}.`) + previous,
-        {
-          at,
-          scheduleReceipt: null,
-        },
-      );
+      const message = (at === null ? "Cleared the schedule." : `Scheduled for ${at}.`) + previous;
+      const next = without(board, "scheduleClaim");
+      // A start time is a go for later.
+      const going = at !== null && !thread && { going: true as const };
+      return change(next, call, message, { at, scheduleReceipt: null, ...going });
     }
-    case "claimSchedule": {
-      if (
-        board.paused ||
-        !key ||
-        board.at !== action.at ||
-        Date.parse(action.at) <= Date.parse(now)
-      )
-        return fail("No matching future start is available.");
-      if (board.scheduleReceipt || board.scheduleClaim)
-        return fail("Already claimed. Reconcile the existing schedule.");
-      const scheduleClaim = { threadId: action.threadId, key };
-      return change(board, now, `Schedule claimed by ${action.threadId}.`, { scheduleClaim });
-    }
-    case "scheduled": {
-      const { at, receipt } = action;
-      if (at !== board.at) return fail(`The program is not scheduled for ${at}.`);
-      if (action.key !== board.scheduleClaim?.key)
-        return fail("This claim no longer owns the schedule.");
-      if (receipt === board.scheduleReceipt) return unchanged(board);
-      if (board.scheduleReceipt !== null) {
-        return fail(`The schedule already has the receipt ${board.scheduleReceipt}.`);
-      }
-      return change(board, now, `Confirmed the schedule for ${at}: ${receipt}`, {
-        scheduleReceipt: receipt,
-      });
-    }
-    case "claim": {
-      const task = board.tasks.find((candidate) => candidate.id === action.taskId);
-      if (!key || !task || task.status !== "unconfirmed" || task.attempt !== action.attempt)
-        return fail("The reservation is no longer current.");
-      if (board.paused || (board.at && Date.parse(board.at) > Date.parse(now)))
-        return fail("Dispatch is on hold.");
-      if (task.claim) return fail("Already claimed. Reconcile with the original coordinator.");
-      return changeTask(board, now, `Launch claimed by ${action.threadId}.`, task, {
-        claim: { threadId: action.threadId, key },
-      });
-    }
-    case "dispatch": {
-      const task = board.tasks.find(({ id }) => id === action.taskId);
-      if (!task) return fail(`There is no task ${action.taskId}.`);
-      const reason = blocker(board, task, now);
-      if (reason !== null) return fail(reason);
-      if (action.threadId && !key) return fail("Missing launch key.");
-      const attempt = task.attempt + 1;
-      return changeTask(
-        board,
-        now,
-        `Dispatched attempt ${attempt} of ${task.id} to ${task.owner}.`,
-        task,
-        {
-          ...(action.threadId && key && { claim: { threadId: action.threadId, key } }),
-          status: "unconfirmed",
-          attempt,
-        },
-      );
-    }
-    default:
-      return decideAttempt(board, action, now);
+    case "claimSchedule":
+      return claimSchedule(board, action, call);
+    case "scheduled":
+      return scheduled(board, action, call);
   }
+}
+
+export function decide(
+  board: Board,
+  action: Action,
+  now: string,
+  key?: string,
+  thread?: string,
+): Outcome {
+  const call = { now, key, thread };
+  const refused = refusedCaller(board, action, call);
+  if (refused) return fail(refused);
+  const outcome = carryOut(board, action, call);
+  if (!outcome.ok) return outcome;
+  let next = outcome.board;
+  if (thread) next = { ...next, coordinator: { threadId: thread, at: now } };
+  if (action.type === "dispatch") next = { ...next, going: true };
+  if (
+    action.type === "wave" ||
+    action.type === "task" ||
+    (action.type === "planning" && action.on)
+  ) {
+    // Any change to the plan shows that it is not complete, until the coordinator says so.
+    next = { ...next, planning: true };
+    // After the end of a plan, the next one waits for its own go.
+    if (board.tasks.every(({ progress }) => progress.is === "done")) next = without(next, "going");
+  }
+  return keep(next);
+}
+
+/**
+ * T3 says that a chat's run is over. For the coordinator that is the one sign that nobody is at it, until
+ * it writes again. For a worker it means that there is something to report. Undefined when it is neither.
+ */
+export function runEnded(
+  board: Board,
+  threadId: string,
+  endedAt: string,
+  halted = false,
+): Board | undefined {
+  // The same chat may already have begun again when T3 reports its earlier run.
+  const over = (at: string | undefined) => !at || Date.parse(at) <= Date.parse(endedAt);
+  const { coordinator } = board;
+  if (coordinator?.threadId === threadId) {
+    const { at, ended } = coordinator;
+    // A turn that changed nothing here still ended, and how it ended counts.
+    const known = ended !== undefined && Date.parse(ended) >= Date.parse(endedAt);
+    return over(at) && !known
+      ? { ...board, coordinator: { threadId, at, ended: endedAt, ...(halted && { halted }) } }
+      : undefined;
+  }
+  let changed = false;
+  const tasks = board.tasks.map((task): Task => {
+    const { progress } = task;
+    if (progress.is !== "working" || progress.threadId !== threadId || progress.ended) return task;
+    if (!over(task.since)) return task;
+    changed = true;
+    return { ...task, progress: { ...progress, ended: endedAt } };
+  });
+  return changed ? { ...board, tasks } : undefined;
 }
