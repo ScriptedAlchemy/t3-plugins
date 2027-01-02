@@ -134,12 +134,11 @@ for await (const line of createInterface({ input: process.stdin })) {
         },
       });
     }
-    const threads = /check the machines (\[.*\])/.exec(message)?.[1];
-    if (threads) {
+    if (message.includes("check the machines")) {
       const agent = await openBridge(servers);
       const started = Date.now();
       const reply = await agent
-        .call("t3_p_t3__machines_machine_load", { input: { threads: JSON.parse(threads) } })
+        .call("t3_p_t3__machines_machine_load", { input: {} })
         .catch((error) => ({ error: String(error) }));
       agent.close();
       writeFileSync("machines.json", JSON.stringify({ prompt, took: Date.now() - started, ...reply }));

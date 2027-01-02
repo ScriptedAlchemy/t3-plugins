@@ -1,10 +1,8 @@
 import { execFile } from "node:child_process";
-import { statfs } from "node:fs/promises";
 import * as os from "node:os";
-import { setTimeout } from "node:timers/promises";
+import type { FeatureHostLoad } from "t3_api/feature-server";
 import type { Figures } from "./verdict.ts";
 
-const SAMPLE_MS = 500;
 const PROBE_MS = 1_000;
 
 export interface Gpu {
@@ -13,14 +11,31 @@ export interface Gpu {
   readonly memoryFreeGb?: number;
   readonly memoryTotalGb?: number;
 }
-export interface Measurement extends Figures {
+/** What T3 does not measure. */
+export interface Probe {
   readonly os: string;
   readonly arch: string;
+  readonly loadPerCpu?: number;
   readonly gpus?: ReadonlyArray<Gpu>;
 }
 
 const round = (value: number, digits = 0) => Number(value.toFixed(digits));
 const gb = (bytes: number) => round(bytes / 1e9, bytes < 10e9 ? 1 : 0);
+
+/** T3's own snapshot, in this plugin's units. */
+export function hostFigures(load: FeatureHostLoad): Figures {
+  const pressure = Object.fromEntries(
+    Object.entries(load.pressure).filter(([, level]) => level === "elevated" || level === "severe"),
+  );
+  return {
+    cpus: load.cpuCount,
+    ...(load.cpuUtilization !== null && { cpuUsedPercent: round(100 * load.cpuUtilization) }),
+    memoryFreeGb: gb(load.availableMemoryBytes),
+    memoryTotalGb: gb(load.totalMemoryBytes),
+    ...(load.diskFreeBytes !== null && { diskFreeGb: gb(load.diskFreeBytes) }),
+    ...(Object.keys(pressure).length > 0 && { pressure }),
+  };
+}
 
 /** A program's output, or nothing when it is missing, fails or is slow. */
 const output = (file: string, ...args: string[]) =>
@@ -32,32 +47,6 @@ const output = (file: string, ...args: string[]) =>
       (error, stdout) => resolve(error ? undefined : stdout),
     );
   });
-
-type Times = ReadonlyArray<{ readonly times: Readonly<Record<string, number>> }>;
-export function cpuUsed(before: Times, after: Times) {
-  const sum = (cpus: Times) => {
-    let idle = 0;
-    let total = 0;
-    for (const { times } of cpus) {
-      idle += times["idle"] ?? 0;
-      for (const time of Object.values(times)) total += time;
-    }
-    return { idle, total };
-  };
-  const [a, b] = [sum(before), sum(after)];
-  const total = b.total - a.total;
-  return total <= 0 ? 0 : Math.min(100, Math.max(0, round(100 - (100 * (b.idle - a.idle)) / total)));
-}
-
-/** Free, purgeable and file-backed pages, as T3 Code counts them. Node's own figure is free pages only. */
-export function macMemoryFree(vmStat: string) {
-  const page = Number(/page size of (\d+) bytes/.exec(vmStat)?.[1]);
-  const pages = ["Pages free", "Pages purgeable", "File-backed pages"].map((name) =>
-    Number(new RegExp(`^${name}:\\s+(\\d+)\\.`, "m").exec(vmStat)?.[1]),
-  );
-  const bytes = page * pages.reduce((sum, count) => sum + count, 0);
-  return Number.isFinite(bytes) ? bytes : undefined;
-}
 
 export function macGpus(ioreg: string): Gpu[] {
   const name = /"model" = "([^"]+)"/.exec(ioreg)?.[1];
@@ -99,45 +88,15 @@ const readGpus = async (mac: boolean) => {
   return text === undefined ? [] : mac ? macGpus(text) : nvidiaGpus(text);
 };
 
-const readMemoryFree = async (mac: boolean) => {
-  // On Linux this is MemAvailable, and on Windows available memory. Both count reclaimable cache.
-  if (!mac) return os.freemem();
-  const text = await output("/usr/bin/vm_stat");
-  return text === undefined ? undefined : macMemoryFree(text);
-};
-
-const readMemoryPressure = async (mac: boolean) => {
-  if (!mac) return undefined;
-  const level = (await output("/usr/sbin/sysctl", "-n", "kern.memorystatus_vm_pressure_level"))?.trim();
-  return level === "4" ? "critical" : level === "2" ? "warning" : undefined;
-};
-
-/** This machine now. `home` is T3's data folder, whose volume holds its data and worktrees. */
-export async function measure(home: string): Promise<Measurement> {
-  const mac = os.platform() === "darwin";
-  // Load comes first, so the probes below do not count towards it.
-  const load = os.loadavg()[0] ?? 0;
-  const before = os.cpus();
-  const sample = setTimeout(SAMPLE_MS).then(() => cpuUsed(before, os.cpus()));
-  const [cpuUsedPercent, memoryFree, memoryPressure, gpus, disk] = await Promise.all([
-    sample,
-    readMemoryFree(mac),
-    readMemoryPressure(mac),
-    readGpus(mac),
-    statfs(home).catch(() => undefined),
-  ]);
-  const cpus = Math.max(1, before.length);
+export async function probe(): Promise<Probe> {
+  // Load comes first, so the program below does not count towards it.
+  const loadPerCpu = round((os.loadavg()[0] ?? 0) / os.availableParallelism(), 2);
+  const gpus = await readGpus(os.platform() === "darwin");
   return {
     os: os.platform(),
     arch: os.arch(),
-    cpus,
-    cpuUsedPercent,
     // Windows has no load average and Node reports 0.
-    ...(os.platform() !== "win32" && { loadPerCpu: round(load / cpus, 2) }),
-    ...(memoryFree !== undefined && { memoryFreeGb: gb(memoryFree) }),
-    memoryTotalGb: gb(os.totalmem()),
-    ...(memoryPressure && { memoryPressure }),
-    ...(disk && { diskFreeGb: gb(disk.bavail * disk.bsize) }),
+    ...(os.platform() !== "win32" && { loadPerCpu }),
     ...(gpus.length > 0 && { gpus }),
   };
 }

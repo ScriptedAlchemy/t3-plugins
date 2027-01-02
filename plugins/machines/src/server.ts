@@ -1,12 +1,8 @@
-import { hostname } from "node:os";
 import * as Effect from "effect/Effect";
 import { implementFeatureOperation, type ServerFeaturePlugin } from "t3_api/feature-server";
-import { measure } from "./measure.ts";
+import { probe } from "./measure.ts";
 import { identity, instructions, instructionText } from "./release.ts";
-import { loadOperation, makeSurvey } from "./survey.ts";
-import { openThreads, t3Home } from "./threads.ts";
-
-let latestThread: string | undefined;
+import { machineLoadOperation, makeOwnLoad, makeSurvey, ownLoadOperation } from "./survey.ts";
 
 export const featurePlugin = {
   ...identity,
@@ -14,30 +10,20 @@ export const featurePlugin = {
   contexts: [
     {
       declaration: instructions,
-      collect: ({ scope }) =>
-        Effect.sync(() => {
-          latestThread = scope.threadId;
-          return [
-            {
-              localId: "before-heavy-work",
-              sourceId: "release",
-              sourceRevision: identity.releaseId,
-              text: instructionText,
-            },
-          ];
-        }),
+      collect: () =>
+        Effect.succeed([
+          {
+            localId: "before-heavy-work",
+            sourceId: "release",
+            sourceRevision: identity.releaseId,
+            text: instructionText,
+          },
+        ]),
       revalidate: () => Effect.succeed(true),
     },
   ],
-  activate: Effect.sync(() => [
-    implementFeatureOperation(
-      loadOperation,
-      makeSurvey({
-        label: hostname().replace(/\.local$/, ""),
-        measure: () => measure(t3Home()),
-        threads: openThreads(),
-        latestThread: () => latestThread,
-      }),
-    ),
+  activate: Effect.succeed([
+    implementFeatureOperation(machineLoadOperation, makeSurvey(probe)),
+    implementFeatureOperation(ownLoadOperation, makeOwnLoad(probe)),
   ]),
 } satisfies ServerFeaturePlugin;
