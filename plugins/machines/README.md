@@ -7,24 +7,22 @@ Install **Machines** in **Settings → Plugins** on every linked machine, in the
 - **Agents** get the `machine_load` tool. Each turn also carries one short instruction to call it before builds, test suites or many workers, and to leave small tasks where they are.
 - Each machine has a verdict with its reason, and the list starts with the most free one.
 
-## Link a machine the first time
-
-T3 Code lets a plugin read a linked machine only through a thread on that machine, and does not tell the plugin which threads exist. The first call therefore lists a new machine as `unknown` and asks for a thread. The agent finds one with `t3_thread_list` and passes it in `threads`. The plugin remembers it in `userdata/machines/threads.json`, and each answer names the newest thread that ran on that machine since its last restart, so later calls need no input.
-
 ## What the figures mean
 
 Sizes are in GB of 1,000,000,000 bytes.
 
 | Figure | Meaning |
 | --- | --- |
-| `cpuUsedPercent` | Use of all CPUs over half a second |
+| `cpus`, `cpuUsedPercent` | CPUs that T3 Code may use, and their use |
 | `loadPerCpu` | One-minute load average divided by the CPU count. Windows has none |
-| `memoryFreeGb` | Memory that programs can take without swapping, so file cache counts as free. Linux: `MemAvailable`. macOS: free, purgeable and file-backed pages, as T3 Code counts them. Windows: available memory |
-| `memoryPressure` | Only on macOS, and only when the system reports `warning` or `critical` |
-| `diskFreeGb` | Free space on the volume of T3 Code's data folder (`T3CODE_HOME`, or `~/.t3`), which also holds its worktrees |
+| `memoryFreeGb`, `memoryTotalGb` | Memory. Free is what programs can take without swapping, so file cache counts as free |
+| `diskFreeGb` | Free space on the fullest volume that holds T3 Code's data or worktrees |
+| `pressure` | Where work is stalling: `memory`, `disk`, `cpu` or `io`, each `elevated` or `severe`. Calm ones are left out |
 | `gpus` | NVIDIA GPUs through `nvidia-smi`, and the GPU of a Mac. Other GPUs are left out. A GPU that shares the system's memory has no memory figure of its own |
 
-A figure that cannot be read is left out and does not count against the machine. On Linux and Windows the only program started is `nvidia-smi`. On macOS they are `vm_stat`, `sysctl` and `ioreg`. Each one is stopped after a second.
+CPU count and use, memory, disk and pressure are T3 Code's own, the same as in `t3_environment_read`. The plugin adds the load average, the system and the GPUs. The only program it starts is `nvidia-smi`, or `ioreg` on macOS, and it stops it after a second.
+
+A figure that cannot be read is left out and does not count against the machine.
 
 The worst figure decides the verdict. GPU use does not count, because most work needs no GPU.
 
@@ -33,13 +31,19 @@ The worst figure decides the verdict. GPU use does not count, because most work 
 | CPU used | 70% | 90% |
 | Load per CPU | 1 | 2 |
 | Memory free | 15% or less | 5% or less |
-| macOS memory pressure | warning | critical |
-| Disk free | 20 GB or less | 5 GB or less |
+| Pressure, including low disk space | elevated | severe |
 
 ## When a machine does not answer
 
-It stays in the list as `unknown` with a reason, and the other machines are still reported. The plugin waits at most 5 seconds for each, all at once.
+It stays in the list as `unknown`, and the other machines are still reported. The plugin waits at most 5 seconds for each, all at once. The reason says what to do:
 
-T3 Code gives a plugin the same refusal when a machine is unreachable, has no or another version of this plugin, or no longer has the remembered thread, so the reason names all three. `t3_environment_links` tells whether the machine is reachable. T3 Code leaves machines with an expired link out of the list it gives the plugin, so they are missing here. `t3_environment_links` shows them.
+| Reason | What to do |
+| --- | --- |
+| Its link expired | Link it again |
+| The plugin is not enabled there | Enable it in **Settings → Plugins** on that machine |
+| Another version runs there | Update the plugin there |
+| Unreachable | Check that the machine is on and T3 Code runs |
+| It refused the read | Link it again |
+| No answer in time | Try again later |
 
-A linked machine that calls this one receives the same figures and the ID of a recent thread, and nothing else about your threads.
+A linked machine that reads this one receives these figures and nothing else. That read uses a second tool, `own_load`, which agents do not need.

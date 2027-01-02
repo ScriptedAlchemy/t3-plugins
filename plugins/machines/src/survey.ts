@@ -1,35 +1,30 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { defineFeatureOperation } from "t3_api/feature";
-import { FeatureInvocation } from "t3_api/feature-server";
-import type { Measurement } from "./measure.ts";
+import { FeatureDomainReadError, FeatureHostResources, FeatureInvocation, type FeaturePeer } from "t3_api/feature-server";
+import { hostFigures, type Probe } from "./measure.ts";
 import { reasons } from "./reasons.ts";
-import { machineLoad } from "./release.ts";
-import type { KnownThreads } from "./threads.ts";
+import { machineLoad, ownLoad } from "./release.ts";
 import { byMostFree, judge } from "./verdict.ts";
 
-/** T3 itself allows a plugin call 10 seconds. */
-export const PEER_LIMIT = "5 seconds";
+/** T3 allows the whole call 10 seconds and may take 3 of them to list the machines. */
+const PEER_LIMIT = "5 seconds";
 
-const Id = Schema.String.check(Schema.isNonEmpty(), Schema.isTrimmed(), Schema.isMaxLength(512));
 const Text = Schema.String.check(Schema.isMaxLength(300));
 const Amount = Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0));
 const Percent = Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 100 }));
+const Level = Schema.optionalKey(Schema.Literals(["elevated", "severe"]));
 
-const Measured = Schema.Struct({
-  label: Text,
-  environmentId: Id,
-  verdict: Schema.Literals(["free", "busy", "overloaded"]),
-  reason: Text,
+const Load = Schema.Struct({
   os: Text,
   arch: Text,
   cpus: Amount,
-  cpuUsedPercent: Percent,
+  cpuUsedPercent: Schema.optionalKey(Percent),
   loadPerCpu: Schema.optionalKey(Amount),
-  memoryFreeGb: Schema.optionalKey(Amount),
+  memoryFreeGb: Amount,
   memoryTotalGb: Amount,
-  memoryPressure: Schema.optionalKey(Schema.Literals(["warning", "critical"])),
   diskFreeGb: Schema.optionalKey(Amount),
+  pressure: Schema.optionalKey(Schema.Struct({ memory: Level, disk: Level, cpu: Level, io: Level })),
   gpus: Schema.optionalKey(
     Schema.Array(
       Schema.Struct({
@@ -41,95 +36,83 @@ const Measured = Schema.Struct({
     ).check(Schema.isMaxLength(8)),
   ),
 });
-const Unknown = Schema.Struct({
-  label: Text,
-  environmentId: Id,
-  verdict: Schema.Literal("unknown"),
-  reason: Text,
+const machine = { label: Text, environmentId: Schema.String, reason: Text };
+const Measured = Schema.Struct({
+  ...machine,
+  verdict: Schema.Literals(["free", "busy", "overloaded"]),
+  ...Load.fields,
 });
-const Output = Schema.Struct({
-  machines: Schema.Array(Schema.Union([Measured, Unknown])),
-  /** Only in an answer to a linked machine: a thread here that it can use next time. */
-  nextThread: Schema.optionalKey(Id),
-});
+const Unknown = Schema.Struct({ ...machine, verdict: Schema.Literal("unknown") });
 
-export const loadOperation = defineFeatureOperation({
-  ...machineLoad,
-  input: Schema.Struct({
-    threads: Schema.optionalKey(
-      Schema.Array(Schema.Struct({ environmentId: Id, threadId: Id }))
-        .check(Schema.isMaxLength(64))
-        .annotate({ description: "One thread ID on each linked machine whose reason asks for one." }),
-    ),
-  }),
-  output: Output,
+export const ownLoadOperation = defineFeatureOperation({
+  ...ownLoad,
+  input: Schema.Struct({}),
+  output: Load,
   error: Schema.Never,
 });
-type Input = typeof loadOperation.input.Type;
+export const machineLoadOperation = defineFeatureOperation({
+  ...machineLoad,
+  input: Schema.Struct({}),
+  output: Schema.Struct({ machines: Schema.Array(Schema.Union([Measured, Unknown])) }),
+  error: Schema.Never,
+});
 
-const decodeAnswer = Schema.decodeUnknownEffect(
-  Schema.Struct({ machines: Schema.Tuple([Measured]), nextThread: Schema.optionalKey(Id) }),
-);
+const unavailable = new FeatureDomainReadError({ reason: "unavailable" });
+const decodeLoad = Schema.decodeUnknownEffect(Load);
 
-export interface Machine {
-  readonly label: string;
-  readonly measure: () => Promise<Measurement>;
-  readonly threads: KnownThreads;
-  /** The newest thread that ran here. */
-  readonly latestThread: () => string | undefined;
-}
-
-export const makeSurvey = (machine: Machine) =>
-  Effect.fn("Machines.survey")(function* ({ threads = [] }: Input) {
-    const { scope, listPeers, readPeer } = yield* FeatureInvocation;
-    const here = Effect.promise(machine.measure).pipe(
-      Effect.map((figures) => ({
-        label: machine.label,
-        environmentId: scope.environmentId,
-        ...judge(figures),
-        ...figures,
-      })),
+/** This machine's figures. A linked machine gets exactly these. */
+export const makeOwnLoad = (probe: () => Promise<Probe>) =>
+  Effect.fn("Machines.ownLoad")(function* () {
+    const resources = yield* FeatureHostResources;
+    if (!resources) return yield* unavailable;
+    const [load, probed] = yield* Effect.all([resources, Effect.promise(probe)], { concurrency: "unbounded" }).pipe(
+      Effect.mapError(() => unavailable),
     );
-    // T3 withholds these from a call that came from a linked machine, so the survey is one hop.
-    if (!listPeers || !readPeer) {
-      const nextThread = machine.latestThread();
-      return { machines: [yield* here], ...(nextThread !== undefined && { nextThread }) };
-    }
+    return { ...probed, ...hostFigures(load) };
+  });
 
-    const given = new Map(threads.map(({ environmentId, threadId }) => [environmentId, threadId]));
-    const readOne = Effect.fn("Machines.readPeer")(function* ({
-      environmentId,
-      label,
-    }: {
-      readonly environmentId: string;
-      readonly label: string;
-    }) {
-      const peer = { label: label.slice(0, 300), environmentId };
-      const unknown = (reason: string) => ({ ...peer, verdict: "unknown" as const, reason });
-      const threadId =
-        given.get(environmentId) ?? (yield* Effect.promise(() => machine.threads.get(environmentId)));
-      if (threadId === undefined) return unknown(reasons.noThread);
-      return yield* readPeer({ environmentId, threadId, toolId: machineLoad.localId, input: {} }).pipe(
-        Effect.flatMap((value) =>
-          decodeAnswer(value).pipe(
-            Effect.tap(({ nextThread = threadId }) =>
-              Effect.promise(() => machine.threads.remember(environmentId, nextThread)),
-            ),
-            Effect.map(({ machines: [row] }) => ({ ...row, ...peer })),
-            Effect.orElseSucceed(() => unknown(reasons.malformed)),
-          ),
-        ),
-        Effect.timeoutOrElse({
-          duration: PEER_LIMIT,
-          orElse: () => Effect.succeed(unknown(reasons.slow)),
-        }),
-        Effect.orElseSucceed(() => unknown(reasons.unavailable)),
+export const makeSurvey = (probe: () => Promise<Probe>) =>
+  Effect.fn("Machines.survey")(function* () {
+    const { readEnvironment, listPeers, readPeer } = yield* FeatureInvocation;
+    if (!readEnvironment) return yield* unavailable;
+
+    type Named = Pick<FeaturePeer, "environmentId" | "label">;
+    const named = ({ environmentId, label }: Named) => ({ label: label.slice(0, 300), environmentId });
+    const unknown = (name: Named, reason: string) => ({ ...named(name), verdict: "unknown" as const, reason });
+    const measured = (name: Named, load: typeof Load.Type) => ({ ...named(name), ...judge(load), ...load });
+
+    const here = Effect.gen(function* () {
+      const name = yield* readEnvironment;
+      return yield* makeOwnLoad(probe)().pipe(
+        Effect.map((load) => measured(name, load)),
+        Effect.orElseSucceed(() => unknown(name, reasons.noLoad)),
       );
     });
+    // T3 lends neither to a thread that a linked machine started, so that one sees only its own machine.
+    if (!listPeers || !readPeer) return { machines: [yield* here] };
+
+    const readOne = (peer: FeaturePeer) =>
+      peer.status !== "reachable"
+        ? Effect.succeed(unknown(peer, reasons.peer(peer.status)))
+        : readPeer({ environmentId: peer.environmentId, toolId: ownLoad.localId, input: {} }).pipe(
+            Effect.flatMap((answer) =>
+              decodeLoad(answer).pipe(
+                Effect.map((load) => measured(peer, load)),
+                Effect.orElseSucceed(() => unknown(peer, reasons.malformed)),
+              ),
+            ),
+            Effect.timeoutOrElse({
+              duration: PEER_LIMIT,
+              orElse: () => Effect.succeed(unknown(peer, reasons.peer("timed-out"))),
+            }),
+            Effect.catchTag("FeatureDomainReadError", ({ peerFailure }) =>
+              Effect.succeed(unknown(peer, reasons.peer(peerFailure))),
+            ),
+          );
     const peers = listPeers().pipe(
       Effect.flatMap(Effect.forEach(readOne, { concurrency: "unbounded" })),
       Effect.orElseSucceed(() => [
-        { label: "Linked machines", environmentId: "unknown", verdict: "unknown" as const, reason: reasons.noLinks },
+        unknown({ label: "Linked machines", environmentId: "unknown" }, reasons.noLinks),
       ]),
     );
     const [own, others] = yield* Effect.all([here, peers], { concurrency: "unbounded" });

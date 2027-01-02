@@ -3,14 +3,23 @@ import type { FeaturePluginRelease } from "t3_api/feature-release";
 
 export const identity = {
   pluginId: "t3/machines",
-  releaseId: "machines-v1",
+  releaseId: "machines-v2",
   hostApiVersion: "1",
 } as const;
 
+/** What agents call: this machine and every linked one. */
 export const machineLoad = {
   localId: "machine_load",
-  version: "1",
+  version: "2",
   scope: "thread",
+  access: "read",
+} as const;
+
+/** What the plugin on a linked machine reads. Its name must not end in machine_load. */
+export const ownLoad = {
+  localId: "own_load",
+  version: "1",
+  scope: "environment",
   access: "read",
 } as const;
 
@@ -31,7 +40,8 @@ export const instructionText =
 export const release = {
   format: 29,
   ...identity,
-  operations: [machineLoad],
+  hostResources: "1",
+  operations: [machineLoad, ownLoad],
   contexts: [instructions],
   contributions: [],
   tools: [
@@ -39,11 +49,18 @@ export const release = {
       localId: machineLoad.localId,
       title: "Compare machine load",
       description:
-        "Load of this machine and every linked one, most free first, each with a verdict: free, busy, overloaded or unknown. Call it with empty input before heavy work. The reason says what an unknown machine needs. T3 reads a linked machine through one of its threads; if a reason asks for one, get an ID with t3_thread_list (environmentId, limit 1) and pass it once in threads. It is remembered.",
+        "Load of this machine and every linked one, most free first, each with a verdict: free, busy, overloaded or unknown. Call it with empty input before heavy work. The reason says what an unknown machine needs.",
       searchTerms: ["machine load", "linked machines", "free cpu", "memory", "gpu", "delegate"],
       access: "read",
       operationId: machineLoad.localId,
-      // The same tool answers for its own machine when a linked one asks.
+    },
+    {
+      localId: ownLoad.localId,
+      title: "Load of one machine",
+      description:
+        "Load of one machine alone. T3 uses it between linked machines. Call the tool ending in machine_load instead, which covers every machine and adds verdicts.",
+      access: "read",
+      operationId: ownLoad.localId,
       linkedEnvironments: true,
     },
   ],
