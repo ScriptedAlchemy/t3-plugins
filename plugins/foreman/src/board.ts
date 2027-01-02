@@ -78,14 +78,17 @@ function nameAgents(board: Board) {
   );
 }
 
-export function ago(iso: string, now: string) {
+/** How long ago that was, such as "5m". Empty in the first minute and for what is no time. */
+export function age(iso: string, now: string) {
   const minutes = Math.round((Date.parse(now) - Date.parse(iso)) / 60_000);
-  if (Number.isNaN(minutes)) return "";
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes}m ago`;
-  return minutes < 48 * 60
-    ? `${Math.round(minutes / 60)}h ago`
-    : `${Math.round(minutes / 1440)}d ago`;
+  if (!(minutes >= 1)) return "";
+  if (minutes < 60) return `${minutes}m`;
+  return minutes < 48 * 60 ? `${Math.round(minutes / 60)}h` : `${Math.round(minutes / 1440)}d`;
+}
+export function ago(iso: string, now: string) {
+  if (Number.isNaN(Date.parse(iso))) return "";
+  const time = age(iso, now);
+  return time ? `${time} ago` : "just now";
 }
 export function clock(iso: string, now: string) {
   const date = new Date(iso);
@@ -176,7 +179,18 @@ function longestChain(board: Board) {
   const before = reach((id) => open.get(id)!.needs);
   const after = reach((id) => unlocks.get(id)!);
   const length = Math.max(0, ...[...open.keys()].map((id) => before(id) + after(id) - 1));
+  const run: Task[] = [];
+  const starts = [...open.values()].filter(({ id }) => before(id) === 1 && after(id) === length);
+  let at = starts.find(({ progress: now }) => now.is !== "todo") ?? starts[0];
+  while (at) {
+    run.push(at);
+    const rest = after(at.id) - 1;
+    const next = unlocks.get(at.id)!.find((id) => after(id) === rest);
+    at = next === undefined ? undefined : open.get(next);
+  }
   return {
+    /** One such run, from its first task to its last. It starts with work that is under way, if any does. */
+    tasks: run as readonly Task[],
     /** How many tasks are in it. */
     length,
     /** Whether `task`, which needs `need`, comes right after it in such a run. Several can be the longest. */
@@ -241,6 +255,14 @@ export function survey(board: Board, now: string, time = clock) {
      * state of its own. A result that waits for other work first, or for the person, is not being checked.
      */
     checking: (task: Task) => task.progress.is === "reported" && state(task) === "working",
+    /** How long an agent has been at it, such as "5m", or nothing. */
+    age: ({ progress: at, since }: Task) =>
+      at.is === "working" && !at.ended && since ? age(since, now) : "",
+    /** The unfinished work that has to be done before this task can start. */
+    waits: (task: Task): readonly Task[] => {
+      const { needs, earlier } = blockers(board, task);
+      return task.progress.is === "todo" ? [...needs, ...earlier] : needs;
+    },
     /** The tasks that an agent is at, at most `board.capacity`. */
     busy: tasks.filter(isBusy),
     /** The unfinished work that a question about this task holds back, near and far. */
