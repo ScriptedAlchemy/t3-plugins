@@ -1,5 +1,6 @@
 import { expect, it } from "@rstest/core";
-import { heardFrom, isComing, workerFrom } from "./host.ts";
+import * as Effect from "effect/Effect";
+import { heardFrom, isComing, readThread } from "./host.ts";
 
 /** Records as T3 stores them (runtime request and its item in the chat). */
 const item = JSON.stringify({
@@ -44,15 +45,23 @@ it("counts only a turn that starts by itself as one that comes", () => {
   expect([run({ queueHeld: true }), "not json"].map(isComing)).toEqual([false, false]);
 });
 
-it("knows that T3 still has to tell the thread about a worker that is over", () => {
-  const worker = (status: string, state?: string) =>
-    workerFrom(JSON.stringify({ status, ...(state && { completionDelivery: { state } }) }));
-  expect(worker("completed", "claimed")).toEqual({ over: true, owed: true });
-  expect(worker("failed", "pending")).toEqual({ over: true, owed: true });
-  // The thread has the message, or read the result itself, or a person's Stop ended the matter.
-  for (const state of ["delivered", "acknowledged", "disposed", undefined])
-    expect(worker("completed", state)).toEqual({ over: true, owed: false });
-  // Every worker starts as pending.
-  expect(worker("running", "pending")).toEqual({ over: false, owed: false });
-  expect(workerFrom("not json")).toEqual({ over: false, owed: false });
+it("reads a finished worker without assuming its claimed delivery starts another turn", async () => {
+  const revision = "snapshot";
+  const read = (delivery: string, queueHeld?: boolean) => {
+    const items = queueHeld === undefined ? [] : [{ id: "wake", runId: null, characters: 0 }];
+    return Effect.runPromise(readThread({
+      query: () => Effect.succeed({ revision, watermark: 0, items, nextCursor: null, completeness: "complete" }),
+      readRecords: ({ kind }) => {
+        const [id, value] = kind === "run"
+          ? ["wake", { status: "queued", queueHeld }]
+          : ["worker", { status: "completed", completionDelivery: { state: delivery } }];
+        const json = JSON.stringify(value);
+        return Effect.succeed({ revision, records: [{ id, json, characters: json.length }], omitted: [] });
+      },
+    }, [], ["worker"]));
+  };
+  for (const state of ["pending", "claimed", "delivered"])
+    expect(await read(state)).toMatchObject({ over: new Set(["worker"]), busy: false });
+  expect((await read("claimed", true)).busy).toBe(false);
+  expect((await read("claimed", false)).busy).toBe(true);
 });

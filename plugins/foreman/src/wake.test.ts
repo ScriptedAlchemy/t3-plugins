@@ -166,6 +166,26 @@ describe("the end of a worker's run", () => {
     expect(keys(next)).toEqual(["lead r7"]);
   });
 
+  it("wakes again if the turn that repaired a cut launch ended without picking up the result", () => {
+    const oneTask = { ...going, tasks: going.tasks.slice(0, 1) };
+    const cut = ends(as(lead, oneTask, T.dispatch("a")), lead, 1, "failed");
+    expect(keys(cut)).toEqual(["lead r7"]);
+    const linked = as(lead, cut.board, T.link("a"));
+    const run = {
+      threadId: lead,
+      endedAt: after(2),
+      status: "completed",
+      over: new Set(["a-1"]),
+      busy: false,
+    } as const;
+    const next = afterRun(linked, run, after(2), 8)!;
+    expect(next.board.tasks[0]!.progress).toMatchObject({ is: "working", ended: after(2) });
+    expect(keys(next)).toEqual(["lead r8"]);
+    expect(keys(afterRun(next.board, run, after(3), 9)!)).toEqual([]);
+    expect(keys(afterRun(linked, { ...run, busy: true }, after(2), 8)!)).toEqual([]);
+    expect(keys(afterRun(linked, { ...run, over: new Set() }, after(2), 8)!)).toEqual([]);
+  });
+
   it("wakes nobody after the person's Stop", () => {
     const halted = ends(as(you, working, T.go("next")), "next", 1, "interrupted").board;
     expect(keys(ends(halted, worker("a"), 2))).toEqual([]);

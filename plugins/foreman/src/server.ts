@@ -153,7 +153,7 @@ const settle = defineFeatureTask({
         isOpen(task) && task.asked?.threadId === threadId ? [task.asked.requestId] : [],
       );
       const workers = board.tasks.flatMap(({ progress }) =>
-        progress.is === "working" && progress.claim?.threadId === threadId
+        progress.is === "working" && !progress.ended && progress.claim?.threadId === threadId
           ? [progress.receipt]
           : [],
       );

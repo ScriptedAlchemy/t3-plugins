@@ -65,8 +65,18 @@ async function begin(name: string, script: Script, ...tasks: object[]) {
         if (Date.now() - changed > 60_000) {
           const how = tasks.map(({ id, progress }) => `${id} ${progress.is}`).join(", ");
           const text = await page.getByText(/^Error: /).allInnerTexts();
+          const { board } = await (await api(thread)).read();
+          const { runs, subagents } = await rpc(thread, "orchestration.getThreadProjection", {
+            threadId: scope.threadId,
+          });
+          const turns = runs.map(
+            ({ ordinal, status, userMessageId, completedAt, queueHeld }: Record<string, unknown>) =>
+              ({ ordinal, status, userMessageId, completedAt, queueHeld }),
+          );
+          const state = { turns, subagents, tasks, woken: board.woken ?? null, coordinator: board.coordinator };
           throw new Error(
-            `Nobody went on for a minute after a ${(await runs()).at(-1)?.status} run: ${how}. ${text}`,
+            `Nobody went on for a minute after a ${turns.at(-1)?.status} run: ${how}. ${text}\n` +
+            JSON.stringify(state, null, 2),
           );
         }
         await sleep(1_000);
@@ -80,6 +90,9 @@ async function begin(name: string, script: Script, ...tasks: object[]) {
         .map((line) => JSON.parse(line)),
   };
 }
+
+const isForemanWake = (message: string) =>
+  message.startsWith('[T3 message source: plugin "t3/foreman"]');
 
 const make = (id: string, orders: Partial<Orders> = {}, needs: string[] = [], more = {}) => ({
   ...{ type: "task", id, title: `Make ${id}`, waveId: "W1", owner: "fixture", needs },
@@ -242,8 +255,11 @@ test.concurrent("an assignment, a worker's end and the standing context all say 
   const prompts = (await plan.prompts()).map(parts);
   for (const [context, message] of prompts) {
     if (context) expect(context).toMatch(/^\[Plugin context: t3\/foreman\/coordinator\/plan\]/);
-    if (!said.includes(message)) expect(message).toMatch(/^\[T3 message source: agent/);
+    if (!said.includes(message) && !isForemanWake(message))
+      expect(message).toMatch(/^\[T3 message source: agent/);
   }
+  // A native completion turn can race Foreman's fallback; one redundant wake is safer than waiting on a claim.
+  expect(prompts.filter(([, message]) => isForemanWake(message)).length).toBeLessThanOrEqual(1);
   const from = (text: RegExp) => prompts.filter(([, message]) => text.test(message)).length;
   expect([from(/^Foreman task T\d, attempt 1/m), from(/^go$/)]).toEqual([2, 1]);
 });
@@ -256,9 +272,10 @@ test.concurrent(
     await plan.say("go");
     await plan.done();
     const messages = (await plan.prompts()).map((prompt) => parts(prompt)[1]);
-    expect(
-      messages.filter((text) => text.startsWith('[T3 message source: plugin "t3/foreman"]')),
-    ).toHaveLength(1);
+    const wakes = messages.filter(isForemanWake);
+    expect(wakes.length).toBeGreaterThanOrEqual(1);
+    // In addition to the planned wake, the fallback may race a pending native completion.
+    expect(wakes.length).toBeLessThanOrEqual(2);
   },
 );
 
