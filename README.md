@@ -23,7 +23,7 @@ For platform-specific plugins, the site keeps the current build and the most rec
 
 ## Build
 
-You need Node 26, pnpm, and a T3 Code nightly that serves its plugin API. You don't need a T3 Code checkout.
+You need Node 26, pnpm, and Git. You don't need a T3 Code checkout or a running T3 Code.
 
 ```sh
 pnpm install
@@ -36,7 +36,7 @@ This builds each plugin and packages it with `t3 plugins pack`. To build only so
 
 | `T3_API_URL` | API |
 | --- | --- |
-| Not set | The T3 Code that is running on this machine |
+| Not set | The T3 Code that is running on this machine, or the latest nightly if none serves the API |
 | `https://scriptedalchemy.github.io/t3code/t3_api/nightly.json` | The latest nightly on GitHub Pages |
 | `https://scriptedalchemy.github.io/t3code/t3_api/v<version>` | One release |
 
@@ -51,7 +51,11 @@ pnpm typecheck
 pnpm test
 ```
 
-`pnpm typecheck` downloads the types of `t3_api` first. To refresh them for your editor, run `pnpm types`. `pnpm test` runs the plugin tests with [Rstest](https://rstest.rs), which loads `t3_api` as a Module Federation remote. When `T3_API_URL` names a commit on GitHub's file host, as it does in CI, `pnpm test` and `pnpm run build` each download that API once with Git and load it from this machine.
+`pnpm install` downloads the types of `t3_api`, and fails if it can't reach the API. A repeat install may skip that step, so run `pnpm types` to refresh them for your editor. `pnpm typecheck` downloads them first.
+
+`pnpm test` runs the plugin tests with [Rstest](https://rstest.rs), which loads `t3_api` as a Module Federation remote.
+
+When GitHub hosts the API, each command downloads it once with Git and serves it from this machine. That covers the public site, such as `nightly.json`, and a commit on GitHub's file host, as in CI.
 
 `pnpm test:app` installs every plugin from `out` into a temporary T3 Code and checks that each one works. Run `pnpm exec playwright install chromium --only-shell` once first. It never touches your own T3 Code, and it uses no paid model. CI runs these tests before it publishes.
 

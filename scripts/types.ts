@@ -1,5 +1,6 @@
 // Downloads the types of t3_api to @mf-types.
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
@@ -9,17 +10,19 @@ const root = join(import.meta.dirname, "..");
 const types = join(root, "@mf-types");
 for (let attempt = 0; ; attempt++) {
   await rm(types, { recursive: true, force: true });
-  const { error, status, signal } = spawnSync(join(root, "node_modules/.bin/mf"), ["dts", "--generate", "false"], {
+  const mf = spawn(join(root, "node_modules/.bin/mf"), ["dts", "--generate", "false"], {
     cwd: root,
     env: { ...process.env, T3_API_URL: apiUrl },
     shell: process.platform === "win32",
     stdio: "inherit",
   });
-  if (error) throw error;
+  // This process may serve the API, so it must not block.
+  const [status, signal] = await once(mf, "close");
   if (status !== 0) throw new Error(`mf dts failed (${signal ?? status})`);
 
   // mf dts can report success after a partial download. Never mix files from different attempts.
   try {
+    await stat(join(types, "index.d.ts"));
     await stat(join(types, "t3_api_node/apis.d.ts"));
     await stat(join(types, "t3_api_node/feature.d.ts"));
     await stat(join(types, "t3_api_web/ui.d.ts"));
