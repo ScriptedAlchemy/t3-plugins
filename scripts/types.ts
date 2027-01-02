@@ -22,6 +22,7 @@ for (let attempt = 0; ; attempt++) {
 
   // mf dts can report success after a partial download. Never mix files from different attempts.
   try {
+    await stat(join(types, "index.d.ts"));
     await stat(join(types, "t3_api_node/apis.d.ts"));
     await stat(join(types, "t3_api_node/feature.d.ts"));
     await stat(join(types, "t3_api_web/ui.d.ts"));
