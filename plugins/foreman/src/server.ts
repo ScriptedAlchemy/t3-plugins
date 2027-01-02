@@ -14,7 +14,7 @@ import { FeatureProjectStorage } from "t3_api/feature-project-storage";
 import { implementFeatureOperation, type ServerFeaturePlugin } from "t3_api/feature-server";
 import { defineFeatureSkillPack } from "t3_api/feature-skill-pack";
 import { requestFor, standing } from "./coordinator.ts";
-import { callingThread, intents, readAnswers } from "./host.ts";
+import { callingThread, intents, readThread } from "./host.ts";
 import { isOpen, todo } from "./lists.ts";
 import type { Board } from "./model.ts";
 import { board, change, conflict, screen, screenChange } from "./operations.ts";
@@ -147,11 +147,21 @@ const settle = defineFeatureTask({
       const nothing = { state: {}, events: [], intents: [], jobs: [], result: null };
       const { claim } = yield* FeatureTaskContext;
       const { pages, revision, board } = yield* everyPage;
-      const run = { threadId: claim.scope.threadId, endedAt: completedAt, status };
-      const open = board.tasks.flatMap((task) =>
-        isOpen(task) && task.asked?.threadId === run.threadId ? [task.asked.requestId] : [],
+      const { threadId } = claim.scope;
+      const questions = board.tasks.flatMap((task) =>
+        isOpen(task) && task.asked?.threadId === threadId ? [task.asked.requestId] : [],
       );
-      const heard = yield* readAnswers(yield* FeatureEvidence, [...new Set(open)]);
+      const workers = board.tasks.flatMap(({ progress }) =>
+        progress.is === "working" && !progress.ended && progress.claim?.threadId === threadId
+          ? [progress.receipt]
+          : [],
+      );
+      const { heard, over, busy } = yield* readThread(
+        yield* FeatureEvidence,
+        [...new Set(questions)],
+        workers,
+      );
+      const run = { threadId, endedAt: completedAt, status, over, busy };
       const next = afterRun(board, run, yield* time, revision + 1, heard);
       if (!next) return nothing;
       const saved = save(pages.length, revision, next.board);

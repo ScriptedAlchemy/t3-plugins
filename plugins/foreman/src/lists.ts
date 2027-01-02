@@ -70,7 +70,7 @@ export const waitsForPerson = (board: Board, task: Task) =>
 export function refusal(board: Board, task: Task, now: string): string | null {
   const { id, attempt, progress } = task;
   if (progress.is === "starting")
-    return `Attempt ${attempt} of ${id} was launched and not confirmed. Link its receipt or redo it.`;
+    return `Thread ${progress.claim.threadId} asked T3 for attempt ${attempt} of ${id} and never confirmed it. Link its worker, or redo it if there is none.`;
   if (progress.is !== "todo") return `${id} is ${progress.is}.`;
   if (board.paused) return "The user paused new work.";
   if (board.at !== null && isLater(board.at, now)) return `Work starts at ${board.at}.`;
@@ -98,7 +98,7 @@ export function ready(board: Board, now: string): readonly Task[] {
 /** What the coordinator can do now without waiting for anyone, most urgent first. */
 export function todo(board: Board, now: string): readonly Todo[] {
   const list: Todo[] = [];
-  const add = (what: "act" | "link" | "report" | "decide" | "dispatch", tasks: readonly Task[]) => {
+  const add = (what: "act" | "report" | "decide" | "dispatch", tasks: readonly Task[]) => {
     for (const { id, attempt } of tasks) list.push({ do: what, taskId: id, attempt });
   };
   const { tasks } = board;
@@ -114,10 +114,6 @@ export function todo(board: Board, now: string): readonly Todo[] {
     official.filter(isAnswered).map(({ task }) => task),
   );
   add(
-    "link",
-    tasks.filter(({ progress }) => progress.is === "starting"),
-  );
-  add(
     "report",
     tasks.filter(({ progress }) => progress.is === "working" && progress.ended !== undefined),
   );
@@ -130,6 +126,11 @@ export function todo(board: Board, now: string): readonly Todo[] {
         !waitsForPerson(board, task),
     ),
   );
+  // T3 took this launch or never saw it. Sent again, it is the same one.
+  add(
+    "dispatch",
+    tasks.filter(({ progress }) => progress.is === "starting"),
+  );
   // Nothing starts from a plan that may be half changed, or before the person said go.
   if (board.planning) list.push({ do: "complete-plan" });
   else if (board.going) {
@@ -141,7 +142,7 @@ export function todo(board: Board, now: string): readonly Todo[] {
     add("dispatch", ready(board, now));
   }
   const later = board.at !== null && isLater(board.at, now);
-  if (later && !board.paused && !board.scheduleReceipt) list.push({ do: "claimSchedule" });
+  if (later && !board.paused && !board.scheduleReceipt) list.push({ do: "schedule" });
   return list;
 }
 

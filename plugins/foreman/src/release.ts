@@ -75,7 +75,7 @@ export const release = {
   ],
   projectStorage: [collection],
   projectStorageWatch: "1",
-  /** T3's record of who answered a question. */
+  /** T3's record of who answered a question, and of the workers that a thread started. */
   evidence: { version: "3" },
   // The released types do not know it yet. An older T3 refuses a release that declares it.
   ...({ threadWake: "1" } as const),
@@ -131,7 +131,7 @@ export const release = {
       commandVersion: edit.version,
       title: "Update Foreman program",
       description:
-        "Pass one action, and the revision you read. One thread runs the plan, and T3 tells the board which thread calls. Send planning with on=true before you change the plan and on=false once it is complete. Add waves before tasks. dispatch and claimSchedule return a T3 request. Send it unchanged, then record T3's reply with link or scheduled. report a worker's result, check it yourself, then accept it or redo it with a reason. Ask the user with ask_user, only for what nobody else can settle, and record it with ask. Every reply lists todo, what comes next. This tool changes project records only. Read the board with guide=true for the rules.",
+        "Pass one action, and the revision you read. One thread runs the plan, and T3 tells the board which thread calls. Send planning with on=true before you change the plan and on=false once it is complete. Add waves before tasks. dispatch returns a T3 request. Send it unchanged, then record T3's reply with link. report a worker's result, check it yourself, then accept it or redo it with a reason. Ask the user with ask_user, only for what nobody else can settle, and record it with ask. Every reply lists todo, what comes next. This tool changes project records only. Read the board with guide=true for the rules.",
     },
   ],
   artifacts: {

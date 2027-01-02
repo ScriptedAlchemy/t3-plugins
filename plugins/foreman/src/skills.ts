@@ -9,7 +9,7 @@ This thread coordinates the plan. You hand out the work, answer the workers, che
 
 ## The loop
 
-1. Read the board with \`t3_p_t3__foreman_board\` and input \`{}\`, all pages at one revision. If the user just said go and the board is not \`going\`, send \`{type:"start"}\`.
+1. Read the board with \`t3_p_t3__foreman_board\` and input \`{}\`, all pages at one revision. If the user just said go and the board is not \`going\`, or its \`coordinator\` is \`stopped\`, send \`{type:"start"}\`.
 2. Do what \`todo\` lists. Change the board with \`t3_p_t3__foreman_change\`, a unique commandId and input \`{revision, action}\`. Every reply has the new \`todo\`. Reuse the identical command after a lost reply, and read again after a conflict.
 3. Repeat until \`todo\` is empty. Then tell the user what was done, what runs now and what you decided for them, and end your turn. T3 wakes you when a worker finishes or asks.
 
@@ -17,14 +17,13 @@ A second wake for the same thing is harmless. If the board says that another thr
 
 ## What \`todo\` asks
 
-- \`dispatch\`: send \`{type:"dispatch",taskId}\`. Call \`delegate_task\` with the returned request.args and the target for request.owner. Save its taskId as receipt with \`{type:"link",taskId,attempt,receipt,threadId}\`, where threadId is the childThreadId.
-- \`link\`: a launch was not confirmed. Repeat its \`delegate_task\` call unchanged, and T3 returns the task it already started. If another thread launched it, look for the worker's thread. Use \`redo\` only if there is none.
+- \`dispatch\`: send \`{type:"dispatch",taskId}\`. Call \`delegate_task\` with the returned request.args and the target for request.owner. Save its taskId as receipt with \`{type:"link",taskId,attempt,receipt,threadId}\`, where threadId is the childThreadId. If it is offered again, the launch was never confirmed: do the same, and T3 returns the worker that it already started. If another thread had launched it, look for its worker and \`link\` that, or send \`redo\` if there is none.
 - \`report\`: do this also when T3 wakes you for a worker that \`todo\` does not list yet. Read \`task_status\`, or the worker's thread if another thread launched it. If it ended with a question, answer it. If it still runs, send the same \`link\` again. Otherwise send \`{type:"report",taskId,attempt,evidence,made}\`. \`evidence\` is one to three plain sentences. \`made\` lists up to eight of \`{kind:"commit",sha,title}\`, \`{kind:"pull-request",repository:"owner/name",number,url}\`, \`{kind:"file",path}\` and \`{kind:"url",title,url}\`.
 - \`decide\`: look at the real thing. Read the diff or open what was made, and rerun the cheapest check that would fail if the work were wrong. The worker's report is a claim. For risky or large work, ask another agent to look too, and name it in \`checkedBy\`. What it says is evidence, and you decide. Then send \`{type:"accept",taskId,attempt,checked,untested}\`, with what you read and ran and what nobody tested, or \`{type:"redo",taskId,attempt,reason}\`, with what is wrong and what right looks like. To accept, bring its commits into this checkout first. To send it back, bring nothing in.
 - \`ask\`: ask the user exactly \`question\`, as described below, with the options \`Allow\` and \`Do not allow\`, or \`Accept\` and \`Send back\` for a result.
 - \`act\`: the user said no. For a result, send \`redo\` with what they want. For a permission, send \`{type:"drop",taskId,reason}\` or change the plan.
 - \`complete-plan\`: finish the plan, then send \`{type:"planning",on:false}\`.
-- \`claimSchedule\`: send \`{type:"claimSchedule",at}\`, call \`schedule_task\` with the returned request.args, then send \`{type:"scheduled",at,receipt,key:request.args.clientRequestId}\`.
+- \`schedule\`: call \`schedule_task\` once for the board's \`at\`, with \`{clientRequestId:"foreman-" + at, schedule:{type:"once",runAt:at}, bindToCurrentThread:true, prompt:"The start time of the Foreman plan has come. Read the board and go on."}\`, then send \`{type:"scheduled",at,receipt}\`.
 
 When you write or rewrite a brief, put the model's prompt advice in it. When you send work back, you may move it to another model with \`owner\` if the guidance and the failure point the same way. Say so.
 

@@ -21,7 +21,7 @@ function step(board: Board, item: Todo): string {
   if (!("taskId" in item))
     return item.do === "complete-plan"
       ? "Finish writing the plan, then say that it is complete."
-      : `Ask T3 to wake this thread at ${board.at}.`;
+      : `Ask T3 to wake this thread at ${board.at}, and record it.`;
   const task = board.tasks.find(({ id }) => id === item.taskId)!;
   switch (item.do) {
     case "act":
@@ -30,8 +30,6 @@ function step(board: Board, item: Todo): string {
         : `The user did not allow ${named(task)}: ${task.asked?.choice}. Drop it, or change the plan so that it is not needed.`;
     case "ask":
       return `Ask the user about ${named(task)}, in these words: ${item.question}`;
-    case "link":
-      return `Link the launch of ${named(task)}, attempt ${item.attempt}. T3 never confirmed it here.`;
     case "report":
       return `Report ${named(task)}, attempt ${item.attempt}. Its worker's run is over.`;
     case "decide":
@@ -39,7 +37,13 @@ function step(board: Board, item: Todo): string {
         return `The user accepted ${named(task)}, attempt ${item.attempt}. Bring its commits in, then accept it.`;
       return `Check the result of ${named(task)}, attempt ${item.attempt}, and decide. The worker's report is not verified.${task.readOnly ? "" : " Bring its commits in only to accept it."}`;
     case "dispatch":
-      return `Start ${named(task)}.`;
+      if (task.progress.is !== "starting") return `Start ${named(task)}.`;
+      return [
+        `Finish the launch of ${named(task)}, attempt ${item.attempt}, which T3 never confirmed here.`,
+        task.progress.claim.threadId === board.coordinator?.threadId
+          ? "Dispatch it again, and T3 returns the worker that it already started."
+          : "Another thread launched it. Link its worker, or redo it if there is none.",
+      ].join(" ");
   }
 }
 /** The next round. What does not fit comes up once some of it is done. */
@@ -66,7 +70,8 @@ export function standing(board: Board, now: string): string {
     `This thread coordinates the plan “${board.title}” on this project's Foreman board. It hands out the work, answers the workers, checks each result itself and decides. ${done} of ${board.tasks.length} tasks are done.`,
     ready && "The user has not said go. Start nothing new before they do.",
     board.paused && "The user paused new work.",
-    board.coordinator?.stopped && "The user stopped this plan. Go on only if they ask for it.",
+    board.coordinator?.stopped &&
+      "The user stopped this plan. Go on only if they ask for it, and then send start first.",
     waiting.length > 0 &&
       `The user has to answer about ${waiting.map(named).join(", ")}. The rest goes on.`,
     official.length > 0 &&
@@ -107,33 +112,20 @@ const assignment = (task: Task) =>
     "End with what you changed, what you checked, what you did not test and links to what you made. The thread that gave you this checks it before it counts as done.",
   ].join("\n\n");
 
-/** What the agent should send to T3 after a claim, argument for argument. */
+/** What the agent should send to T3 to start a worker, argument for argument. */
 export function requestFor(board: Board, action: Action) {
-  if (action.type === "claimSchedule" && board.scheduleClaim) {
-    return {
-      tool: "schedule_task" as const,
-      args: {
-        clientRequestId: board.scheduleClaim.key,
-        schedule: { type: "once" as const, runAt: action.at },
-        bindToCurrentThread: true as const,
-        prompt: `The start time of the Foreman plan “${board.title}” has come. Read the board with t3_p_t3__foreman_board and input {"guide":true}, and go on with the plan.`,
-      },
-    };
-  }
-  if (action.type === "dispatch") {
-    const task = board.tasks.find(({ id }) => id === action.taskId);
-    if (task?.progress.is === "starting")
-      return {
-        tool: "delegate_task" as const,
-        owner: task.owner,
-        attempt: task.attempt,
-        args: {
-          clientRequestId: task.progress.claim.key,
-          title: task.title,
-          task: assignment(task),
-          ...(!task.readOnly && { isolation: "worktree" as const }),
-        },
-      };
-  }
-  return null;
+  const task =
+    action.type === "dispatch" ? board.tasks.find(({ id }) => id === action.taskId) : undefined;
+  if (task?.progress.is !== "starting") return null;
+  return {
+    tool: "delegate_task" as const,
+    owner: task.owner,
+    attempt: task.attempt,
+    args: {
+      clientRequestId: task.progress.claim.key,
+      title: task.title,
+      task: assignment(task),
+      ...(!task.readOnly && { isolation: "worktree" as const }),
+    },
+  };
 }

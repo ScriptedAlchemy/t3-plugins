@@ -33,6 +33,17 @@ describe("the end of the coordinator's run", () => {
     expect(stopReason(halted.board)).toBe("You stopped it.");
   });
 
+  it("leaves it to the next turn when T3 has one already", () => {
+    const run = { threadId: lead, endedAt: after(1), status: "completed" } as const;
+    const next = afterRun(going, { ...run, busy: true }, after(1), 7)!;
+    expect(keys(next)).toEqual([]);
+    expect(keys(ends(next.board, lead, 2))).toEqual(["lead r7"]);
+    // That turn is the coordinator's only. The thread that runs the plan now does not have it.
+    const moved = as(you, working, T.go("next"));
+    const old = { threadId: worker("a"), endedAt: after(1), status: "completed" } as const;
+    expect(keys(afterRun(moved, { ...old, busy: true }, after(1), 7)!)).toEqual(["next r7"]);
+  });
+
   it("wakes nobody for what only a worker or the person can do next", () => {
     expect(keys(ends(working))).toEqual([]);
     expect(keys(ends(as(lead, going, T.ask("a"), ...T.launch("b"))))).toEqual([]);
@@ -51,6 +62,13 @@ describe("the end of the coordinator's run", () => {
     expect(isStopped(over)).toBe(true);
     expect(stopReason(over)).toMatch(/Three turns in a row/);
     expect(isStopped(as(you, over, T.go()))).toBe(false);
+  });
+
+  it("does not take a repeated launch for progress", () => {
+    const launched = ends(as(lead, going, T.dispatch("a"))).board;
+    const again = (board: Board) => ends(as(lead, board, T.dispatch("a"))).board;
+    expect(isStopped(again(again(launched)))).toBe(false);
+    expect(isStopped(again(again(again(launched))))).toBe(true);
   });
 
   it("counts from zero again after any change, and never counts a turn with nothing to do", () => {
@@ -92,16 +110,24 @@ describe("the answer to a question", () => {
 });
 
 describe("the end of a worker's run", () => {
-  it("is T3's to pass on, unless another thread started it or the coordinator had just ended", () => {
+  it("is T3's to pass on, unless another thread started it", () => {
     const waiting = ends(working).board;
     const done = ends(waiting, worker("a"), 2);
     expect(done.board.tasks[0]!.progress).toMatchObject({ ended: after(2) });
     expect(keys(done)).toEqual([]);
-    expect(keys(ends(ends(working, lead, 3).board, worker("a"), 2))).toEqual(["lead r7"]);
     // T3 wakes the thread that started it, which no longer runs the plan.
     const moved = as(you, working, T.go("next"));
     expect(keys(ends(moved, worker("a"), 2))).toEqual(["next r7"]);
     expect(keys(ends(moved, lead, 2))).toEqual([]);
+  });
+
+  it("is also read from T3 when the coordinator's turn ends, so a quick worker is never lost", () => {
+    // It was over before its launch was written down, and T3 had told the thread by then.
+    const run = { threadId: lead, endedAt: after(1), status: "completed" } as const;
+    const next = afterRun(working, { ...run, over: new Set(["a-1"]) }, after(1), 7)!;
+    expect(next.board.tasks[0]!.progress).toMatchObject({ is: "working", ended: after(1) });
+    expect(next.board.tasks[1]!.progress).not.toHaveProperty("ended");
+    expect(keys(next)).toEqual(["lead r7"]);
   });
 
   it("wakes nobody after the person's Stop", () => {

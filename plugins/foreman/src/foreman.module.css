@@ -1127,11 +1127,6 @@ span.link {
   width: 100%;
 }
 
-/* Once one answer is picked, the question needs the room more than the others do. Cancel brings them back. */
-.root[data-layout="phone"] .cards[data-many][data-picked] .card:not([aria-pressed="true"]) {
-  display: none;
-}
-
 .tabs {
   display: flex;
   flex: none;
@@ -1156,16 +1151,6 @@ span.link {
 @media (max-height: 640px) {
   .root[data-layout="phone"] .detail {
     max-height: 56dvh;
-  }
-
-  /* What an answer does was read before it was picked. */
-  .root[data-layout="phone"]:has(textarea) .card small {
-    display: none;
-  }
-
-  .root[data-layout="phone"]:has(textarea) .card {
-    min-height: 2.75rem;
-    justify-content: center;
   }
 }
 
@@ -1293,15 +1278,6 @@ span.link {
 
   .section summary {
     height: 2.75rem;
-  }
-
-  .card {
-    min-height: 3.25rem;
-    border-radius: 0.875rem;
-  }
-
-  .card b {
-    font-weight: 600;
   }
 }
 

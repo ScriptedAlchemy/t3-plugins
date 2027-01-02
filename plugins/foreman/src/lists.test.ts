@@ -15,7 +15,7 @@ describe("what the coordinator can do", () => {
     expect(doing(plan)).toEqual([]);
     expect(doing(going)).toEqual(["dispatch a", "dispatch b"]);
     let board = as(lead, going, T.dispatch("a"));
-    expect(doing(board)).toEqual(["link a", "dispatch b"]);
+    expect(doing(board)).toEqual(["dispatch a", "dispatch b"]);
     board = as(lead, board, T.link("a"), ...T.launch("b"));
     expect(doing(board)).toEqual([]);
     board = T.ended(board, worker("a"), after(1));
@@ -92,10 +92,11 @@ it("never leaves open work that nobody can move", () => {
       const step = {
         act: T.task("a"),
         ask: T.ask(id, item.do === "ask" ? item.question : ""),
-        link: T.link(id, n),
         report: T.report(id, n),
         decide: first ? T.redo(id) : T.accept(id, n),
-        dispatch: T.dispatch(id),
+        dispatch: board.tasks.some((one) => one.id === id && one.progress.is === "starting")
+          ? T.link(id, n)
+          : T.dispatch(id),
       }[item.do];
       board = as(lead, board, step);
       if (first && item.do === "decide") board = as(lead, board, T.ask("a"));

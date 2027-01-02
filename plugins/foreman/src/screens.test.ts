@@ -7,7 +7,7 @@ import { screens } from "./release.ts";
 import { initial } from "./rules.ts";
 import { distance, screenActions, screenView } from "./screens.ts";
 import * as T from "./testing.ts";
-import { after, as, get, going, lead, noon, plan, you } from "./testing.ts";
+import { after, as, going, lead, noon, plan, you } from "./testing.ts";
 
 /** The host's own schema: it refuses a view that is too long or repeats an input. */
 const admit = S.decodeUnknownSync(screen.output);

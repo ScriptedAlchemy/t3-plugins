@@ -1,5 +1,5 @@
 import { expect, it } from "@rstest/core";
-import { heardFrom } from "./host.ts";
+import { heardFrom, isComing } from "./host.ts";
 
 /** Records as T3 stores them (runtime request and its item in the chat). */
 const item = JSON.stringify({
@@ -33,4 +33,13 @@ it("says nothing about an open question, and tells a dismissal from an answer", 
   expect(heardFrom(record(cancelled), item)).toEqual({ is: "dismissed", byPerson: true });
   const several = { answers: { "0": ["One", "Two"] }, respondedBy: { type: "person" } };
   expect(heardFrom(record(several), item)).toMatchObject({ replies: [{ answer: "One, Two" }] });
+});
+
+it("counts only a turn that starts by itself as one that comes", () => {
+  const run = (more: object) => JSON.stringify({ id: "r", status: "queued", ...more });
+  expect([run({}), run({ queueHeld: false }), run({ status: "running" })].map(isComing)).toEqual([
+    ...[true, true, true],
+  ]);
+  // T3 holds the queue after a turn that failed, and nothing but a new message frees it.
+  expect([run({ queueHeld: true }), "not json"].map(isComing)).toEqual([false, false]);
 });

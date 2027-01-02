@@ -8,7 +8,7 @@ const count = S.Int.check(S.isGreaterThanOrEqualTo(0));
 const capacity = S.Int.check(S.isBetween({ minimum: 1, maximum: 32 }));
 const receipt = S.String.check(S.isTrimmed(), S.isNonEmpty(), S.isMaxLength(512));
 const threadId = receipt;
-/** One launch or schedule, by the thread that asked T3 for it. */
+/** One launch, by the thread that asked T3 for it. T3 starts one worker for one key. */
 const claim = S.Struct({ threadId, key: name });
 const wave = S.Struct({ id, title: name });
 const plan = {
@@ -104,8 +104,6 @@ export const Task = S.Struct({
   decision: S.optionalKey(Decision),
   /** How often the coordinator sent results back since a person last decided. */
   returns: S.optionalKey(count),
-  /** A receipt belongs to one attempt for good. */
-  priorReceipts: S.optionalKey(S.Array(receipt)),
 });
 export type Task = typeof Task.Type;
 
@@ -115,7 +113,6 @@ export const Board = S.Struct({
   paused: S.Boolean,
   at: S.NullOr(name),
   scheduleReceipt: S.NullOr(receipt),
-  scheduleClaim: S.optionalKey(claim),
   /** The thread that runs the plan. */
   coordinator: S.optionalKey(
     S.Struct({
@@ -159,8 +156,7 @@ export const Action = S.Union([
     receipt,
     threadId: S.optionalKey(threadId),
   }),
-  S.Struct({ type: S.Literal("claimSchedule"), at: name }),
-  S.Struct({ type: S.Literal("scheduled"), at: name, receipt, key: S.optionalKey(name) }),
+  S.Struct({ type: S.Literal("scheduled"), at: name, receipt }),
   // and decides.
   S.Struct({ type: S.Literal("report"), ...attempt, ...result }),
   S.Struct({ type: S.Literal("accept"), ...attempt, ...check, reason: S.optionalKey(text) }),
@@ -185,12 +181,12 @@ export const Change = S.Struct({ revision: S.optionalKey(count), action: Action 
 /** What the coordinator can do now without waiting for anyone. */
 export const Todo = S.Union([
   S.Struct({
-    do: S.Literals(["act", "link", "report", "decide", "dispatch"]),
+    do: S.Literals(["act", "report", "decide", "dispatch"]),
     taskId: id,
     attempt: count,
   }),
   /** The person's answer counts only to this very question. */
   S.Struct({ do: S.Literal("ask"), taskId: id, attempt: count, question: text }),
-  S.Struct({ do: S.Literals(["complete-plan", "claimSchedule"]) }),
+  S.Struct({ do: S.Literals(["complete-plan", "schedule"]) }),
 ]);
 export type Todo = typeof Todo.Type;

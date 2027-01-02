@@ -4,7 +4,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { api, attempt, firstCommit, git, say, stage } from "./foreman-board.ts";
-import { name as nameIt, names, parts, type Orders, type Script } from "./foreman-journey-agent.ts";
+import { name as nameIt, names, parts, said, type Orders, type Script } from "./foreman-journey-agent.ts";
 import { start, type Thread } from "./host.ts";
 import { firstEvent, rpc } from "./rpc.ts";
 
@@ -134,6 +134,15 @@ for (const [how, ending] of [
     },
   );
 
+test.concurrent("a launch that is cut before the board knows its worker starts no second one", async () => {
+  const script: Script = { slip: { after: "delegate T1", how: "die" } };
+  const plan = await begin("launch", script, make("T1"), make("T2", {}, ["T1"]));
+  await plan.say("go");
+  expect((await plan.done()).map(({ attempt }) => attempt)).toEqual([1, 1]);
+  const launches = (await plan.prompts()).filter((prompt) => /^Foreman task T1,/m.test(prompt));
+  expect(launches).toHaveLength(1);
+});
+
 test.concurrent("after a person's Stop nothing starts until they say so, and the worker is stopped too", async () => {
   const script: Script = { slip: { after: "dispatch T1", how: "hold" } };
   const plan = await begin("stop", script, make("T1", { holds: true }), make("T2", {}, ["T1"]));
@@ -211,7 +220,6 @@ test.concurrent("two workers never see each other's files or the person's, and a
 });
 
 // 6. Every text an agent reads from Foreman has a source that T3 wrote.
-const said = ["go", "carry on"];
 test.concurrent("an assignment, a worker's end and the standing context all say where they come from", async () => {
   const plan = await begin("sources", {}, make("T1"), make("T2", {}, ["T1"]));
   await plan.say("go");

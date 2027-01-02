@@ -13,7 +13,7 @@ export const historyLimit = 200;
 
 export const fail = (error: string): Outcome => ({ ok: false, error });
 export const keep = (board: Board): Outcome => ({ ok: true, board });
-export function without<Key extends "going" | "planning" | "reviews" | "scheduleClaim">(
+export function without<Key extends "going" | "planning" | "reviews">(
   board: Board,
   key: Key,
 ): Omit<Board, Key> & Board {

@@ -7,6 +7,7 @@ import { initial } from "./rules.ts";
 import * as T from "./testing.ts";
 import {
   after,
+  ended,
   as,
   at,
   get,
@@ -70,11 +71,12 @@ describe("the plan", () => {
     expect([can(board, "a"), can(board, "a", after(60))]).toEqual([false, true]);
     for (const bad of ["tomorrow", "2027-01-01T13:00:00", "2027-13-01T13:00:00Z"])
       expect(refusal(plan, you, later(bad))).toMatch(/time zone/);
-    const claimed = as(lead, board, { type: "claimSchedule", at: "2027-01-01T15:00:00+02:00" });
-    expect(refusal(claimed, lead, { type: "claimSchedule", at: board.at! })).toMatch(/Already/);
     const done = { type: "scheduled", at: board.at!, receipt: "s1" } as const;
-    expect(refusal(claimed, lead, done)).toMatch(/no longer owns/);
-    expect(as(lead, claimed, { ...done, key: "key" }).scheduleReceipt).toBe("s1");
+    expect(todo(board, noon)).toContainEqual({ do: "schedule" });
+    const set = as(lead, board, done);
+    expect(todo(set, noon)).not.toContainEqual({ do: "schedule" });
+    expect(refusal(set, lead, { ...done, receipt: "s2" })).toMatch(/already has the receipt s1/);
+    expect(refusal(board, lead, { ...done, at: after(9) })).toMatch(/not scheduled/);
   });
 });
 
@@ -163,14 +165,27 @@ describe("who writes", () => {
 });
 
 describe("one attempt", () => {
-  it("keeps its receipt for good", () => {
+  it("is launched once, however often the coordinator asks", () => {
+    const started = as(lead, ended(going), T.dispatch("a"));
+    // The turn was cut between the launch and its receipt. Asking again is no news either.
+    const cut = ended(started);
+    const again = as(lead, cut, T.dispatch("a"));
+    expect(again).toBe(cut);
+    expect(todo(cut, noon)[0]).toEqual({ do: "dispatch", taskId: "a", attempt: 1 });
+    expect(is(as(lead, again, T.link("a")), "a")).toBe("working");
+    // T3 would start a second worker for another thread.
+    const moved = as(you, started, T.go("next"));
+    expect(refusal(moved, "next", T.dispatch("a"))).toMatch(/Thread lead asked T3/);
+    expect(refusal(moved, "next", T.link("a"))).toBeUndefined();
+    expect(refusal(moved, "next", T.redo("a"))).toBeUndefined();
+  });
+
+  it("keeps its receipt while it runs", () => {
     const started = as(lead, going, ...T.launch("a"), T.dispatch("b"));
     expect(refusal(started, lead, T.link("b", 1, "a-1"))).toMatch(/belongs to a/);
     expect(
       refusal(started, lead, { ...T.link("a", 1, "other"), threadId: "else" } as Action),
     ).toMatch(/already has/);
-    const again = as(lead, started, T.redo("a"), T.dispatch("a"));
-    expect(refusal(again, lead, T.link("a", 2, "a-1"))).toMatch(/belongs/);
     // The same worker goes on under a new receipt after the coordinator answered it.
     const on = as(lead, T.ended(started, worker("a")), T.link("a", 1, "a-1b"));
     expect(get(on, "a").progress).toEqual({
@@ -194,7 +209,7 @@ describe("one attempt", () => {
     for (const action of [T.link("a"), T.report("a"), T.accept("a"), T.redo("a"), T.link("ghost")])
       expect(refusal(plan, lead, action)).toBeTruthy();
     const started = as(lead, going, T.dispatch("a"));
-    for (const action of [T.report("a"), T.accept("a"), T.link("a", 2), T.dispatch("a")])
+    for (const action of [T.report("a"), T.accept("a"), T.link("a", 2)])
       expect(refusal(started, lead, action)).toBeTruthy();
   });
 });
@@ -363,8 +378,11 @@ describe("the end of a run", () => {
     expect(halted.coordinator).toMatchObject({ stopped: true });
     expect(T.ended(halted, lead, after(2)).coordinator).toMatchObject({ stopped: true });
     expect(as(you, halted, T.go()).coordinator).not.toHaveProperty("stopped");
-    // They may also say it in the thread, which then writes.
-    expect(as(lead, halted, T.dispatch("a")).coordinator).not.toHaveProperty("stopped");
+    // They may also say it in the thread, which passes it on. Nothing else that it does undoes the Stop.
+    expect(refusal(halted, lead, T.dispatch("a"))).toMatch(/stopped this plan/);
+    expect(as(lead, halted, T.ask("a")).coordinator).toMatchObject({ stopped: true });
+    const told = as(lead, halted, { type: "start" }, T.dispatch("a"));
+    expect(told.coordinator).toEqual({ threadId: lead, idle: 0 });
     const quiet = as(you, halted, { type: "pause", paused: true });
     expect(quiet.coordinator).toMatchObject({ stopped: true });
   });

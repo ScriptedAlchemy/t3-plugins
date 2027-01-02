@@ -15,7 +15,7 @@ export interface Orders {
   /** The first attempt never ends by itself. */
   readonly holds?: true;
 }
-/** What goes wrong for the coordinator, once, right after this step, such as "accept T1". */
+/** What goes wrong for the coordinator, once, right after this step, such as "accept T1" or "delegate T1". */
 export interface Script {
   readonly slip?: {
     readonly after: string;
@@ -90,8 +90,20 @@ let knows = false;
 export const learn = () => void (knows = true);
 type Agent = Awaited<ReturnType<typeof connect>>;
 
+/** How the person of these tests gets a plan going, or going again. */
+export const said = ["go", "carry on"];
+
 /** The question of a task that `asks`. */
 export const name = "Which name should it have?";
+
+/** Runs the script's slip once, when its step comes. `die` never returns. */
+function slipsAfter(step: string, { slip }: Script) {
+  const slipped = join(shared(), "slipped");
+  if (slip?.after !== step || existsSync(slipped)) return undefined;
+  writeFileSync(slipped, "");
+  if (slip.how === "die") process.exit(1);
+  return slip.how;
+}
 
 /** Does one thing that `todo` asks for, the way the guide says, and returns what is left. */
 async function step({ board, call, edit, ask }: Agent, item: Step, script: Script) {
@@ -110,7 +122,9 @@ async function step({ board, call, edit, ask }: Agent, item: Step, script: Scrip
         ...request.args,
         target: { providerInstanceId: request.owner, model: "default" },
       });
-      const started = { taskId, attempt: attempt + 1, receipt: child.taskId };
+      // T3 has started the worker, and the board does not know it yet.
+      slipsAfter(`delegate ${taskId}`, script);
+      const started = { taskId, attempt: request.attempt, receipt: child.taskId };
       return edit({ type: "link", ...started, threadId: child.childThreadId });
     }
     case "report": {
@@ -148,7 +162,7 @@ async function coordinate(servers: StdioServer[], prompt: string, script: Script
   if (!knows) return "I know of no plan.";
   const agent = await connect(servers);
   try {
-    if (parts(prompt)[1] === "go") await agent.edit({ type: "start" });
+    if (said.includes(parts(prompt)[1])) await agent.edit({ type: "start" });
     let first = await agent.board();
     // The person's answer arrives as a message, with the question above it.
     const answer = parts(prompt)[1].split(`${name}\n`)[1];
@@ -168,11 +182,8 @@ async function coordinate(servers: StdioServer[], prompt: string, script: Script
       if (steps === 40) throw new Error(`No end in sight: ${JSON.stringify(todo)}`);
       const [item] = todo as [Step];
       ({ todo } = await step(agent, item, script));
-      const slipped = join(shared(), "slipped");
-      const { after, how } = script.slip ?? {};
-      if (after !== `${verbs[item.do]} ${item.taskId}` || existsSync(slipped)) continue;
-      writeFileSync(slipped, "");
-      if (how === "die") process.exit(1);
+      const how = slipsAfter(`${verbs[item.do]} ${item.taskId}`, script);
+      if (!how) continue;
       if (how === "fail" || how === "hold") return how;
       if (how === "forget") knows = false;
       return "That is all for now.";

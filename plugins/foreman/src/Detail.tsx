@@ -102,7 +102,7 @@ function Go(props: Shared & { readonly label: string }) {
 }
 
 /** An open question in one line. T3 has the card, the options and the answer. */
-export function Question({ task, opener }: Pick<Shared, "opener"> & { readonly task: Task }) {
+function Question({ task, opener }: Pick<Shared, "opener"> & { readonly task: Task }) {
   const { text, threadId, requestId } = task.asked!;
   const target = [
     { kind: "question", threadId, requestId } as const,
@@ -555,7 +555,7 @@ export function Options(props: Shared & { readonly onClose: () => void }) {
 /** Shown when no task is chosen: how the plan stands, and the one press that moves it. */
 export function Overview(props: Shared) {
   const { view, opener, onSelect, threadId } = props;
-  const { board, now, phase, left } = view;
+  const { board, phase, left } = view;
   const tasks = count(board.tasks.length, "task");
   const size = `${tasks} in ${count(board.waves.length, "stage")}`;
   const thread = threadId ? "the thread" : "a thread";

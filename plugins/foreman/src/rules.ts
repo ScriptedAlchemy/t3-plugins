@@ -1,4 +1,4 @@
-import { claimSchedule, launch, link, scheduled } from "./launch.ts";
+import { launch, link, scheduled } from "./launch.ts";
 import {
   blockers,
   isApproved,
@@ -42,7 +42,7 @@ export const worksFor = (board: Board, thread: string) =>
 
 const planEdits: readonly Action["type"][] = ["planning", "configure", "wave", "task"];
 const coordinatorOnly: readonly Action["type"][] = [
-  ...["planning", "wave", "task", "drop", "dispatch", "link", "claimSchedule"],
+  ...["planning", "wave", "task", "drop", "dispatch", "link"],
   ...["scheduled", "report", "accept", "ask", "answered"],
 ] as Action["type"][];
 
@@ -118,11 +118,10 @@ function defineTask(board: Board, { type: _, ...fields }: Of<"task">, call: Call
   return changeTask(board, call, `Edited ${fields.id}.`, next);
 }
 
-/** Done or not, the attempt is over, and its receipt never counts for another one. */
+/** Done or not, the attempt is over. */
 function requeue(task: Task, decision: Decision, now: string): Task {
   const { asked, ...rest } = task;
   const { progress } = task;
-  const prior = task.priorReceipts ?? [];
   const aboutResult = asked && progress.is === "reported" && isOfficial(task, asked.text);
   return {
     ...rest,
@@ -131,7 +130,6 @@ function requeue(task: Task, decision: Decision, now: string): Task {
     progress: { is: "todo" },
     since: now,
     decision,
-    ...("receipt" in progress && { priorReceipts: [...prior, progress.receipt] }),
   };
 }
 
@@ -306,7 +304,7 @@ function onTask(
 
 function carryOut(board: Board, action: Action, call: Call): Outcome {
   if ("taskId" in action) return onTask(board, action, call);
-  const { now, key, thread } = call;
+  const { thread } = call;
   switch (action.type) {
     case "start":
       return start(board, action, call);
@@ -351,13 +349,10 @@ function carryOut(board: Board, action: Action, call: Call): Outcome {
       const previous =
         board.scheduleReceipt === null ? "" : ` This replaces ${board.scheduleReceipt}.`;
       const message = (at === null ? "Cleared the schedule." : `Scheduled for ${at}.`) + previous;
-      const next = without(board, "scheduleClaim");
       // A start time is a go for later.
       const going = at !== null && !thread && { going: true as const };
-      return change(next, call, message, { at, scheduleReceipt: null, ...going });
+      return change(board, call, message, { at, scheduleReceipt: null, ...going });
     }
-    case "claimSchedule":
-      return claimSchedule(board, action, call);
     case "scheduled":
       return scheduled(board, action, call);
   }
@@ -382,9 +377,13 @@ export function decide(
   const outcome = carryOut(board, action, call);
   if (!outcome.ok) return outcome;
   let next = outcome.board;
-  // Whatever the thread writes shows that it is at work.
-  if (thread) next = { ...next, coordinator: { threadId: thread, idle: 0 } };
-  else if (goesOn(action) && next.coordinator) {
+  // Whatever the thread changes shows that it is at work. To repeat something changes nothing. The person's
+  // Stop holds until the thread says that they want it to go on.
+  if (thread && next !== board) {
+    const stopped = action.type !== "start" && board.coordinator?.stopped;
+    next = { ...next, coordinator: { threadId: thread, idle: 0, ...(stopped && { stopped }) } };
+  }
+  if (!thread && goesOn(action) && next.coordinator) {
     const { stopped: _, ...coordinator } = next.coordinator;
     next = { ...next, coordinator: { ...coordinator, idle: 0 } };
   }
@@ -406,17 +405,29 @@ export interface Ended {
   readonly threadId: string;
   readonly endedAt: string;
   readonly status: "completed" | "interrupted" | "failed" | "cancelled";
+  /** Receipts of the thread's own workers that are over, as T3 has it. */
+  readonly over?: ReadonlySet<string>;
+  /** T3 has another turn of the thread already. */
+  readonly busy?: boolean;
 }
 /** What the end of a run changes here. Undefined when it was neither the coordinator's nor a worker's. */
 export function runEnded(board: Board, run: Ended, now: string): Board | undefined {
-  const { threadId, endedAt, status } = run;
+  const { threadId, endedAt, status, over } = run;
   const { coordinator } = board;
   if (coordinator?.threadId === threadId) {
     const { idle, ended, stopped } = coordinator;
+    // A worker can be over before its launch is linked, and T3 told the thread of it during this run.
+    const tasks = board.tasks.map((task): Task => {
+      const { progress } = task;
+      return progress.is === "working" && !progress.ended && over?.has(progress.receipt)
+        ? { ...task, progress: { ...progress, ended: endedAt } }
+        : task;
+    });
     // Without `ended`, it has written since its last run.
-    const idled = ended !== undefined && left(board, now).length > 0;
+    const idled = ended !== undefined && left({ ...board, tasks }, now).length > 0;
     return {
       ...board,
+      tasks,
       coordinator: {
         threadId,
         idle: idled ? idle + 1 : 0,

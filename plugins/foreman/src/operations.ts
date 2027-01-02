@@ -31,28 +31,17 @@ export const change = defineFeatureCommand({
     revision: number,
     todo,
     request: S.NullOr(
-      S.Union([
-        S.Struct({
-          tool: S.Literal("delegate_task"),
-          owner: S.String,
-          attempt: number,
-          args: S.Struct({
-            clientRequestId: S.String,
-            title: S.String,
-            task: S.String,
-            isolation: S.optionalKey(S.Literal("worktree")),
-          }),
+      S.Struct({
+        tool: S.Literal("delegate_task"),
+        owner: S.String,
+        attempt: number,
+        args: S.Struct({
+          clientRequestId: S.String,
+          title: S.String,
+          task: S.String,
+          isolation: S.optionalKey(S.Literal("worktree")),
         }),
-        S.Struct({
-          tool: S.Literal("schedule_task"),
-          args: S.Struct({
-            clientRequestId: S.String,
-            bindToCurrentThread: S.Literal(true),
-            prompt: S.String,
-            schedule: S.Struct({ type: S.Literal("once"), runAt: S.String }),
-          }),
-        }),
-      ]),
+      }),
     ),
   }),
   error: S.String,

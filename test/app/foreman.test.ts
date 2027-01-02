@@ -131,7 +131,7 @@ test("a plan runs from its first task to its last without a click, and only its 
       .first()
       .waitFor({ timeout: 40_000 });
     // The thread shows the request, never the instructions behind it.
-    expect(await page.getByText(/t3_p_t3__foreman_|claimSchedule|commandId/).count()).toBe(0);
+    expect(await page.getByText(/t3_p_t3__foreman_|schedule_task|commandId/).count()).toBe(0);
     const { read, edit } = await api(thread);
     const { board } = await read();
     expect(board.coordinator.threadId).toBe(scope.threadId);

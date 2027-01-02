@@ -56,13 +56,16 @@ export function afterRun(
       ? { ...ended, coordinator: { ...ended.coordinator, idle: 0 } }
       : ended;
   const { coordinator, going, tasks } = next;
-  // T3 itself wakes the thread that launched a worker. It cannot tell a turn that had just ended by then.
-  const passedOn = tasks.some(
-    ({ progress }) =>
-      progress.is === "working" &&
-      progress.threadId === run.threadId &&
-      progress.claim?.threadId === coordinator?.threadId &&
-      !(coordinator?.ended && Date.parse(coordinator.ended) > Date.parse(run.endedAt)),
-  );
-  return { board: next, wakes: going && !passedOn ? wakeFor(next, now, revision) : [] };
+  const lead = coordinator?.threadId;
+  // The end of that turn decides, or T3 itself wakes the thread that launched the worker.
+  const comes =
+    run.threadId === lead
+      ? run.busy
+      : tasks.some(
+          ({ progress }) =>
+            progress.is === "working" &&
+            progress.threadId === run.threadId &&
+            progress.claim?.threadId === lead,
+        );
+  return { board: next, wakes: going && !comes ? wakeFor(next, now, revision) : [] };
 }

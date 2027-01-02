@@ -7,8 +7,8 @@ import type { Heard } from "./answers.ts";
 /*
  * What Foreman uses of T3 that no released plugin API has yet, by its shape in T3's own source
  * (packages/plugin-api/src/featureDomain.ts and featureRelease.ts, and the runtime request in
- * packages/contracts/src/orchestrationV2.ts). Once a nightly has it, only this file changes. The build
- * reads the release without T3, so nothing here may load `t3_api`.
+ * packages/contracts/src/orchestrationV2.ts). Once a nightly has it, only this file changes, and the
+ * `threadWake` of release.ts.
  */
 
 /** Gives a thread of this project another turn, once per key. T3 names the plugin to the agent. */
@@ -69,33 +69,68 @@ export function heardFrom(request: string, item: string | undefined): Heard | un
   return { is: "answered", byPerson, replies };
 }
 
+/** T3 holds what is queued behind a turn that failed or was stopped. Such a turn never starts by itself. */
+const Run = S.fromJsonString(S.Struct({ queueHeld: S.optionalKey(S.Boolean) }));
+const decodeRun = S.decodeUnknownOption(Run);
+export const isComing = (json: string) => {
+  const run = Option.getOrUndefined(decodeRun(json));
+  return run !== undefined && run.queueHeld !== true;
+};
+
+const Worker = S.fromJsonString(S.Struct({ status: S.String }));
+const decodeWorker = S.decodeUnknownOption(Worker);
+const isOver = (json: string) =>
+  ["completed", "failed", "cancelled", "interrupted"].includes(
+    Option.getOrUndefined(decodeWorker(json))?.status ?? "",
+  );
+
 /**
- * What became of these questions, which the thread of the running task asked. Nothing is said about one
- * that is still open. It fails only when the thread changed during the read, and then T3 tries again.
+ * What T3 knows at the end of a run about its thread: what became of the questions that it asked, which of
+ * the workers that it started are over, and whether another turn runs or is queued already. Nothing is said
+ * about a question that is still open. It fails only when the thread changed during the read, and then T3
+ * runs the task again.
  */
-export const readAnswers = (evidence: FeatureEvidence["Service"], ids: readonly string[]) =>
-  Effect.gen(function* () {
-    const heard = new Map<string, Heard>();
-    if (!ids.length || !evidence.readRecords) return heard;
-    const { revision } = yield* evidence.readWorkspace;
+export function readThread(
+  evidence: FeatureEvidence["Service"],
+  questions: readonly string[],
+  workers: readonly string[],
+) {
+  const heard = new Map<string, Heard>();
+  const over = new Set<string>();
+  let busy = false;
+  return Effect.gen(function* () {
+    const { readRecords } = evidence;
+    if (!readRecords) return;
+    const active = yield* evidence.query({ kind: "run", activeOnly: true, limit: 20 });
+    const { revision } = active;
+    const read = (
+      kind: "run" | "runtime-request" | "turn-item" | "subagent",
+      ids: readonly string[],
+    ) =>
+      ids.length
+        ? readRecords({ kind, ids, revision })
+        : Effect.succeed({ records: [], omitted: [] });
+    const turns = yield* read(
+      "run",
+      active.items.map(({ id }) => id),
+    );
+    busy = turns.records.some(({ json }) => isComing(json));
     const itemId = (id: string) => `turn-item:${id}`;
-    const requests = yield* evidence.readRecords({ kind: "runtime-request", ids, revision });
-    const items = yield* evidence.readRecords({ kind: "turn-item", ids: ids.map(itemId), revision });
+    const requests = yield* read("runtime-request", questions);
+    const items = yield* read("turn-item", questions.map(itemId));
     for (const { id, json } of requests.records) {
       const found = heardFrom(json, items.records.find((item) => item.id === itemId(id))?.json);
       if (found) heard.set(id, found);
     }
     for (const { id, reason } of requests.omitted)
       if (reason === "not-found") heard.set(id, { is: "unknown" });
-    return heard;
+    for (const { id, json } of (yield* read("subagent", workers)).records)
+      if (isOver(json)) over.add(id);
   }).pipe(
     Effect.catchIf(
       ({ reason }) => reason !== "stale",
-      ({ reason }) =>
-        Effect.as(
-          Effect.logWarning("Foreman could not read the user's answers", { reason }),
-          new Map<string, Heard>(),
-        ),
+      ({ reason }) => Effect.logWarning("Foreman could not read its thread in T3", { reason }),
     ),
-    Effect.mapError(({ reason }) => reason),
+    Effect.mapBoth({ onFailure: ({ reason }) => reason, onSuccess: () => ({ heard, over, busy }) }),
   );
+}

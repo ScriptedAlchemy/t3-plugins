@@ -7,7 +7,7 @@ import { as, going, lead, noon, plan, worker, you } from "./testing.ts";
 const launched = (...actions: Parameters<typeof as>[2][]) => {
   const board = as(lead, going, ...actions, T.dispatch("a"));
   const request = requestFor(board, { type: "dispatch", taskId: "a" });
-  if (request?.tool !== "delegate_task") throw new Error("No request");
+  if (!request) throw new Error("No request");
   return request;
 };
 
@@ -18,6 +18,14 @@ describe("what a worker is told", () => {
     for (const text of ["Build it.", "do not ask the user", "one clear question", "did not test"])
       expect(args.task).toContain(text);
     expect(args.task).not.toContain("sent back");
+  });
+
+  it("is the same when the launch is asked for again", () => {
+    const first = as(lead, going, T.dispatch("a"));
+    const dispatch = { type: "dispatch", taskId: "a" } as const;
+    expect(requestFor(as(lead, first, dispatch), dispatch)).toEqual(requestFor(first, dispatch));
+    expect(standing(first, noon)).toMatch(/Finish the launch of a “Do a”.*Dispatch it again/);
+    expect(standing(as(you, first, T.go("next")), noon)).toMatch(/Another thread launched it/);
   });
 
   it("includes why the last attempt came back and what the person decided", () => {

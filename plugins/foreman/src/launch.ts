@@ -17,12 +17,19 @@ import {
  * else knows about claims, keys or receipts, apart from their place in a task's progress.
  */
 
-/** Holds a place for one launch. Only the thread that holds it may ask T3 for the worker. */
+/**
+ * Holds a place for one launch. Asked again by the same thread, it is the same launch: T3 returns the worker
+ * that it already started, so a turn cut short between the two loses nothing.
+ */
 export function launch(board: Board, task: Task, call: Call): Outcome {
   const { now, key, thread } = call;
+  const { progress } = task;
+  if (progress.is === "starting" && progress.claim.threadId === thread) return keep(board);
   const reason = refusal(board, task, now);
   if (reason !== null) return fail(reason);
   if (!board.going) return fail("The user has not said go yet.");
+  if (board.coordinator?.stopped)
+    return fail("The user stopped this plan. If they asked you to go on, send start first.");
   if (!key || !thread) return fail("Missing launch key.");
   const attempt = task.attempt + 1;
   const message = `Launched attempt ${attempt} of ${task.id}.`;
@@ -53,9 +60,7 @@ export function link(board: Board, task: Task, action: Of<"link">, call: Call): 
   if (action.threadId && action.threadId === call.thread)
     return fail("You hand the work out and decide on it. Another thread must do it.");
   const holder = board.tasks.find(
-    (other) =>
-      other.priorReceipts?.includes(receipt) ||
-      (other !== task && "receipt" in other.progress && other.progress.receipt === receipt),
+    (other) => other !== task && "receipt" in other.progress && other.progress.receipt === receipt,
   );
   const current = action.attempt === task.attempt;
   if (!current || (progress.is !== "starting" && progress.is !== "working"))
@@ -66,26 +71,12 @@ export function link(board: Board, task: Task, action: Of<"link">, call: Call): 
   if (progress.receipt === receipt) return changeTask(board, call, `${task.id} goes on.`, next);
   if (!action.threadId || action.threadId !== progress.threadId)
     return fail(`The ${label} already has the receipt ${progress.receipt}.`);
-  const priorReceipts = [...(task.priorReceipts ?? []), progress.receipt];
-  return changeTask(board, call, `${task.id} goes on.`, { ...next, priorReceipts });
-}
-
-export function claimSchedule(board: Board, action: Of<"claimSchedule">, call: Call): Outcome {
-  const { now, key, thread } = call;
-  if (board.paused || !key || !thread || board.at !== action.at)
-    return fail("No matching future start is available.");
-  if (Date.parse(action.at) <= Date.parse(now)) return fail("That start time has passed.");
-  if (board.scheduleReceipt || board.scheduleClaim)
-    return fail("Already claimed. Reconcile the existing schedule.");
-  const scheduleClaim = { threadId: thread, key };
-  return change(board, call, `Asked T3 to wake ${thread}.`, { scheduleClaim });
+  return changeTask(board, call, `${task.id} goes on.`, next);
 }
 
 export function scheduled(board: Board, action: Of<"scheduled">, call: Call): Outcome {
   const { at, receipt } = action;
   if (at !== board.at) return fail(`The program is not scheduled for ${at}.`);
-  if (action.key !== board.scheduleClaim?.key)
-    return fail("This claim no longer owns the schedule.");
   if (receipt === board.scheduleReceipt) return keep(board);
   if (board.scheduleReceipt !== null)
     return fail(`The schedule already has the receipt ${board.scheduleReceipt}.`);

@@ -13,7 +13,7 @@ export type Step = { do: string; taskId?: string; attempt?: number; question?: s
 type Reply = {
   revision: number;
   todo: Step[];
-  request: { tool: string; owner: string; args: object };
+  request: { tool: string; owner: string; attempt: number; args: object };
 };
 
 /** An agent's own line to T3, with the credential T3 gave its thread. */
@@ -159,13 +159,15 @@ export async function runPlan(servers: StdioServer[], pack: string) {
     if (empty) {
       const at = new Date(Date.now() + 86_400_000).toISOString();
       await edit({ type: "schedule", at });
-      const { request } = await edit({ type: "claimSchedule", at });
-      if (request.tool !== "schedule_task") throw new Error("Invalid schedule");
-      const args = request.args as { clientRequestId: string };
-      const task = await call(request.tool, { ...args, enabled: false });
-      if (task.enabled !== false) throw new Error("Expected a disabled schedule");
-      const receipt = task.scheduledTaskId;
-      await edit({ type: "scheduled", at, key: args.clientRequestId, receipt });
+      const { scheduledTaskId: receipt, enabled } = await call("schedule_task", {
+        clientRequestId: "foreman-" + at,
+        schedule: { type: "once", runAt: at },
+        bindToCurrentThread: true,
+        prompt: "The start time of the Foreman plan has come. Read the board and go on.",
+        enabled: false,
+      });
+      if (enabled !== false) throw new Error("Expected a disabled schedule");
+      await edit({ type: "scheduled", at, receipt });
       if ((await board()).board.scheduleReceipt !== receipt) throw new Error("Lost the receipt");
     }
     return "Foreman agent verified";
