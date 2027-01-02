@@ -13,6 +13,15 @@ const cases: Readonly<Record<string, () => Board>> = {
     const { going: _, ...board } = untouched(board16);
     return board;
   },
+  /** A stage that has no task yet. */
+  "16-empty": () => ({
+    ...board16,
+    waves: [
+      ...board16.waves.slice(0, 3),
+      { id: "soak", title: "Soak test" },
+      ...board16.waves.slice(3),
+    ],
+  }),
   "16-done": () => ({
     ...board16,
     tasks: board16.tasks.map(({ asked: _, ...task }) => ({
@@ -34,7 +43,18 @@ const recent = (board: Board): Board => ({
 });
 const host = document.querySelector<HTMLElement>("#root")!;
 // No page unit: the tool that draws these gives the page the height of its content.
-const size = () => (host.style.height = `${host.clientWidth < 460 ? 844 : 900}px`);
+const width = Number(dataset["width"]);
+const size = () => {
+  host.style.height = `${host.clientWidth < 460 ? 844 : 900}px`;
+  if (!width) return;
+  // Exactly as wide as the plugin is in T3, and made smaller as a picture if it must be.
+  const scale = Math.min(1, document.body.clientWidth / width);
+  host.style.width = `${width}px`;
+  host.style.transformOrigin = "0 0";
+  host.style.transform = `scale(${scale})`;
+  document.body.style.height = `${900 * scale}px`;
+  document.body.style.overflow = "hidden";
+};
 size();
 addEventListener("resize", size);
 const root = createRoot(host);

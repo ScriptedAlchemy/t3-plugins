@@ -28,15 +28,18 @@ const rsbuild = await createRsbuild({
 await rsbuild.build();
 const page = await readFile(join(work, "page.html"), "utf8");
 await mkdir(out, { recursive: true });
-for (const name of ["16", "16-selected", "48", "16-ready", "16-done"])
-  for (const touch of [false, true]) {
-    // The page has no screen of its own, so a share of the screen becomes a share of the usual phone.
+/** The plugin's own width on a phone is the page's. In T3 it is 1,180 px on a 1440 screen, 1,660 on a 1920 one. */
+const widths = ["touch", "900", "1180", "1440", "1660"];
+for (const name of ["16", "16-selected", "48", "16-ready", "16-done", "16-empty"])
+  for (const width of widths) {
+    const touch = width === "touch";
+    // The page has no screen of its own, so a share of the screen becomes a share of the page's height.
     const html = page
-      .replace("<html", `<html lang="en" data-case="${name}"`)
+      .replace("<html", `<html lang="en" data-case="${name}"${touch ? "" : ` data-width="${width}"`}`)
       .replace("</head>", "<style>body{margin:0}</style></head>")
-      .replace(/([\d.]+)dvh/g, (_, share) => `${Number(share) * 8.44}px`);
+      .replace(/([\d.]+)dvh/g, (_, share) => `${(Number(share) * (touch ? 844 : 900)) / 100}px`);
     await writeFile(
-      join(out, `${name}${touch ? "-touch" : ""}.html`),
+      join(out, `${name}-${width}.html`),
       touch ? html.replace(/\(pointer: ?coarse\)/g, "(min-width: 1px)") : html,
     );
   }
