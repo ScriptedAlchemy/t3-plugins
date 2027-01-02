@@ -157,14 +157,18 @@ const settle = defineFeatureTask({
           ? [progress.receipt]
           : [],
       );
-      const { heard, over, busy } = yield* readThread(
+      const { heard, over, busy, queuedOnly } = yield* readThread(
         yield* FeatureEvidence,
         [...new Set(questions)],
         workers,
       );
-      const run = { threadId, endedAt: completedAt, status, over, busy };
+      // T3 may hold its queue just after it reports a failure. Recheck before relying on a queued turn.
+      const recheck = status === "failed" && queuedOnly && claim.attempt < runEnd.maxAttempts;
+      const run = { threadId, endedAt: completedAt, status, over, busy: busy && !recheck };
       const next = afterRun(board, run, yield* time, revision + 1, heard);
       if (!next) return nothing;
+      if (recheck && next.wakes.length && board.coordinator?.threadId === threadId)
+        return yield* Effect.fail("T3 is settling the failed turn's queue");
       const saved = save(pages.length, revision, next.board);
       return Result.isSuccess(saved)
         ? { ...nothing, projectWrites: [saved.success] as const, intents: next.wakes }

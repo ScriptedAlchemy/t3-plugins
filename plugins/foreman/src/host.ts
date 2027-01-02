@@ -39,12 +39,12 @@ export function heardFrom(request: string, item: string | undefined): Heard | un
   return { is: "answered", byPerson, replies };
 }
 
-/** T3 holds what is queued behind a turn that failed or was stopped. Such a turn never starts by itself. */
-const Run = S.fromJsonString(S.Struct({ queueHeld: S.optionalKey(S.Boolean) }));
+/** T3 supplies active runs, but an already-held queue entry cannot start on its own. */
+const Run = S.fromJsonString(S.Struct({ status: S.String, queueHeld: S.optionalKey(S.Boolean) }));
 const decodeRun = S.decodeUnknownOption(Run);
-export const isComing = (json: string) => {
+const coming = (json: string) => {
   const run = Option.getOrUndefined(decodeRun(json));
-  return run !== undefined && run.queueHeld !== true;
+  return run?.queueHeld === true ? undefined : run?.status;
 };
 
 const Worker = S.fromJsonString(S.Struct({ status: S.String }));
@@ -67,6 +67,7 @@ export function readThread(
   const heard = new Map<string, Heard>();
   const over = new Set<string>();
   let busy = false;
+  let queuedOnly = false;
   return Effect.gen(function* () {
     const { readRecords } = evidence;
     if (!readRecords) return;
@@ -84,7 +85,9 @@ export function readThread(
       active.items.map(({ id }) => id),
     );
     // A pending or claimed worker delivery can belong to a turn that already ended.
-    busy = turns.records.some(({ json }) => isComing(json));
+    const statuses = turns.records.map(({ json }) => coming(json)).filter((status) => status !== undefined);
+    busy = statuses.length > 0;
+    queuedOnly = busy && statuses.every((status) => status === "queued");
     const itemId = (id: string) => `turn-item:${id}`;
     const requests = yield* read("runtime-request", questions);
     const items = yield* read("turn-item", questions.map(itemId));
@@ -101,6 +104,6 @@ export function readThread(
       ({ reason }) => reason !== "stale",
       ({ reason }) => Effect.logWarning("Foreman could not read its thread in T3", { reason }),
     ),
-    Effect.mapBoth({ onFailure: ({ reason }) => reason, onSuccess: () => ({ heard, over, busy }) }),
+    Effect.mapBoth({ onFailure: ({ reason }) => reason, onSuccess: () => ({ heard, over, busy, queuedOnly }) }),
   );
 }

@@ -228,9 +228,10 @@ test.concurrent("two workers never see each other's files or the person's, and a
   const log = (await git(plan.thread, "log", "--format=%s")).split("\n");
   expect(log).toEqual(expect.arrayContaining(["Start", "T1, attempt 1", "T2, attempt 2"]));
   expect(log).not.toContain("T2, attempt 1");
-  // The checkouts whose work is in are gone. The rejected attempt is still there, with its commit.
-  const left = (await git(plan.thread, "worktree", "list", "--porcelain")).match(/^worktree /gm);
-  expect(left).toHaveLength(2);
+  // The fixture cleans up accepted worktrees after writing the board. The rejected attempt stays.
+  await expect.poll(async () =>
+    (await git(plan.thread, "worktree", "list", "--porcelain")).match(/^worktree /gm)?.length,
+  ).toBe(2);
   expect(await git(plan.thread, "log", "--all", "--format=%s")).toContain("T2, attempt 1");
   // Once a minute, T3 settles the threads of workers whose result is in, also of the one that was sent back.
   // The thread that runs the plan stays open.
