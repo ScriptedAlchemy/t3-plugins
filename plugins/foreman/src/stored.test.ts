@@ -32,6 +32,16 @@ it("keeps every step of a plan through saving and reading", () => {
   expect(S.decodeUnknownSync(Board)(read(decode(write(said))))).toEqual(said);
 });
 
+it("keeps where a worker runs, and reads boards that never had machines", () => {
+  const needs = T.task("a", "one", [], { heavy: true, system: "linux" });
+  const rows = [T.machine("big", "free"), T.machine(T.here, "busy")];
+  const sent = as(lead, going, needs, T.complete, T.dispatchTo("a", rows), T.linkTo("big", "a"));
+  expect(read(decode(write(sent)))).toEqual(sent);
+  expect(get(sent, "a").place?.machine?.label).toBe("big");
+  const before = read(decode(saved(old("runs", "running", { receipt: "r" }))));
+  expect(get(before, "runs")).not.toHaveProperty("place");
+});
+
 it("reads boards from the first releases", () => {
   const claim = { threadId: "first", key: "k" };
   const verdict = { reason: "Fine.", at: noon, attempt: 1 };

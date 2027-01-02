@@ -21,7 +21,7 @@ export function slots(view: Survey): readonly Slot[] {
     (task) => task.progress.is === "todo" && !view.waits(task).length,
   );
   // The person may allow fewer agents than are at work.
-  const free = Math.max(0, board.capacity - used.length);
+  const free = Math.max(0, view.most - used.length);
   const coming: Slot[] = [
     ...next.map((task) => ({ is: "next", task }) as const),
     ...answers.map((task) => ({ is: "answer", task }) as const),

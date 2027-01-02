@@ -18,6 +18,7 @@ import css from "./foreman.module.css";
 import { Icon, type IconName } from "./icons.tsx";
 import type { Action, Artifact, Task } from "./model.ts";
 import { ends, heldBack, results, slots, upNext, type Slot } from "./overview.ts";
+import { elsewhere, placeWords } from "./place.ts";
 import { worksFor } from "./rules.ts";
 
 /** T3 has no view of a single commit. */
@@ -461,7 +462,8 @@ function MadeLink(props: {
   const { item, opener } = props;
   const { icon, label, hint } = artifactLook(item);
   const { progress } = props.task;
-  const threadId = "threadId" in progress ? progress.threadId : undefined;
+  // A thread of another machine has no files here.
+  const threadId = "threadId" in progress && !elsewhere(props.task) ? progress.threadId : undefined;
   const target =
     item.kind === "commit" ? undefined : ({ kind: "artifact", item, threadId } as const);
   const body = (
@@ -494,6 +496,9 @@ function ThreadLink({
   const { progress } = task;
   const threadId = "threadId" in progress ? progress.threadId : undefined;
   if (!threadId) return <span className={css.dim}>No thread yet</span>;
+  const machine = elsewhere(task);
+  // T3 opens only threads of its own machine beside a chat.
+  if (machine) return <span className={css.dim}>Open it in T3 Code on {machine.label}</span>;
   const target = { kind: "thread", threadId } as const;
   return opener?.can(target) ? (
     <button type="button" className={css.link} onClick={() => opener.open(target)}>
@@ -605,6 +610,11 @@ export function TaskDetail(
           {progress.is !== "todo" && (
             <Fact icon="chat" label="Thread">
               <ThreadLink task={task} opener={opener} />
+            </Fact>
+          )}
+          {task.place && (
+            <Fact icon="machine" label="Machine">
+              {placeWords(task.place)}
             </Fact>
           )}
           {result?.made?.length ? (

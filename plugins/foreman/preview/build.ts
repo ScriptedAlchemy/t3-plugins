@@ -30,7 +30,7 @@ const page = await readFile(join(work, "page.html"), "utf8");
 await mkdir(out, { recursive: true });
 /** The plugin's own width on a phone is the page's. In T3 it is 1,180 px on a 1440 screen, 1,660 on a 1920 one. */
 const widths = ["touch", "900", "1180", "1440", "1660"];
-for (const name of ["16", "16-selected", "48", "16-ready", "16-done", "16-empty"])
+for (const name of ["16", "16-selected", "48", "16-ready", "16-done", "16-empty", "16-elsewhere", "16-elsewhere-selected"])
   for (const width of widths) {
     const touch = width === "touch";
     // The page has no screen of its own, so a share of the screen becomes a share of the page's height.

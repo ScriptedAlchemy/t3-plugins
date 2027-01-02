@@ -25,6 +25,7 @@ import {
   type Survey,
 } from "./board.ts";
 import { Action, type Artifact, type Board, type Task } from "./model.ts";
+import { placeWords } from "./place.ts";
 import { act, domain, screens } from "./release.ts";
 
 type Section = PluginScreenView["sections"][number];
@@ -334,6 +335,7 @@ function taskDetail(view: Survey, task: Task): PluginScreenView {
       ...words("What was checked", done?.checked),
       ...words("Not tested", done?.untested),
       ...words("Accepted by", done && decidedBy(task)),
+      ...words("Machine", task.place && placeWords(task.place)),
       ...words("You answered", asked?.choice && `${asked.text}\n${asked.choice}`),
       ...group(
         "Made",

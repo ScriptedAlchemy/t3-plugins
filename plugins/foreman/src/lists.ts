@@ -11,6 +11,8 @@ const isDone = ({ progress }: Task) => progress.is === "done";
 /** A scheduler slot is reserved until the worker reports, even if its run has already ended. */
 export const isBusy = ({ progress }: Task) =>
   progress.is === "starting" || progress.is === "working";
+/** It takes one of the agents that the person allows here. Other machines have a limit of their own. */
+export const isBusyHere = (task: Task) => isBusy(task) && !task.place?.machine;
 /** The person has not answered yet. */
 export const isOpen = ({ asked }: Task) => asked !== undefined && asked.choice === undefined;
 /** It may not start before the person allows what it does. */
@@ -100,7 +102,7 @@ export const waitsForPerson = (board: Board, task: Task) =>
 
 /** Why a task cannot start now, or null when it can. */
 export function refusal(board: Board, task: Task, now: string): string | null {
-  return refusalFor(board, task, now, blockersIn(board), board.tasks.filter(isBusy).length);
+  return refusalFor(board, task, now, blockersIn(board), board.tasks.filter(isBusyHere).length);
 }
 function refusalFor(board: Board, task: Task, now: string, get: Blockers, busy: number): string | null {
   const { id, attempt, progress } = task;
@@ -120,10 +122,13 @@ function refusalFor(board: Board, task: Task, now: string, get: Blockers, busy: 
     : `All ${board.capacity} agents are busy.`;
 }
 
-/** What could start now, in the order of the stages, as many as there are free agents. */
+/**
+ * What could start now, in the order of the stages, as many as there are free agents here. Work that may go
+ * to another machine waits for one too, because it runs here if no other machine takes it.
+ */
 export function ready(board: Board, now: string): readonly Task[] {
   const order = board.waves.map(({ id }) => id);
-  const busy = board.tasks.filter(isBusy).length;
+  const busy = board.tasks.filter(isBusyHere).length;
   const get = blockersIn(board);
   return board.tasks
     .filter((task) => refusalFor(board, task, now, get, busy) === null)

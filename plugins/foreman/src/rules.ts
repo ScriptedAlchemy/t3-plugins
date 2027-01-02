@@ -103,8 +103,8 @@ function defineTask(board: Board, { type: _, ...fields }: Of<"task">, call: Call
     const task: Task = { ...fields, attempt: 0, progress: { is: "todo" }, since: call.now };
     return change(board, call, `Added ${task.id}.`, { tasks: [...board.tasks, task] }, task.id);
   }
-  // Unless this edit says so again, the task may change files.
-  const { readOnly: _r, allowed, asked, ...kept } = old;
+  // Unless this edit says so again, the task may change files and needs no machine of its own.
+  const { readOnly: _r, system: _s, heavy: _h, allowed, asked, ...kept } = old;
   // Permission covers what the person read, not what the task says now. After a no, the changed task asks anew.
   const same = fields.outside === undefined || fields.outside === old.outside;
   const stale = asked && (isOfficial(old, asked.text) ? !same || asked.choice : false);
@@ -120,7 +120,7 @@ function defineTask(board: Board, { type: _, ...fields }: Of<"task">, call: Call
 
 /** Done or not, the attempt is over. */
 function requeue(task: Task, decision: Decision, now: string): Task {
-  const { asked, ...rest } = task;
+  const { asked, place: _, ...rest } = task;
   const { progress } = task;
   const aboutResult = asked && progress.is === "reported" && isOfficial(task, asked.text);
   return {
@@ -277,7 +277,7 @@ function onTask(
     return fail(`${task.id} has had no attempt ${action.attempt}.`);
   switch (action.type) {
     case "dispatch":
-      return launch(board, task, call);
+      return launch(board, task, action, call);
     case "link":
       return link(board, task, action, call);
     case "report":
@@ -376,8 +376,9 @@ export function decide(
   now: string,
   key?: string,
   thread?: string,
+  here?: string,
 ): Outcome {
-  const call = { now, key, thread };
+  const call = { now, key, thread, here };
   const refused = refusedCaller(board, action, call);
   if (refused) return fail(refused);
   const outcome = carryOut(board, action, call);

@@ -71,6 +71,21 @@ Work stops for you only in these cases:
 
 Each agent that changes files works in a Git checkout of its own, made from your last commit. It sees neither your uncommitted files nor another agent's. The thread that runs the plan checks the work there and brings its commits into your checkout only when the result is accepted, always as a fast-forward, so nothing on your branch ever has to be undone. It then removes that agent's checkout and branch, if they are clean and every commit is in. A result that is sent back brings nothing in, and its checkout stays, so nothing of it is lost. A task keeps saying that a result came back and why. In a folder without Git, agents work in the folder itself, one at a time.
 
+### Other machines
+
+If T3 Code is [linked](https://github.com/ScriptedAlchemy/t3code/blob/main/docs/user/remote-access.md) to your other machines, a worker can run on one of them. The plan only says what a task needs: a system (macOS, Linux or Windows), or that it is heavy, such as a build or a test suite. The machine is chosen when the task starts.
+
+- **Here** is the default, and everything that needs nothing special runs here.
+- **Elsewhere** only if this machine has not got the system, or the task is heavy, this machine is busy and another one has more room. A machine that is overloaded or does not answer never gets work.
+- The [Machines](../machines/README.md) plugin says how busy each one is. Without it, or when no machine has room, the task runs here.
+- The number of agents that you allow counts for this machine. Each other one takes at most two more.
+
+The card names the machine behind the agent, and **Machine** in the details says why the task went there or stayed. T3 Code cannot open a thread of another machine beside a chat, so open it in T3 Code there.
+
+The worker gets the code through the repository's shared remote, `origin`. Foreman pushes your last commit to a branch of the plan, `foreman/<plan>/plan`, and only when a task goes elsewhere. The worker pushes its commits to `foreman/<plan>/<task>-<attempt>`. They are fetched and checked here like any other result. Nothing is forced, and no branch of yours is pushed. If you have workflows that run on every push, these branches start them too. Branches of accepted work are deleted at the end. Without a shared remote, everything runs here.
+
+If a machine stops answering or its link expires, its work counts as lost and is done again, here or on another machine. Foreman finds out at the next turn of the thread that runs the plan. **If nothing else is running then, no turn comes until the machine is back**, because T3 Code does not report a machine that fell silent. Write to the thread to go on sooner.
+
 T3 settles a worker's thread within about a minute after its result is in, so finished workers do not pile up in the thread list. They still open from the map. The thread that runs the plan stays open, and your own settings say when T3 settles it.
 
 When you redo finished work, its commits stay, and the next attempt starts from them. What was built on it keeps its result and is checked again afterwards. Work that is still running goes on.
@@ -93,6 +108,7 @@ T3 wakes the coordinator when one of its workers finishes or asks. When a run en
 - A turn that ends early is woken again while `todo` has work, from [wake.ts](src/wake.ts). Any write resets the count of turns that changed nothing. A plan that is not complete is finished only when the person asks.
 - `dispatch` asks T3 for a checkout of its own (`isolation: "worktree"`), unless the task is `readOnly`. The coordinator checks the commits that `made` lists in the worker's checkout, brings them in, and sends `accept`, with any merge commit that this added. If the user accepts results themselves, the task is done once the coordinator has done the same.
 - `dispatch` returns a T3 request. Send it unchanged, and record T3's answer with `link`. For the same thread and attempt it returns the same request, and T3 returns the same worker. So a launch that was cut short is repaired by doing it again, and `todo` offers it until it is linked. When the coordinator's turn ends, Foreman also reads from T3 which of its workers are over.
+- A task with `system` or `heavy` takes `machines` with `dispatch`, the rows of the Machines plugin's `machine_load`. The choice is in [place.ts](src/place.ts). If it is another machine, the reply names the branch to push before anything starts. `link` refuses a worker that runs somewhere else than the board says.
 - Questions live in T3. The coordinator calls `ask_user`, which does not stop its turn, and records the request with `ask` and the answer with `answered`. The two questions that `todo` words itself, a permission and the person's verdict on a result, are different: only T3's record that a person answered exactly that question counts. Foreman reads it when the run ends, in [answers.ts](src/answers.ts), so an agent cannot give itself permission.
 - A worker never writes to the board. Its assignment says to ask the coordinator, with its question tool or by ending its turn with the question.
 
@@ -116,7 +132,7 @@ pnpm exec rstest run --config rstest.app.config.ts test/app/foreman.test.ts
 
 The app test uses a temporary T3 home and an ACP fixture. Through the real T3 MCP bridge, the fixture plans, delegates to children, checks their results and finishes the plan, while each child tries to approve its own work. The tests also cover the panel and page at three sizes and the phone screens' data.
 
-`test/app/foreman-journey.test.ts` says what a plan that runs by itself has to do, one check at a time. This release declares `threadWake`, so these tests need a T3 Code that has it.
+`test/app/foreman-journey.test.ts` says what a plan that runs by itself has to do, one check at a time. `test/app/foreman-elsewhere.test.ts` does the same for two linked T3 servers. This release declares `threadWake`, so these tests need a T3 Code that has it.
 
 To try this checkout's Foreman with real models, start a T3 Code dev server from a T3 Code checkout whose dependencies are installed:
 

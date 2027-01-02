@@ -13,7 +13,7 @@ export type Step = { do: string; taskId?: string; attempt?: number; question?: s
 type Reply = {
   revision: number;
   todo: Step[];
-  request: { tool: string; owner: string; attempt: number; args: object };
+  request: { tool: string; owner: string; attempt: number; args: { target?: { environmentId: string } } };
 };
 
 const write = "t3_p_t3__foreman_change";
@@ -50,7 +50,7 @@ export async function openBridge(servers: StdioServer[]) {
     const response = await request("tools/call", { name, arguments: args });
     if (response.isError) {
       const text = response.content[0].text;
-      const error = new Error(name + ": " + text.slice(0, 400));
+      const error = new Error(name + ": " + text.slice(0, 2_000));
       if (name === write && text.startsWith("{")) {
         const failure = JSON.parse(text);
         if (failure.code === "refused" && failure.pluginError === "Foreman changed. Refresh and review the current plan.")

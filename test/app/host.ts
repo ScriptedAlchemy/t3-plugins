@@ -278,4 +278,6 @@ export async function start() {
     throw e;
   }
 }
+/** A plugin's row in the right panel's menu. Behind the title, T3 shows the letter that opens it. */
+export const panelRow = (title: string) => ({ name: new RegExp(`^${title}( [A-Z])?$`) });
 export type Thread = Awaited<ReturnType<Awaited<ReturnType<typeof start>>["open"]>>;

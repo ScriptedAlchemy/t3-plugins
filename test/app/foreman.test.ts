@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { Locator, Page } from "playwright";
 import { api, firstCommit, say, stage } from "./foreman-board.ts";
 import { names } from "./foreman-journey-agent.ts";
-import { layouts, start, type Thread } from "./host.ts";
+import { layouts, panelRow, start, type Thread } from "./host.ts";
 import { rpc } from "./rpc.ts";
 
 let app: Awaited<ReturnType<typeof start>>;
@@ -18,7 +18,7 @@ afterAll(async () => {
 /** Opens the map beside the chat, as people use it. */
 async function beside({ page }: { readonly page: Page }) {
   await page.getByRole("button", { name: "Toggle right panel" }).click();
-  await page.getByRole("button", { name: "Foreman", exact: true }).last().click();
+  await page.getByRole("button", panelRow("Foreman")).last().click();
   const panel = page.getByRole("region", { name: "Workspace panel: Foreman" });
   await panel.waitFor();
   return panel;
@@ -173,7 +173,13 @@ test("the thread that runs the plan is told its role and what comes next, and no
     await stage(thread, ...plan, { type: "start" });
     // This agent does nothing with a wake, so after the third one the chat is quiet.
     await expect.poll(() => wakes(thread), { timeout: 30_000 }).toBe(3);
-    await page.waitForTimeout(1_000);
+    // The chat takes the message as a turn of its own only once the last wake's turn is over.
+    const { threadId } = thread.scope;
+    const atWork = async () =>
+      (await rpc(thread, "orchestration.getThreadProjection", { threadId })).runs.filter(
+        ({ status }: { status: string }) => status !== "completed",
+      ).length;
+    await expect.poll(atWork, { timeout: 30_000 }).toBe(0);
     await say(page, "repeat the context");
     await page
       .getByText(

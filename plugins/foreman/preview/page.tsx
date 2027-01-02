@@ -4,11 +4,34 @@ import { Foreman } from "../src/Foreman.tsx";
 import css from "../src/foreman.module.css";
 import type { Board } from "../src/model.ts";
 
+/** One task runs on another machine, and one stays here although it is heavy. */
+const elsewhere: Board = {
+  ...board16,
+  tasks: board16.tasks.map((task) =>
+    task.id === "replay"
+      ? {
+          ...task,
+          heavy: true,
+          progress: { ...task.progress, threadId: "there" } as typeof task.progress,
+          place: {
+            reason: "The task is heavy, and this machine is overloaded.",
+            machine: {
+              ...{ environmentId: "linux", label: "ubuntu-main", branch: "foreman/rollout/replay-1" },
+              from: { branch: "foreman/rollout/plan", commit: "0".repeat(40) },
+            },
+          },
+        }
+      : task,
+  ),
+};
+
 /** Draws the real map without T3, to look at it. One of these is inlined into each page by build.ts. */
 const cases: Readonly<Record<string, () => Board>> = {
   "16": () => board16,
   "16-selected": () => board16,
   "48": () => board48,
+  "16-elsewhere": () => elsewhere,
+  "16-elsewhere-selected": () => elsewhere,
   "16-ready": () => {
     const { going: _, ...board } = untouched(board16);
     return board;
@@ -83,9 +106,13 @@ addEventListener("foreman-next", () =>
     ),
   }),
 );
-if (name === "16-selected") {
+const selected: Readonly<Record<string, string>> = {
+  "16-selected": "staging",
+  "16-elsewhere-selected": "replay",
+};
+if (selected[name]) {
   const press = () => {
-    const card = document.querySelector<HTMLElement>('[data-task="staging"]');
+    const card = document.querySelector<HTMLElement>(`[data-task="${selected[name]}"]`);
     if (card) card.click();
     else requestAnimationFrame(press);
   };
