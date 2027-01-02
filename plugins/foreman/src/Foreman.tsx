@@ -63,7 +63,6 @@ function Status({ view }: { readonly view: Survey }) {
 
 /** One mark for each agent that the plan may use. */
 function Agents({ view }: { readonly view: Survey }) {
-  const { capacity } = view.board;
   const marks = slots(view).flatMap((slot) =>
     slot.is === "free" ? Array<"free">(slot.amount).fill("free") : slot.is,
   );
@@ -74,7 +73,7 @@ function Agents({ view }: { readonly view: Survey }) {
           <i key={at} data-is={is} />
         ))}
       </span>
-      {view.busy.length} of {capacity} agents in use
+      {view.busy.length} of {view.most} agents in use
     </p>
   );
 }

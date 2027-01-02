@@ -50,7 +50,7 @@ export function hear(
         ? { ...next, decision: { by: "user", accepted: true, at: now } }
         : next;
     }
-    if (official && record.is === "dismissed" && record.byPerson) {
+    if ((official || task.place?.missing) && record.is === "dismissed" && record.byPerson) {
       note(`The user dismissed the question about ${task.id}.`);
       return { ...task, asked: { ...asked, choice: "Dismissed without an answer" } };
     }

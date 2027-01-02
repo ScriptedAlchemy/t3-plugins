@@ -4,11 +4,14 @@ import {
   heldBy,
   isApproved,
   isBusy,
+  isBusyHere,
   isOpen,
+  lacksMachine,
   ready,
   stopped,
 } from "./lists.ts";
 import type { Artifact, Board, Task, Todo } from "./model.ts";
+import { elsewhere, systemName } from "./place.ts";
 
 /** All a person has to tell apart. One plain line below a task says the rest. */
 export const looks = {
@@ -148,6 +151,8 @@ function standingOf(
       if (!board.going) return "";
       if (board.paused) return "new work is paused";
       if (board.planning) return "starts when the plan is complete";
+      if (task.system && lacksMachine(task))
+        return `${task.place?.missing ? "needs a" : "waits for a free"} ${systemName(task.system)} machine`;
       if (task.outside && !task.allowed) return "needs your permission";
       if (board.at !== null && Date.parse(board.at) > Date.parse(now))
         return `starts ${say.start(board.at)}`;
@@ -208,7 +213,7 @@ export function survey(board: Board, now: string, time = clock) {
   const waiting = asks(board, now);
   const questions = waiting.flatMap((ask) => (ask.is === "stopped" ? [] : [ask.task]));
   const left: readonly Todo[] = stopped(board, now);
-  const next = ready(board, now);
+  const next = ready(board, now).filter((task) => !lacksMachine(task));
   const phase = left.length
     ? "stopped"
     : board.planning && !board.going
@@ -234,6 +239,7 @@ export function survey(board: Board, now: string, time = clock) {
   };
   const names = nameAgents(board);
   const name = ({ owner }: Task) => names.get(owner) ?? owner;
+  const on = (task: Task) => (elsewhere(task) ? `on ${elsewhere(task)!.label}` : "");
   const fully: Say = {
     tasks: titles,
     stages: (names) => `until ${list(names.map((title) => `“${title}”`))} is done`,
@@ -287,6 +293,8 @@ export function survey(board: Board, now: string, time = clock) {
     },
     /** The scheduler's reserved slots, including workers that ended but have not reported. */
     busy: tasks.filter(isBusy),
+    /** How many agents the plan may have now: those the person allows here, and those at work elsewhere. */
+    most: board.capacity + tasks.filter((task) => isBusy(task) && !isBusyHere(task)).length,
     /** The unfinished work that a question about this task holds back, near and far. */
     held: (task: Task) => heldBy(board, task),
     /** What decides how soon the plan can end. */
@@ -300,9 +308,10 @@ export function survey(board: Board, now: string, time = clock) {
     needs: waiting.length,
     /** What could start now. */
     next,
-    name,
-    /** The same, or nothing when one agent does everything and the name tells no tasks apart. */
-    who: (task: Task) => (names.size > 1 ? name(task) : ""),
+    /** The agent, and its machine when that is not this one. */
+    name: (task: Task) => [name(task), on(task)].filter(Boolean).join(" "),
+    /** The same, or nothing when one agent does everything here and the name tells no tasks apart. */
+    who: (task: Task) => (names.size > 1 || on(task) ? [name(task), on(task)].filter(Boolean).join(" ") : ""),
     agents: [...names.values()],
   } as const;
 }

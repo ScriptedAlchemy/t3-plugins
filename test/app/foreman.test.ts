@@ -173,7 +173,13 @@ test("the thread that runs the plan is told its role and what comes next, and no
     await stage(thread, ...plan, { type: "start" });
     // This agent does nothing with a wake, so after the third one the chat is quiet.
     await expect.poll(() => wakes(thread), { timeout: 30_000 }).toBe(3);
-    await page.waitForTimeout(1_000);
+    // The chat takes the message as a turn of its own only once the last wake's turn is over.
+    const { threadId } = thread.scope;
+    const atWork = async () =>
+      (await rpc(thread, "orchestration.getThreadProjection", { threadId })).runs.filter(
+        ({ status }: { status: string }) => status !== "completed",
+      ).length;
+    await expect.poll(atWork, { timeout: 30_000 }).toBe(0);
     await say(page, "repeat the context");
     await page
       .getByText(

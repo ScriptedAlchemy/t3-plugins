@@ -2,7 +2,7 @@ import type { FeaturePluginRelease } from "t3_api/feature-release";
 
 export const identity = {
   pluginId: "t3/foreman",
-  releaseId: "foreman-v4",
+  releaseId: "foreman-v5",
   hostApiVersion: "1",
 } as const;
 
@@ -131,7 +131,7 @@ export const release = {
       commandVersion: edit.version,
       title: "Update Foreman program",
       description:
-        "Pass one action, and the revision you read. One thread runs the plan, and T3 tells the board which thread calls. Send planning with on=true before you change the plan and on=false once it is complete. Add waves before tasks. dispatch returns a T3 request. Send it unchanged, then record T3's reply with link. report a worker's result, check it yourself, then accept it or redo it with a reason. Ask the user with ask_user, only for what nobody else can settle, and record it with ask. Every reply lists todo, what comes next. This tool changes project records only. Read the board with guide=true for the rules.",
+        "Pass one action, and the revision you read. One thread runs the plan, and T3 tells the board which thread calls. Send planning with on=true before you change the plan and on=false once it is complete. Add waves before tasks. dispatch returns a T3 request, or says what it needs first for a task with system or heavy. Send it unchanged, then record T3's reply with link. report a worker's result, check it yourself, then accept it or redo it with a reason. Ask the user with ask_user, only for what nobody else can settle, and record it with ask. Every reply lists todo, what comes next. This tool changes project records only. Read the board with guide=true for the rules.",
     },
   ],
   artifacts: {

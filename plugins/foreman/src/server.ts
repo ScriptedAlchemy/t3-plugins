@@ -87,13 +87,14 @@ function save(size: number, revision: number, board: Board) {
 
 const update = implementFeatureProjectCommand(
   change,
-  ({ command, logicalTime, records, allocatedIds, principal }) =>
+  ({ command, logicalTime, records, allocatedIds, principal, scope }) =>
     Result.gen(function* () {
       const { board, revision, size } = yield* stored(records);
       if (command.revision !== undefined && revision !== command.revision)
         return yield* Result.fail(conflict);
       const thread = principal.threadId;
-      const result = decide(board, command.action, logicalTime, allocatedIds[0], thread);
+      const { environmentId: here } = scope;
+      const result = decide(board, command.action, logicalTime, allocatedIds[0], thread, here);
       if (!result.ok) return yield* Result.fail(result.error);
       // An agent's own thread is running already, and T3 refuses a wake from its tool.
       const { board: next, wakes } = thread

@@ -1,11 +1,13 @@
 import { hear } from "./answers.ts";
 import { decide, initial, runEnded, type Ended } from "./rules.ts";
-import type { Action, Board, Task } from "./model.ts";
+import type { Action, Board, Machine, Task } from "./model.ts";
 
 /** Shared by the unit tests. Nothing that ships imports it. */
 export const lead = "lead";
 export const you = undefined;
 export const worker = (id: string) => `worker-${id}`;
+/** The machine that runs the plan. */
+export const here = "here";
 export const noon = "2027-01-01T12:00:00.000Z";
 export const after = (minutes: number) =>
   new Date(Date.parse(noon) + minutes * 60_000).toISOString();
@@ -19,13 +21,13 @@ function freeze<T>(value: T): T {
 }
 /** Why `thread` may not do this, or undefined when it may. Without a thread, the person does it. */
 export function refusal(board: Board, thread: string | undefined, action: Action, now = noon) {
-  const result = decide(freeze(board), action, now, "key", thread);
+  const result = decide(freeze(board), action, now, "key", thread, here);
   return result.ok ? undefined : result.error;
 }
 export const at = (now: string) =>
   function as(thread: string | undefined, board: Board, ...actions: readonly Action[]): Board {
     return actions.reduce((current, action) => {
-      const result = decide(freeze(current), action, now, "key", thread);
+      const result = decide(freeze(current), action, now, "key", thread, here);
       if (!result.ok) throw new Error(`${action.type}: ${result.error}`);
       return result.board;
     }, board);
@@ -49,6 +51,23 @@ export const complete: Action = { type: "planning", on: false };
 export const dispatch = (taskId: string): Action => ({ type: "dispatch", taskId });
 export const link = (id: string, n = 1, receipt = `${id}-${n}`): Action => ({
   ...{ type: "link", ...one(id, n), receipt, threadId: worker(id) },
+});
+/** A row of machine_load. */
+export const machine = (environmentId: string, verdict: string, os = "linux"): Machine => ({
+  ...{ environmentId, label: environmentId, verdict, os },
+});
+export const sha = "a".repeat(40);
+/** Starts a task that needs a machine. */
+export const dispatchTo = (
+  taskId: string,
+  machines: readonly Machine[],
+  more: Partial<Extract<Action, { type: "dispatch" }>> = {
+    pushed: { branch: "foreman/release-lead/plan", commit: sha },
+  },
+): Action => ({ type: "dispatch", taskId, machines, ...more });
+/** T3 started its worker on that machine. */
+export const linkTo = (environmentId: string, id: string, n = 1): Action => ({
+  ...{ type: "link", ...one(id, n), receipt: `${id}-${n}`, threadId: worker(id), environmentId },
 });
 export const report = (id: string, n = 1, evidence = `Did ${id}.`): Action => ({
   ...{ type: "report", ...one(id, n), evidence },

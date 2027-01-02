@@ -11,6 +11,16 @@ const isDone = ({ progress }: Task) => progress.is === "done";
 /** A scheduler slot is reserved until the worker reports, even if its run has already ended. */
 export const isBusy = ({ progress }: Task) =>
   progress.is === "starting" || progress.is === "working";
+/** It takes one of the agents that the person allows here. Other machines have a limit of their own. */
+export const isBusyHere = (task: Task) => isBusy(task) && !task.place?.machine;
+export const isFullHere = (board: Board) => board.tasks.filter(isBusyHere).length >= board.capacity;
+/** Whether the machines have to be read before this task can start. */
+export const isPicky = ({ system, heavy }: Task) => system !== undefined || heavy === true;
+/** It waits for a machine with the system that it needs, or for the person to provide one. */
+export const lacksMachine = ({ progress, place }: Task) =>
+  progress.is === "todo" && (place?.waits !== undefined || place?.missing === true);
+/** It may start elsewhere although no agent is free here. */
+const mayLeave = (task: Task) => isPicky(task) && (!task.place || lacksMachine(task));
 /** The person has not answered yet. */
 export const isOpen = ({ asked }: Task) => asked !== undefined && asked.choice === undefined;
 /** It may not start before the person allows what it does. */
@@ -37,9 +47,11 @@ function waitingOn(board: Board): ReadonlyMap<string, readonly Task[]> {
   return links;
 }
 
-/** What the person holds back: those tasks and everything that needs them. Nothing else has to wait. */
-function heldByPerson(board: Board): ReadonlySet<string> {
-  const open = board.tasks.filter((task) => !isDone(task) && (isOpen(task) || isForbidden(task)));
+/** What the person or a missing machine holds back, and everything that needs it. Nothing else has to wait. */
+function heldOutside(board: Board): ReadonlySet<string> {
+  const open = board.tasks.filter(
+    (task) => !isDone(task) && (isOpen(task) || isForbidden(task) || lacksMachine(task)),
+  );
   const held = new Set(open.map(({ id }) => id));
   if (held.size) {
     const links = waitingOn(board);
@@ -51,7 +63,7 @@ function heldByPerson(board: Board): ReadonlySet<string> {
 
 /**
  * The unfinished work a task waits for: what it needs, and everything in earlier stages. A later stage
- * does not wait for work that a question holds back, unless it needs that work.
+ * does not wait for work that a question or a missing machine holds back, unless it needs that work.
  */
 export function blockersIn(board: Board) {
   const order = new Map(board.waves.map(({ id }, index) => [id, index]));
@@ -67,7 +79,7 @@ export function blockersIn(board: Board) {
       if (ownNeeds.has(other.id)) needs.push(other);
       else if (place(other) < stage) before.push(other);
     }
-    if (before.length) held ??= heldByPerson(board);
+    if (before.length) held ??= heldOutside(board);
     return { needs, earlier: before.filter(({ id }) => !held?.has(id)) };
   };
 }
@@ -100,7 +112,7 @@ export const waitsForPerson = (board: Board, task: Task) =>
 
 /** Why a task cannot start now, or null when it can. */
 export function refusal(board: Board, task: Task, now: string): string | null {
-  return refusalFor(board, task, now, blockersIn(board), board.tasks.filter(isBusy).length);
+  return refusalFor(board, task, now, blockersIn(board), board.tasks.filter(isBusyHere).length);
 }
 function refusalFor(board: Board, task: Task, now: string, get: Blockers, busy: number): string | null {
   const { id, attempt, progress } = task;
@@ -115,20 +127,28 @@ function refusalFor(board: Board, task: Task, now: string, get: Blockers, busy: 
   if (isOpen(task)) return `${id} waits for the user's answer.`;
   if (isForbidden(task))
     return `${id} waits for the user's permission: ${task.outside}. Only T3's record of their answer gives it, and Foreman reads that when your turn ends.`;
-  return busy < board.capacity
+  const { place, asked } = task;
+  if (place?.missing && asked?.choice === undefined) return `${id} waits for the user. ${place.reason}`;
+  if (place?.waits && isLater(place.waits.again, now))
+    return `${id} waits for a machine. Look again at ${place.waits.again}.`;
+  // Another machine may have room for it. It is tried once each time a worker ends.
+  return busy < board.capacity || mayLeave(task)
     ? null
     : `All ${board.capacity} agents are busy.`;
 }
 
-/** What could start now, in the order of the stages, as many as there are free agents. */
+/**
+ * What could start now, in the order of the stages: as many as there are free agents here, and work that
+ * another machine may take.
+ */
 export function ready(board: Board, now: string): readonly Task[] {
   const order = board.waves.map(({ id }) => id);
-  const busy = board.tasks.filter(isBusy).length;
+  const busy = board.tasks.filter(isBusyHere).length;
   const get = blockersIn(board);
   return board.tasks
-    .filter((task) => refusalFor(board, task, now, get, busy) === null)
+    .filter((task) => !task.place?.missing && refusalFor(board, task, now, get, busy) === null)
     .sort((a, b) => order.indexOf(a.waveId) - order.indexOf(b.waveId))
-    .slice(0, Math.max(0, board.capacity - busy));
+    .filter((task, at) => at < board.capacity - busy || mayLeave(task));
 }
 
 /** What the coordinator can do now without waiting for anyone, most urgent first. */
@@ -149,6 +169,11 @@ export function todo(board: Board, now: string): readonly Todo[] {
   add(
     "act",
     official.filter(isAnswered).map(({ task }) => task),
+  );
+  const missing = tasks.filter((task) => lacksMachine(task) && task.place?.missing);
+  add(
+    "act",
+    missing.filter(({ asked }) => asked?.choice !== undefined),
   );
   add(
     "report",
@@ -176,7 +201,15 @@ export function todo(board: Board, now: string): readonly Todo[] {
         const { task, question } = one;
         list.push({ do: "ask", taskId: task.id, attempt: task.attempt, question });
       }
+    for (const { id, attempt, place, asked } of missing)
+      if (!asked) list.push({ do: "ask", taskId: id, attempt, question: place!.reason });
     add("dispatch", ready(board, now));
+    const again = tasks
+      .flatMap((task) => (lacksMachine(task) ? (task.place?.waits?.again ?? []) : []))
+      .filter((at) => isLater(at, now))
+      .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
+    if (again && !(board.look && isLater(board.look.at, now)))
+      list.push({ do: "look-again", at: again });
   }
   const later = board.at !== null && isLater(board.at, now);
   if (later && !board.paused && !board.scheduleReceipt) list.push({ do: "schedule" });

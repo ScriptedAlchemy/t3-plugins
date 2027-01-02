@@ -9,11 +9,11 @@ export type StdioServer = {
   args: string[];
   env: { name: string; value: string }[];
 };
-export type Step = { do: string; taskId?: string; attempt?: number; question?: string };
+export type Step = { do: string; at?: string; taskId?: string; attempt?: number; question?: string };
 type Reply = {
   revision: number;
   todo: Step[];
-  request: { tool: string; owner: string; attempt: number; args: object };
+  request: { tool: string; owner: string; attempt: number; args: { target?: { environmentId: string } } };
 };
 
 const write = "t3_p_t3__foreman_change";
@@ -50,7 +50,7 @@ export async function openBridge(servers: StdioServer[]) {
     const response = await request("tools/call", { name, arguments: args });
     if (response.isError) {
       const text = response.content[0].text;
-      const error = new Error(name + ": " + text.slice(0, 400));
+      const error = new Error(name + ": " + text.slice(0, 2_000));
       if (name === write && text.startsWith("{")) {
         const failure = JSON.parse(text);
         if (failure.code === "refused" && failure.pluginError === "Foreman changed. Refresh and review the current plan.")
@@ -73,9 +73,9 @@ export async function openBridge(servers: StdioServer[]) {
 export async function connect(servers: StdioServer[]) {
   const { request, call, close } = await openBridge(servers);
   /** Asks the person in T3 without waiting, and writes down what was asked. */
-  async function ask(taskId: string, question: string, labels: readonly string[]) {
+  async function ask(taskId: string, question: string, labels: readonly string[], once = question) {
     const options = labels.map((label) => ({ label, description: `${label}.` }));
-    const clientRequestId = `${taskId}-${question}`.slice(0, 100);
+    const clientRequestId = `${taskId}-${once}`.slice(0, 100);
     const { requestId } = await call("ask_user", {
       clientRequestId,
       questions: [{ header: "Question", question, options }],

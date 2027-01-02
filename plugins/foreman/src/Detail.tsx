@@ -18,13 +18,19 @@ import css from "./foreman.module.css";
 import { Icon, type IconName } from "./icons.tsx";
 import type { Action, Artifact, Task } from "./model.ts";
 import { ends, heldBack, results, slots, upNext, type Slot } from "./overview.ts";
+import { elsewhere, placeWords } from "./place.ts";
 import { worksFor } from "./rules.ts";
 
 /** T3 has no view of a single commit. */
 type Openable = Exclude<Artifact, { readonly kind: "commit" }>;
 /** What T3 can open from here. A page outside a thread can open only web links. */
 export type Target =
-  | { readonly kind: "thread"; readonly threadId: string }
+  | {
+      readonly kind: "thread";
+      readonly threadId: string;
+      /** The other machine that has the thread. */
+      readonly environmentId?: string | undefined;
+    }
   /** A question that T3 holds, with the controls to answer it. */
   | { readonly kind: "question"; readonly threadId: string; readonly requestId: string }
   | { readonly kind: "artifact"; readonly item: Openable; readonly threadId: string | undefined };
@@ -461,7 +467,8 @@ function MadeLink(props: {
   const { item, opener } = props;
   const { icon, label, hint } = artifactLook(item);
   const { progress } = props.task;
-  const threadId = "threadId" in progress ? progress.threadId : undefined;
+  // A thread of another machine has no files here.
+  const threadId = "threadId" in progress && !elsewhere(props.task) ? progress.threadId : undefined;
   const target =
     item.kind === "commit" ? undefined : ({ kind: "artifact", item, threadId } as const);
   const body = (
@@ -494,7 +501,11 @@ function ThreadLink({
   const { progress } = task;
   const threadId = "threadId" in progress ? progress.threadId : undefined;
   if (!threadId) return <span className={css.dim}>No thread yet</span>;
-  const target = { kind: "thread", threadId } as const;
+  const machine = elsewhere(task);
+  const target = { kind: "thread", threadId, environmentId: machine?.environmentId } as const;
+  // T3 opens the thread of another machine only beside the chat that started it, and older ones never do.
+  if (machine && !opener?.can(target))
+    return <span className={css.dim}>Open it in T3 Code on {machine.label}</span>;
   return opener?.can(target) ? (
     <button type="button" className={css.link} onClick={() => opener.open(target)}>
       <Icon name="chat" />
@@ -605,6 +616,11 @@ export function TaskDetail(
           {progress.is !== "todo" && (
             <Fact icon="chat" label="Thread">
               <ThreadLink task={task} opener={opener} />
+            </Fact>
+          )}
+          {task.place && (
+            <Fact icon="machine" label="Machine">
+              {placeWords(task.place)}
             </Fact>
           )}
           {result?.made?.length ? (

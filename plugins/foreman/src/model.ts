@@ -22,7 +22,48 @@ const plan = {
   readOnly: S.optionalKey(S.Literal(true)),
   /** What it does that cannot be undone or leaves this machine, such as "Pushes main to GitHub". */
   outside: S.optionalKey(line),
+  /** The only system it can be done on. The plan never names a machine. */
+  system: S.optionalKey(S.Literals(["macos", "linux", "windows"])),
+  /** It builds or runs test suites, so it may go to a machine that has more room. */
+  heavy: S.optionalKey(S.Literal(true)),
 };
+
+/** One row of the Machines plugin's list, as the coordinator read it. */
+const Machine = S.Struct({
+  environmentId: receipt,
+  label: S.String.check(S.isMaxLength(300)),
+  /** Only "free" and "busy" machines get work. */
+  verdict: S.String.check(S.isMaxLength(64)),
+  os: S.optionalKey(S.String.check(S.isMaxLength(300))),
+  /** Why it cannot do this task, such as a missing model or project. */
+  unfit: S.optionalKey(line),
+});
+export type Machine = typeof Machine.Type;
+const commit = S.String.check(S.isPattern(/^([0-9a-f]{40}|[0-9a-f]{64})$/));
+/** The plan's code as it was pushed for a worker elsewhere. */
+const pushed = S.Struct({ branch: line, commit });
+/**
+ * Where the worker of the current attempt runs, and why. Tasks that need nothing special have none. On a task
+ * that has not started, it says why it could not: it waits for an agent here, for a machine or for the person.
+ */
+const Place = S.Struct({
+  reason: text,
+  /** Missing when it runs here. */
+  machine: S.optionalKey(
+    S.Struct({
+      environmentId: receipt,
+      label: S.String,
+      /** Where the worker starts, and the branch that it pushes its commits to. */
+      from: pushed,
+      branch: line,
+    }),
+  ),
+  /** A machine with the system that it needs has no room. Since when it waits, and when to look again. */
+  waits: S.optionalKey(S.Struct({ since: name, again: name })),
+  /** No machine with that system can do it. Only the person can change that. */
+  missing: S.optionalKey(S.Literal(true)),
+});
+export type Place = typeof Place.Type;
 
 const webUrl = S.String.check(S.isPattern(/^https?:\/\/\S+$/), S.isMaxLength(2048));
 /** Something an agent made. T3 opens it from the board. */
@@ -95,6 +136,7 @@ export const Task = S.Struct({
   ...plan,
   attempt: count,
   progress: Progress,
+  place: S.optionalKey(Place),
   /** When the progress or the plan of this task last changed. Boards from foreman-v1 lack it. */
   since: S.optionalKey(name),
   /** T3's record says that a person allowed what `outside` names. Without it the task never starts. */
@@ -133,6 +175,14 @@ export const Board = S.Struct({
   going: S.optionalKey(S.Literal(true)),
   /** The plan is being written or changed. */
   planning: S.optionalKey(S.Literal(true)),
+  /** How the names of this plan's branches on the shared remote start, once it has any. */
+  shared: S.optionalKey(line),
+  /** The system of each machine that ever said so. One that is silent or full is still known by it. */
+  systems: S.optionalKey(S.Record(S.String, S.String)),
+  /** The next turn that T3 was asked for, to look for a machine again. */
+  look: S.optionalKey(S.Struct({ at: name, receipt })),
+  /** The last attempt of each dropped task that had one. A new task with its name counts on from there. */
+  dropped: S.optionalKey(S.Record(S.String, count)),
   /** The person decides on every result. */
   reviews: S.optionalKey(S.Literal("user")),
   waves: S.Array(wave),
@@ -153,12 +203,22 @@ export const Action = S.Union([
   S.Struct({ type: S.Literal("task"), ...plan }),
   S.Struct({ type: S.Literal("drop"), taskId: id, reason: text }),
   // hands out,
-  S.Struct({ type: S.Literal("dispatch"), taskId: id }),
+  S.Struct({
+    type: S.Literal("dispatch"),
+    taskId: id,
+    /** For a task with `system` or `heavy`: every row of machine_load, or none without that tool. */
+    machines: S.optionalKey(S.Array(Machine).check(S.isMaxLength(64))),
+    /** The plan's code is on the shared remote, or why it cannot be. */
+    pushed: S.optionalKey(pushed),
+    unshared: S.optionalKey(line),
+  }),
   S.Struct({
     type: S.Literal("link"),
     ...attempt,
     receipt,
     threadId: S.optionalKey(threadId),
+    /** The machine of T3's `remoteChild`, for a worker elsewhere. */
+    environmentId: S.optionalKey(receipt),
   }),
   S.Struct({ type: S.Literal("scheduled"), at: name, receipt }),
   // and decides.
@@ -199,5 +259,7 @@ export const Todo = S.Union([
   /** The person's answer counts only to this very question. */
   S.Struct({ do: S.Literal("ask"), taskId: id, attempt: count, question: text }),
   S.Struct({ do: S.Literals(["complete-plan", "schedule"]) }),
+  /** A task waits for a machine, and nothing else may give the thread a turn by then. */
+  S.Struct({ do: S.Literal("look-again"), at: name }),
 ]);
 export type Todo = typeof Todo.Type;

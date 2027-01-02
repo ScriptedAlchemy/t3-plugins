@@ -7,6 +7,8 @@ export interface Call {
   readonly now: string;
   readonly key: string | undefined;
   readonly thread: string | undefined;
+  /** This machine, as T3 names it. */
+  readonly here?: string | undefined;
 }
 
 export const historyLimit = 200;

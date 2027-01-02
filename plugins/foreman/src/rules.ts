@@ -2,6 +2,7 @@ import { launch, link, scheduled } from "./launch.ts";
 import {
   blockers,
   isApproved,
+  isBusy,
   isOfficial,
   isOpen,
   left,
@@ -100,14 +101,17 @@ function defineTask(board: Board, { type: _, ...fields }: Of<"task">, call: Call
   if (upstream.has(fields.id)) return fail(`The needs of ${fields.id} lead back to itself.`);
 
   if (!old) {
-    const task: Task = { ...fields, attempt: 0, progress: { is: "todo" }, since: call.now };
+    // Branches of the earlier attempts may still be there, so no number is used twice.
+    const attempt = board.dropped?.[fields.id] ?? 0;
+    const task: Task = { ...fields, attempt, progress: { is: "todo" }, since: call.now };
     return change(board, call, `Added ${task.id}.`, { tasks: [...board.tasks, task] }, task.id);
   }
-  // Unless this edit says so again, the task may change files.
-  const { readOnly: _r, allowed, asked, ...kept } = old;
+  // Unless this edit says so again, the task may change files and needs no machine of its own.
+  const { readOnly: _r, system: _s, heavy: _h, place: _p, allowed, asked, ...kept } = old;
   // Permission covers what the person read, not what the task says now. After a no, the changed task asks anew.
   const same = fields.outside === undefined || fields.outside === old.outside;
-  const stale = asked && (isOfficial(old, asked.text) ? !same || asked.choice : false);
+  const stale =
+    asked && (isOfficial(old, asked.text) ? !same || asked.choice : old.place?.missing === true);
   const next = {
     ...kept,
     ...(same && allowed && { allowed }),
@@ -120,7 +124,7 @@ function defineTask(board: Board, { type: _, ...fields }: Of<"task">, call: Call
 
 /** Done or not, the attempt is over. */
 function requeue(task: Task, decision: Decision, now: string): Task {
-  const { asked, ...rest } = task;
+  const { asked, place: _, ...rest } = task;
   const { progress } = task;
   const aboutResult = asked && progress.is === "reported" && isOfficial(task, asked.text);
   return {
@@ -143,7 +147,8 @@ function recheckAfter(board: Board, id: string): Board {
   for (const one of built)
     for (const task of board.tasks) if (task.needs.includes(one)) built.add(task.id);
   const tasks = board.tasks.map((task): Task => {
-    const { progress, decision: _, ...rest } = task;
+    // Its commits are here, wherever they were made, so this is where it is looked at again.
+    const { progress, decision: _, place: __, ...rest } = task;
     return built.has(task.id) && progress.is === "done"
       ? { ...rest, progress: { ...progress, is: "reported" } }
       : task;
@@ -241,8 +246,11 @@ function start(board: Board, action: Of<"start">, call: Call): Outcome {
   if (call.thread && planning) return fail("Say that the plan is complete first.");
   if (coordinator?.threadId !== threadId && worksFor(board, threadId))
     return fail("That thread did work for this plan, so it cannot judge the results.");
+  // T3 gives the turns that the other thread asked for to that one.
+  const { look: _, ...rest } = board;
+  const moved = coordinator && coordinator.threadId !== threadId ? rest : board;
   // Whatever its last run is doing, the person wants it to go on from here.
-  return change(board, call, `The user said go in ${threadId}.`, {
+  return change(moved, call, `The user said go in ${threadId}.`, {
     ...(!planning && { going: true as const }),
     coordinator: { threadId, idle: 0, ended: call.now },
   });
@@ -277,7 +285,7 @@ function onTask(
     return fail(`${task.id} has had no attempt ${action.attempt}.`);
   switch (action.type) {
     case "dispatch":
-      return launch(board, task, call);
+      return launch(board, task, action, call);
     case "link":
       return link(board, task, action, call);
     case "report":
@@ -303,7 +311,8 @@ function onTask(
       if (needed) return fail(`${needed.id} needs ${task.id}. Change or drop it first.`);
       const tasks = board.tasks.filter((other) => other !== task);
       const message = `Dropped ${task.id} (${task.title}): ${action.reason}`;
-      return change(board, call, message, { tasks }, task.id);
+      const dropped = { ...board.dropped, [task.id]: task.attempt };
+      return change(board, call, message, { tasks, ...(task.attempt > 0 && { dropped }) }, task.id);
     }
   }
 }
@@ -364,6 +373,18 @@ function carryOut(board: Board, action: Action, call: Call): Outcome {
   }
 }
 
+const workers = ({ tasks }: Board) => tasks.filter(isBusy).length;
+/** A worker ended, so another machine may have room for what found none before. */
+function retry(before: Board, board: Board, now: string): Board {
+  if (workers(board) >= workers(before)) return board;
+  const tasks = board.tasks.map((task): Task => {
+    const { place, ...rest } = task;
+    if (!place || place.missing || task.progress.is !== "todo") return task;
+    return place.waits ? { ...rest, place: { ...place, waits: { ...place.waits, again: now } } } : rest;
+  });
+  return { ...board, tasks };
+}
+
 /** What the person does, besides Start, to have the work go on. It undoes their Stop. */
 const goesOn = (action: Action) =>
   action.type === "redo" ||
@@ -376,13 +397,14 @@ export function decide(
   now: string,
   key?: string,
   thread?: string,
+  here?: string,
 ): Outcome {
-  const call = { now, key, thread };
+  const call = { now, key, thread, here };
   const refused = refusedCaller(board, action, call);
   if (refused) return fail(refused);
   const outcome = carryOut(board, action, call);
   if (!outcome.ok) return outcome;
-  let next = outcome.board;
+  let next = retry(board, outcome.board, now);
   // Whatever the thread changes shows that it is at work. To repeat something changes nothing. The person's
   // Stop holds until the thread says that they want it to go on.
   if (thread && next !== board) {
@@ -445,7 +467,10 @@ export function runEnded(board: Board, run: Ended, now: string): Board | undefin
   let changed = false;
   const tasks = board.tasks.map((task): Task => {
     const { progress, since } = task;
-    if (progress.is !== "working" || progress.threadId !== threadId || progress.ended) return task;
+    if (progress.is !== "working" || progress.ended) return task;
+    // T3 tells the thread that launched a worker elsewhere, also when another one runs the plan now.
+    const told = progress.claim?.threadId === threadId && over?.has(progress.receipt);
+    if (progress.threadId !== threadId && !told) return task;
     // T3 may report an earlier run of a worker that the coordinator has sent on since.
     if (since && Date.parse(since) > Date.parse(endedAt)) return task;
     changed = true;

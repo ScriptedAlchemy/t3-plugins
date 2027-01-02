@@ -14,6 +14,8 @@ export interface Orders {
   readonly flawed?: true;
   /** The first attempt never ends by itself. */
   readonly holds?: true;
+  /** Waits until this file exists. */
+  readonly until?: string;
 }
 /** What goes wrong for the coordinator, once, right after this step, such as "accept T1" or "delegate T1". */
 export interface Script {
@@ -24,6 +26,14 @@ export interface Script {
   };
   /** The task that only a person's answer can start. */
   readonly asks?: string;
+  /**
+   * Another machine, and what the coordinator takes each one to be. Two servers of one test run on the same
+   * computer, so its load and system cannot tell them apart.
+   */
+  readonly machines?: {
+    readonly threads: readonly { readonly environmentId: string; readonly threadId: string }[];
+    readonly seen: Readonly<Record<string, { readonly verdict?: string; readonly os?: string }>>;
+  };
   /** The first start uses the revision from before the plan was written. */
   readonly staleStart?: boolean;
 }
@@ -59,7 +69,7 @@ async function commit(file: string, message: string) {
     }
 }
 
-async function work(id: string, attempt: number, { file, meets, flawed, holds }: Orders) {
+async function work(id: string, attempt: number, { file, meets, flawed, holds, until }: Orders) {
   if (holds && attempt === 1) return "hold" as const;
   writeFileSync(file, flawed && attempt === 1 ? "wrong\n" : "right\n");
   const met = (task: string) => join(shared(), `met-${task}`);
@@ -68,8 +78,50 @@ async function work(id: string, attempt: number, { file, meets, flawed, holds }:
     if (tries === 300) throw new Error(`${meets} never came`);
     await sleep(100);
   }
+  for (let tries = 0; until && !existsSync(until); tries++) {
+    if (tries === 1_200) throw new Error(`${until} never came`);
+    await sleep(100);
+  }
   const sees = readdirSync(".").filter((name) => name !== ".git");
   return `Commit ${await commit(file, `${id}, attempt ${attempt}`)}. Sees ${sees.sort().join(" ")}.`;
+}
+
+/** Runs the Git commands in a text, each on a line of its own, exactly as they are written. */
+const follow = (lines: readonly string[]) => lines.forEach((line) => git(...line.split(" ").slice(1)));
+
+/** The machines as the Machines plugin reports them, with what the test says about them. */
+async function machinesNow(call: Agent["call"], { machines }: Script) {
+  const load = async (input: object) =>
+    (await call("t3_p_t3__machines_machine_load", { input })).value.machines as {
+      environmentId: string; label: string; verdict: string; os?: string; reason: string;
+    }[];
+  let rows = await load({});
+  if (rows.some(({ reason }) => reason.includes("in threads")))
+    rows = await load({ threads: machines?.threads ?? [] });
+  return rows.map(({ environmentId, label, verdict, os }) => ({
+    ...{ environmentId, label, verdict, ...(os && { os }) },
+    // Nobody can say anything about a machine that does not answer.
+    ...(verdict !== "unknown" && machines?.seen[environmentId]),
+  }));
+}
+/** Starts a task, with a look at the machines and a push if the board asks for them. */
+async function dispatch({ call, edit }: Agent, task: { id: string; system?: string; heavy?: true }, script: Script) {
+  const action = { type: "dispatch", taskId: task.id };
+  if (!task.system && !task.heavy) return edit(action);
+  const machines = await machinesNow(call, script);
+  try {
+    return await edit({ ...action, machines });
+  } catch (error) {
+    const push = /git push origin HEAD:refs\/heads\/(\S+)/.exec(String(error));
+    if (!push) throw error;
+    try {
+      follow([push[0]]);
+    } catch {
+      return edit({ ...action, machines, unshared: "The push to origin failed." });
+    }
+    const pushed = { branch: push[1], commit: git("rev-parse", "HEAD") };
+    return edit({ ...action, machines, pushed });
+  }
 }
 
 /** The commit that a worker names in its answer. */
@@ -107,8 +159,29 @@ function slipsAfter(step: string, { slip }: Script) {
   return slip.how;
 }
 
+/** Starts a task and links its worker, unless no machine can take it now. */
+async function dispatched(agent: Agent, task: { id: string }, script: Script) {
+  const { call, edit } = agent;
+  const taskId = task.id;
+  const reply = await dispatch(agent, task, script);
+  const { request } = reply;
+  // No machine has room, so it waits.
+  if (!request) return reply;
+  await call("orchestrator_capabilities", {});
+  const child = await call(request.tool, {
+    ...request.args,
+    target: { ...request.args.target, providerInstanceId: request.owner, model: "default" },
+  });
+  // T3 has started the worker, and the board does not know it yet.
+  slipsAfter(`delegate ${taskId}`, script);
+  const started = { taskId, attempt: request.attempt, receipt: child.taskId };
+  const { threadId, environmentId } = child.remoteChild ?? { threadId: child.childThreadId };
+  return edit({ type: "link", ...started, threadId, environmentId });
+}
+
 /** Does one thing that `todo` asks for, the way the guide says, and returns what is left. */
-async function step({ board, call, edit, ask }: Agent, item: Step, script: Script) {
+async function step(agent: Agent, item: Step, script: Script) {
+  const { board, call, edit, ask } = agent;
   const { do: what, taskId, attempt = 1 } = item;
   const now = { taskId, attempt };
   const task = (await board()).board.tasks.find(({ id }: { id: string }) => id === taskId);
@@ -118,16 +191,7 @@ async function step({ board, call, edit, ask }: Agent, item: Step, script: Scrip
         writeFileSync(join(shared(), "asked"), "");
         return ask(taskId!, name, ["Foreman", "Overseer"]);
       }
-      const { request } = await edit({ type: "dispatch", taskId });
-      await call("orchestrator_capabilities", {});
-      const child = await call(request.tool, {
-        ...request.args,
-        target: { providerInstanceId: request.owner, model: "default" },
-      });
-      // T3 has started the worker, and the board does not know it yet.
-      slipsAfter(`delegate ${taskId}`, script);
-      const started = { taskId, attempt: request.attempt, receipt: child.taskId };
-      return edit({ type: "link", ...started, threadId: child.childThreadId });
+      return dispatched(agent, task, script);
     }
     case "report": {
       const { receipt, threadId } = task.progress;
@@ -143,7 +207,15 @@ async function step({ board, call, edit, ask }: Agent, item: Step, script: Scrip
     case "decide": {
       const { sha } = task.progress.made[0];
       const { threadId } = task.progress;
-      const { worktreePath: path, branch } = (await call("t3_thread_read", { threadId })).thread;
+      const away = task.place?.machine;
+      const folder = `${process.cwd()}-${taskId}-${attempt}`;
+      if (away && !existsSync(folder)) {
+        git("fetch", "-q", "origin", away.branch);
+        git("worktree", "add", "-q", "-b", away.branch, folder, "FETCH_HEAD");
+      }
+      const { worktreePath: path, branch } = away
+        ? { worktreePath: folder, branch: away.branch }
+        : (await call("t3_thread_read", { threadId })).thread;
       // Look and check there first. Only what is right comes into the user's checkout.
       if (git("-C", path, "show", "--format=", sha).includes("+wrong"))
         return edit({ type: "redo", ...now, reason: "The file says wrong." });
@@ -159,11 +231,24 @@ async function step({ board, call, edit, ask }: Agent, item: Step, script: Scrip
         git("worktree", "remove", path);
         git("branch", "-d", branch);
       }
+      if (away) git("push", "-q", "origin", "--delete", away.branch);
       return done;
     }
+    case "look-again": {
+      const { scheduledTaskId: receipt } = await call("schedule_task", {
+        clientRequestId: `foreman-look-${item.at}`,
+        schedule: { type: "once", runAt: item.at },
+        bindToCurrentThread: true,
+        prompt: "Look for a machine again. Read the Foreman board and go on.",
+      });
+      return edit({ type: "scheduled", at: item.at, receipt });
+    }
     case "ask":
+      if (task.place?.missing)
+        return ask(taskId!, item.question!, ["Look again", "Leave it out"], `machine-${(await board()).revision}`);
       return ask(taskId!, item.question!, ["Allow", "Do not allow"]);
     case "act":
+      if (task.asked.choice.includes("Look again")) return dispatched(agent, task, script);
       return edit({ type: "drop", taskId, reason: "The user said no." });
     default:
       throw new Error(`Unexpected step ${what}`);
@@ -189,6 +274,19 @@ async function coordinate(servers: StdioServer[], prompt: string, script: Script
         await agent.edit({ type: "answered", taskId: id, requestId, choice: answer.trim() });
         first = await agent.board();
       }
+    const away = first.board.tasks.filter(
+      ({ progress, place }: { progress: { is: string }; place?: { machine?: object } }) =>
+        progress.is === "working" && place?.machine,
+    );
+    const links = away.length ? (await agent.call("t3_environment_links", {})).links : [];
+    for (const { id, attempt, progress, place } of away) {
+      const { environmentId, label } = place.machine;
+      const link = links.find((one: { environmentId: string }) => one.environmentId === environmentId);
+      if (link?.status === "reachable") continue;
+      await agent.call("task_cancel", { taskId: progress.receipt, reason: "Its machine is gone." });
+      await agent.edit({ type: "redo", taskId: id, attempt, reason: `${label} does not answer.` });
+      first = await agent.board();
+    }
     let todo: Step[] = first.todo;
     // T3 may wake the thread for a worker before Foreman has heard that its run is over.
     for (const { id, attempt, progress } of first.board.tasks)
@@ -205,6 +303,9 @@ async function coordinate(servers: StdioServer[], prompt: string, script: Script
       if (how === "forget") knows = false;
       return "That is all for now.";
     }
+    const { shared, tasks } = (await agent.board()).board;
+    if (shared && tasks.every(({ progress }: { progress: { is: string } }) => progress.is === "done"))
+      git("push", "-q", "origin", "--delete", `${shared}/plan`);
     return "Nothing is left to do now.";
   } finally {
     agent.close();
@@ -218,7 +319,13 @@ export async function takeTurn(servers: StdioServer[], prompt: string, script: S
   const [, id, attempt] = /^Foreman task ([\w-]+), attempt (\d+): /m.exec(message) ?? [];
   try {
     if (!id) return await coordinate(servers, prompt, script);
-    return await work(id, Number(attempt), JSON.parse(/^Orders: (.+)$/m.exec(message)![1]!));
+    const orders = JSON.parse(/^Orders: (.+)$/m.exec(message)![1]!);
+    // On another machine, its commands come first and the push comes last.
+    const commands = message.match(/^git .+$/gm) ?? [];
+    follow(commands.slice(0, 2));
+    const answer = await work(id, Number(attempt), orders);
+    follow(commands.slice(2));
+    return answer;
   } catch (error) {
     return String(error);
   }

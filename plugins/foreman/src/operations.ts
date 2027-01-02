@@ -40,6 +40,8 @@ export const change = defineFeatureCommand({
           title: S.String,
           task: S.String,
           isolation: S.optionalKey(S.Literal("worktree")),
+          /** The other machine to start it on. */
+          target: S.optionalKey(S.Struct({ environmentId: S.String })),
         }),
       }),
     ),

@@ -184,7 +184,12 @@ function Page({ scope: { environmentId, projectId }, actions }: PluginPageProps)
 function resourceOf(target: Target, scope: WorkspacePanelProps["scope"]): WorkspaceResource {
   const { environmentId, threadId, projectId } = scope;
   const here = { environmentId, threadId };
-  if (target.kind === "thread") return { ...here, kind: "thread", targetThreadId: target.threadId };
+  if (target.kind === "thread") {
+    const there = target.environmentId;
+    // A T3 Code without this field finds no such thread of its own, and refuses.
+    const elsewhere = there === undefined ? {} : { targetEnvironmentId: there };
+    return { ...here, kind: "thread", targetThreadId: target.threadId, ...elsewhere };
+  }
   if (target.kind === "question")
     return { environmentId, ...target, kind: "runtime-request" };
   const { item } = target;
