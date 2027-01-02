@@ -1,6 +1,7 @@
 import { count, progress, tasksIn, type State, type Survey } from "./board.ts";
 import { isBlocked, isForbidden } from "./lists.ts";
 import type { Board, Task } from "./model.ts";
+import { elsewhere } from "./place.ts";
 
 /*
  * The map's layout, computed and never measured from the page. "Main" is the direction in which work flows,
@@ -541,7 +542,8 @@ function wordsFor(view: Survey, task: Task, { state }: Look) {
     if (text) words.push({ role, text: role === "question" ? text : capital(text), most });
   };
   if (state === "done") return words;
-  if (state !== "todo") add("agent", view.who(task), 2);
+  // The machine comes last, and it has to show on a narrow card too.
+  if (state !== "todo") add("agent", view.who(task), elsewhere(task) ? 3 : 2);
   if (state === "asks") {
     add("question", task.asked?.text ?? "", 5);
     return words;

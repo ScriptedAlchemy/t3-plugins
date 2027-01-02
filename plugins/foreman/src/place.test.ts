@@ -1,6 +1,8 @@
 import { describe, expect, it } from "@rstest/core";
 import { survey } from "./board.ts";
 import { requestFor, standing } from "./coordinator.ts";
+import { board16, fixed } from "./examples.ts";
+import { layoutGraph } from "./graph.ts";
 import { ready, todo } from "./lists.ts";
 import type { Board, Machine } from "./model.ts";
 import { slots } from "./overview.ts";
@@ -196,6 +198,18 @@ describe("a worker elsewhere", () => {
     expect(phone).toContain("big. The task is heavy, and this machine is busy.");
     const home = screenView({ screenId: "map", parameters: {} }, board, noon);
     expect(JSON.stringify(home)).toContain("Ada on big");
+  });
+  it("keeps the machine's name whole on the narrowest card", () => {
+    const at = { environmentId: "u", label: "ubuntu-main", branch: "b", from: { branch: "p", commit: T.sha } };
+    const tasks = board16.tasks.map((one) =>
+      one.id === "replay" ? { ...one, place: { reason: "Busy.", machine: at } } : one,
+    );
+    for (const width of [320, 390, 900, 1100, 1180]) {
+      const graph = layoutGraph(survey({ ...board16, tasks }, noon), { width, measure: fixed });
+      const card = graph.cards.find(({ id }) => id === "replay")!;
+      const words = card.text.find(({ role }) => role === "agent")!;
+      expect(words, `${width} px: ${words.lines.join(" | ")}`).toMatchObject({ cut: false });
+    }
   });
   it("leaves the agents here to other work", () => {
     const both = as(lead, sent, linkTo("big", "a"), dispatchTo("b", rows));
