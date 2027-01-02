@@ -85,3 +85,11 @@ pnpm exec rstest run --config rstest.app.config.ts test/app/foreman.test.ts
 The app test uses a temporary T3 home and an ACP fixture. Through the real T3 MCP bridge, the fixture plans, delegates to children, checks their results and finishes the plan, while each child tries to approve its own work. The tests also cover the panel and page at three sizes and the phone screens' data.
 
 `test/app/foreman-journey.test.ts` says what a plan that runs by itself has to do, one check at a time. This release declares `threadWake`, so these tests need a T3 Code that has it.
+
+To try this checkout's Foreman with real models, start a T3 Code dev server from a T3 Code checkout whose dependencies are installed:
+
+```sh
+node test/app/dev-server.ts ../t3code /tmp/foreman-run foreman
+```
+
+It builds that checkout's plugin API and Foreman against it, installs Foreman into the new home folder and starts T3 Code there. Open the `pairingUrl` that it prints. It never reads or changes your own T3 Code, and the home folder must be new. Ctrl-C stops it.
