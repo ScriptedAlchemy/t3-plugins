@@ -1,40 +1,17 @@
-import type { Board, Task } from "./model.ts";
-import { ready } from "./rules.ts";
+import { asks, blockers, isApproved, isBlocked, isOpen, ready, stopped } from "./lists.ts";
+import type { Artifact, Board, Task, Todo } from "./model.ts";
 
-/** What a person reads on the map, the list and the phone, so a state never has two names. */
+/** All a person has to tell apart. One plain line below a task says the rest. */
 export const looks = {
-  result: { label: "Needs you", tone: "warning", why: "result to check" },
-  unsure: { label: "Needs you", tone: "warning", why: "may not have started" },
+  asks: { label: "Needs you", tone: "warning" },
   working: { label: "Working", tone: "info" },
-  starting: { label: "Starting", tone: "info" },
-  queued: { label: "Queued", tone: "muted" },
-  waiting: { label: "Waiting", tone: "muted" },
+  todo: { label: "To do", tone: "muted" },
   done: { label: "Done", tone: "success" },
 } as const;
 export type State = keyof typeof looks;
-export const states = [
-  "unsure",
-  "result",
-  "working",
-  "starting",
-  "queued",
-  "waiting",
-  "done",
-] as const satisfies readonly State[];
-
+export const states = ["asks", "working", "todo", "done"] as const satisfies readonly State[];
 /** Finished first, so a stage's bar fills from the left. */
-export const progress = [
-  "done",
-  "working",
-  "starting",
-  "result",
-  "unsure",
-  "queued",
-  "waiting",
-] as const satisfies readonly State[];
-
-/** T3 confirms a launch within seconds. Calling it lost any sooner would alarm on every start. */
-const launchGrace = 2 * 60_000;
+export const progress = ["done", "working", "asks", "todo"] as const satisfies readonly State[];
 
 export const tasksIn = (board: Board, waveId: string) =>
   board.tasks.filter((task) => task.waveId === waveId);
@@ -43,221 +20,53 @@ export const findTask = (board: Board, id: string | undefined) =>
 export const findWave = (board: Board, id: string) => board.waves.find((wave) => wave.id === id);
 export const dependents = (board: Board, id: string) =>
   board.tasks.filter((task) => task.needs.includes(id));
-
-/** The unfinished work a task waits for: what it needs, and everything in earlier stages. */
-export function blockers(board: Board, task: Task) {
-  const order = board.waves.map((wave) => wave.id);
-  const position = order.indexOf(task.waveId);
-  const open = board.tasks.filter((other) => other.status !== "accepted" && other.id !== task.id);
-  const needs = open.filter((other) => task.needs.includes(other.id));
-  const earlier = open.filter(
-    (other) => order.indexOf(other.waveId) < position && !needs.includes(other),
-  );
-  return { needs, earlier };
-}
-
-const isBlocked = (board: Board, task: Task) => {
-  const { needs, earlier } = blockers(board, task);
-  return needs.length + earlier.length > 0;
-};
-
-function stateOf(board: Board, task: Task, now: string): State {
-  switch (task.status) {
-    case "accepted":
-      return "done";
-    case "running":
-      return "working";
-    case "review":
-      return "result";
-    case "unconfirmed":
-      return task.since && Date.parse(now) - Date.parse(task.since) < launchGrace
-        ? "starting"
-        : "unsure";
-    case "waiting":
-      return isBlocked(board, task) ? "waiting" : "queued";
-  }
-}
-
-/** How much unfinished work cannot start until this task is accepted. */
-function heldBy(board: Board, task: Task) {
-  const order = board.waves.map((wave) => wave.id);
-  const later = (other: Task) => order.indexOf(other.waveId) > order.indexOf(task.waveId);
-  const seen = new Set<Task>([task]);
-  // A Set visits the members added while it is being walked.
-  for (const current of seen)
-    for (const other of board.tasks)
-      if (other.status !== "accepted" && (other.needs.includes(current.id) || later(other)))
-        seen.add(other);
-  return seen.size - 1;
-}
-
-/** The tasks that stop waiting once this one is accepted. */
-export function unlockedBy(board: Board, task: Task) {
-  const tasks = board.tasks.map((other) =>
-    other.id === task.id ? { ...other, status: "accepted" as const } : other,
-  );
-  const next = { ...board, tasks };
-  return board.tasks.filter(
-    (other) =>
-      other.status === "waiting" &&
-      other.id !== task.id &&
-      isBlocked(board, other) &&
-      !isBlocked(next, other),
-  );
-}
-
-export type Survey = ReturnType<typeof survey>;
-/** Everything the screens say about a board at one moment. */
-export function survey(board: Board, now: string) {
-  const { tasks } = board;
-  const state = new Map(tasks.map((task) => [task.id, stateOf(board, task, now)]));
-  const withState = (...wanted: readonly State[]) =>
-    tasks.filter(({ id }) => wanted.some((one) => state.get(id) === one));
-  const order = board.waves.map((wave) => wave.id);
-  const queued = withState("queued").sort(
-    (a, b) => order.indexOf(a.waveId) - order.indexOf(b.waveId),
-  );
-  const used = tasks.filter(({ status }) => status === "running" || status === "unconfirmed");
-  const free = Math.max(0, board.capacity - used.length);
-  const holds = new Map(tasks.map((task) => [task.id, 0]));
-  const needs = withState("result", "unsure");
-  for (const task of needs) holds.set(task.id, heldBy(board, task));
-  needs.sort((a, b) => (holds.get(b.id) ?? 0) - (holds.get(a.id) ?? 0));
-  const phase = !tasks.length
-    ? "empty"
-    : tasks.every(({ status }) => status === "accepted")
-      ? "done"
-      : tasks.every(({ attempt }) => attempt === 0)
-        ? "planned"
-        : "active";
-  return {
-    board,
-    now,
-    phase,
-    state: (task: Task): State => state.get(task.id) ?? "waiting",
-    withState,
-    /** What waits on a person, with the answer that frees the most work first. */
-    needs,
-    queued,
-    /** What the next Run Foreman starts. */
-    startable: queued.filter((task) => ready(board, task, now)).slice(0, free),
-    free,
-    later: board.at !== null && Date.parse(board.at) > Date.parse(now) ? board.at : null,
-  } as const;
-}
+const isDone = ({ progress: at }: Task) => at.is === "done";
 
 export const count = (amount: number, word: string) =>
   `${amount} ${word}${amount === 1 ? "" : "s"}`;
-const needYou = (amount: number) => `${amount} need${amount === 1 ? "s" : ""} you`;
-
-/** One line that says how the plan stands, and whether it waits for a person. */
-export function statusLine({ board, phase, needs, withState }: Survey) {
-  const total = board.tasks.length;
-  const paused = board.paused ? " · paused" : "";
-  switch (phase) {
-    case "empty":
-      return { text: "No plan yet", need: "" };
-    case "planned":
-      return { text: `${count(total, "task")} planned · nothing started${paused}`, need: "" };
-    case "done":
-      return { text: `All ${total} done`, need: "" };
-    case "active":
-      return {
-        text: `${withState("done").length} of ${total} done${paused}`,
-        need: needs.length ? needYou(needs.length) : "",
-      };
-  }
-}
-
 export function list(names: readonly string[]) {
-  const shown = names.length > 4 ? [...names.slice(0, 2), `${names.length - 2} more`] : names;
+  const shown = names.length > 2 ? [names[0]!, `${names.length - 1} more`] : names;
   return shown.length < 2
     ? (shown[0] ?? "")
     : `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}`;
 }
-const titles = (tasks: readonly Task[]) => list(tasks.map(({ title }) => title));
+const titles = (tasks: readonly Task[]) => list(tasks.map(({ title }) => `“${title}”`));
 
-export function waitingReason(view: Survey, task: Task, starts: (iso: string) => string) {
-  const { needs, earlier } = blockers(view.board, task);
-  if (needs.length) return `Waits for ${titles(needs)}.`;
-  if (earlier.length) {
-    const { waves } = view.board;
-    const stages = waves.filter(({ id }) => earlier.some(({ waveId }) => waveId === id));
-    return `Waits until ${list(stages.map(({ title }) => title))} is done.`;
-  }
-  if (view.board.paused) return "New work is paused.";
-  if (view.later) return `Starts ${starts(view.later)}.`;
-  return view.free
-    ? "An agent can take it now."
-    : `All ${view.board.capacity} agents are busy, so it starts when one reports.`;
+/**
+ * "claude_nas/claude-sonnet-5-6" names the exact agent to start. People read "Sonnet 5.6", as in T3's
+ * model menu.
+ */
+export function agentName(owner: string) {
+  const slug = owner.slice(owner.lastIndexOf("/") + 1).trim() || owner;
+  if (/^gpt-\d/i.test(slug))
+    return slug
+      .replace(/^gpt/i, "GPT")
+      .replace(/-([a-z])/g, (_, letter) => `-${letter.toUpperCase()}`);
+  if (!/^(claude-[a-z]+|gemini|grok|composer)-\d/i.test(slug)) return slug;
+  return slug
+    .replace(/^claude-/i, "")
+    .replace(/-\d{8}$/, "")
+    .replace(/^([a-z]+-\d+)-(\d{1,2})(?=-|\[|$)/i, "$1.$2")
+    .split("-")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
 }
 
-/** What accepting a task does, in words, before anyone presses it. */
-export function acceptEffect(board: Board, task: Task) {
-  const unlocked = unlockedBy(board, task);
-  const waiting = dependents(board, task.id).filter(
-    (other) => other.status === "waiting" && !unlocked.includes(other),
-  ).length;
-  const still = `still ${waiting === 1 ? "waits" : "wait"} for other work.`;
-  if (unlocked.length)
-    return `Unlocks ${titles(unlocked)}.${waiting ? ` ${waiting} more ${still}` : ""}`;
-  if (waiting) return `Marks it done. ${count(waiting, "task")} ${still}`;
-  const open = board.tasks.some(({ id, status }) => id !== task.id && status !== "accepted");
-  return open ? "Marks it done. Nothing waits for it." : "Finishes the plan.";
-}
-
-export interface Receipt {
-  readonly title: string;
-  readonly text: string;
-}
-/** What an answer did, for the line that replaces the question. */
-export function receiptFor(board: Board, task: Task, accepted: boolean): Receipt {
-  if (!accepted)
-    return {
-      title: "Sent back.",
-      text: `${task.owner} gets your reason when Foreman runs next.`,
-    };
-  const unlocked = unlockedBy(board, task);
-  const last = board.tasks.every(({ id, status }) => id === task.id || status === "accepted");
-  return {
-    title: "Accepted.",
-    text: unlocked.length
-      ? `${titles(unlocked)} ${unlocked.length === 1 ? "is" : "are"} queued now.`
-      : last
-        ? "That was the last one."
-        : "Nothing else was waiting only for this.",
-  };
-}
-
-/** Who answered, in the records. Agents read it there. */
-const person = "The user";
-const noReason = "Accepted without a note.";
-/** The same answer from the map and from a phone screen. */
-export const verdict = (task: Task, accepted: boolean, reason: string) =>
-  ({
-    type: "verify",
-    taskId: task.id,
-    attempt: task.attempt,
-    reviewer: person,
-    decision: accepted ? "accept" : "reject",
-    reason: reason.trim() || noReason,
-  }) as const;
-
-/** Why an earlier attempt came back, while the task has no newer answer. */
-export const sentBack = ({ status, verdict: last }: Task) =>
-  status !== "accepted" && last?.decision === "reject" ? last : undefined;
-
-export const matches = (view: Survey, task: Task, query: string) =>
-  [task.id, task.title, task.owner, looks[view.state(task)].label]
-    .join(" ")
-    .toLowerCase()
-    .includes(query.trim().toLowerCase());
-
-/** Everything accepted work left behind. */
-export const madeBy = (board: Board) =>
-  board.tasks.flatMap((task) =>
-    task.status === "accepted" ? (task.made ?? []).map((item) => ({ item, task })) : [],
+/** Every agent in the plan with its name. Two that read the same also say where they run. */
+function nameAgents(board: Board) {
+  const owners = [...new Set(board.tasks.map(({ owner }) => owner))];
+  const short = owners.map(agentName);
+  return new Map(
+    owners.map((owner, index) => {
+      const name = short[index]!;
+      const shared = short.filter((other) => other === name).length > 1;
+      return [
+        owner,
+        shared ? `${name} (${owner.slice(0, owner.lastIndexOf("/")) || owner})` : name,
+      ];
+    }),
   );
+}
 
 export function ago(iso: string, now: string) {
   const minutes = Math.round((Date.parse(now) - Date.parse(iso)) / 60_000);
@@ -268,7 +77,6 @@ export function ago(iso: string, now: string) {
     ? `${Math.round(minutes / 60)}h ago`
     : `${Math.round(minutes / 1440)}d ago`;
 }
-
 export function clock(iso: string, now: string) {
   const date = new Date(iso);
   if (Number.isNaN(date.valueOf())) return iso;
@@ -279,3 +87,167 @@ export function clock(iso: string, now: string) {
     minute: "2-digit",
   });
 }
+
+/** That a result came back stays visible, also once the next one is accepted. */
+const cameBack = ({ sentBack }: Task) =>
+  sentBack ? `came back ${sentBack.times === 1 ? "once" : `${sentBack.times} times`}` : "";
+
+/** What is true about a task beyond its state, in one short line. Empty when there is nothing to add. */
+function standingOf(board: Board, task: Task, now: string, free: boolean, time: typeof clock): string {
+  const { progress: at, since } = task;
+  if (isOpen(task) && at.is !== "done") return "question";
+  switch (at.is) {
+    case "done":
+      return "";
+    case "starting":
+      return "starting";
+    case "working":
+      if (at.ended) return "finished, to be checked";
+      return since ? ago(since, now) : "";
+    case "reported": {
+      const { needs } = blockers(board, task);
+      if (needs.length) return `checked again after ${titles(needs)}`;
+      return isApproved(task) ? "accepted, being brought in" : "being checked";
+    }
+    case "todo": {
+      const { needs, earlier } = blockers(board, task);
+      if (needs.length) return `waits for ${titles(needs)}`;
+      if (earlier.length) {
+        const waves = board.waves.filter(({ id }) => earlier.some(({ waveId }) => waveId === id));
+        return `waits until ${list(waves.map(({ title }) => `“${title}”`))} is done`;
+      }
+      if (!board.going) return "";
+      if (board.paused) return "new work is paused";
+      if (board.planning) return "starts when the plan is complete";
+      if (task.outside && !task.allowed) return "needs your permission";
+      if (board.at !== null && Date.parse(board.at) > Date.parse(now))
+        return `starts ${time(board.at, now)}`;
+      return free ? "starts next" : "starts when an agent is free";
+    }
+  }
+}
+
+export type Survey = ReturnType<typeof survey>;
+/** Everything the screens say about a board at one moment, from what is left and what is asked. */
+export function survey(board: Board, now: string, time = clock) {
+  const { tasks } = board;
+  const waiting = asks(board, now);
+  const questions = waiting.flatMap((ask) => (ask.is === "stopped" ? [] : [ask.task]));
+  const left: readonly Todo[] = stopped(board, now);
+  const next = ready(board, now);
+  const phase = left.length
+    ? "stopped"
+    : board.planning && !board.going
+      ? "planning"
+      : !tasks.length
+        ? "empty"
+        : tasks.every(isDone) && !board.planning
+          ? "done"
+          : board.going
+            ? "running"
+            : // The thread that wrote the plan is still at it, and may say more about it.
+              board.coordinator && !board.coordinator.ended
+              ? "planning"
+              : "ready";
+  const state = (task: Task): State => {
+    if (isDone(task)) return "done";
+    if (questions.includes(task)) return "asks";
+    return task.progress.is === "todo" || isBlocked(board, task) ? "todo" : "working";
+  };
+  const names = nameAgents(board);
+  const name = ({ owner }: Task) => names.get(owner) ?? owner;
+  const detail = (task: Task) =>
+    [standingOf(board, task, now, next.includes(task), time), cameBack(task)]
+      .filter(Boolean)
+      .join(" · ");
+  return {
+    board,
+    now,
+    phase,
+    state,
+    detail,
+    /** The same with the reason why it came back, where there is room for more than one line. */
+    story: (task: Task) =>
+      detail(task) + (task.sentBack ? `: “${task.sentBack.reason}”` : ""),
+    withState: (one: State) => tasks.filter((task) => state(task) === one),
+    /** Questions for the person, the one that frees the most work first. */
+    questions,
+    /** What is left although nobody is at it. */
+    left,
+    /** How many things need the person. */
+    needs: waiting.length,
+    /** What could start now. */
+    next,
+    name,
+    /** The same, or nothing when one agent does everything and the name tells no tasks apart. */
+    who: (task: Task) => (names.size > 1 ? name(task) : ""),
+    agents: [...names.values()],
+  } as const;
+}
+
+/** One line that says how the plan stands, and whether it waits for a person. */
+export function statusLine({ board, phase, questions, left, withState }: Survey) {
+  const { tasks } = board;
+  const total = tasks.length;
+  const finished = `${withState("done").length} of ${total} done`;
+  const paused = board.paused ? " · paused" : "";
+  const some = questions.length;
+  const need = [left.length && "stopped", some && `${some} need${some === 1 ? "s" : ""} you`]
+    .filter(Boolean)
+    .join(" · ");
+  switch (phase) {
+    case "empty":
+      return { text: "No plan yet", need };
+    case "planning":
+      return { text: total ? `${count(total, "task")} so far` : "Making a plan", need };
+    case "ready":
+      return {
+        text: tasks.some(({ attempt }) => attempt > 0)
+          ? `${finished} · waits for your go${paused}`
+          : `${count(total, "task")} · not started${paused}`,
+        need,
+      };
+    case "done":
+      return { text: `All ${total} done`, need };
+    default:
+      return { text: finished + paused, need };
+  }
+}
+
+/** Why nobody is at it, in one plain line. */
+export function stopReason({ coordinator, going }: Board) {
+  if (coordinator?.stopped) return "You stopped it.";
+  return going ? "Three turns in a row changed nothing." : "The thread ended its turn.";
+}
+
+/** What doing a task again means for what was built on it. */
+export function redoEffect(board: Board, task: Task) {
+  const built = new Set([task.id]);
+  // A Set visits the members added while it is being walked.
+  for (const id of built) for (const other of dependents(board, id)) built.add(other.id);
+  const again = board.tasks.filter(
+    (other) => other !== task && isDone(other) && built.has(other.id),
+  );
+  return `An agent does it again with your reason.${again.length ? ` ${titles(again)} ${again.length === 1 ? "is" : "are"} checked again after that.` : ""}`;
+}
+
+/** Who decided on a result, and who else looked. */
+export function decidedBy({ decision }: Task) {
+  if (!decision) return "";
+  const who = decision.by === "user" ? "You" : "The coordinator";
+  return decision.checkedBy ? `${who}, after ${agentName(decision.checkedBy)} looked at it` : who;
+}
+
+export const matches = (view: Survey, task: Task, query: string) =>
+  [task.id, task.title, task.owner, view.name(task), looks[view.state(task)].label]
+    .join(" ")
+    .toLowerCase()
+    .includes(query.trim().toLowerCase());
+
+/** A commit's name as Git shortens it. */
+export const shortSha = ({ sha }: { readonly sha: string }) => sha.slice(0, 7);
+/** Everything that finished work left behind. */
+export const madeBy = (board: Board) =>
+  board.tasks.flatMap((task): { item: Artifact; task: Task }[] =>
+    task.progress.is === "done" ? (task.progress.made ?? []).map((item) => ({ item, task })) : [],
+  );

@@ -8,24 +8,22 @@ import type {
   PluginScreenView,
 } from "t3_api/feature";
 import {
-  acceptEffect,
   count,
+  decidedBy,
   dependents,
   findTask,
   findWave,
   looks,
   madeBy,
-  receiptFor,
-  sentBack,
+  redoEffect,
+  shortSha,
   statusLine,
+  stopReason,
   survey,
   tasksIn,
-  verdict,
-  waitingReason,
   type State,
   type Survey,
 } from "./board.ts";
-import { runTitle } from "./coordinator.ts";
 import { Action, type Artifact, type Board, type Task } from "./model.ts";
 import { act, domain, screens } from "./release.ts";
 
@@ -89,91 +87,87 @@ const group = (title: string, items: readonly PluginScreenItem[], footer?: strin
   items.length ? [{ title, items: [...items], ...(footer && { footer }) }] : [];
 
 const signs = {
-  result: { icon: "message", status: "warning" },
-  unsure: { icon: "warning", status: "warning" },
+  asks: { icon: "message", status: "warning" },
   working: { icon: "activity", status: "active" },
-  starting: { icon: "activity", status: "active" },
-  queued: { icon: "clock", status: "neutral" },
-  waiting: { icon: "clock", status: "neutral" },
+  todo: { icon: "clock", status: "neutral" },
   done: { icon: "check", status: "positive" },
 } as const satisfies Readonly<Record<State, PluginScreenPresentation>>;
 
-const since = (view: Survey, task: Task) => (task.since ? distance(task.since, view.now) : "");
-
 function row(view: Survey, task: Task, badge = true): Link {
   const state = view.state(task);
-  const look = looks[state];
+  const more = [view.who(task), view.story(task)].filter(Boolean).join(" · ");
   return link(
     task.title,
     screens.task,
     { task: task.id },
     {
       ...signs[state],
-      ...(badge && { badge: look.label }),
-      detail: clip(
-        [task.owner, "why" in look ? look.why : since(view, task)].filter(Boolean).join(" · "),
-        300,
-      ),
+      ...(badge && { badge: looks[state].label }),
+      ...((more || !badge) && { detail: clip(more || looks[state].label, 300) }),
     },
   );
 }
 
-/** Only a message in a thread can start an agent, so the phone says where to send one. */
-const runFooter = (view: Survey) =>
-  view.startable.length && !view.board.paused
-    ? `${count(view.startable.length, "task")} can start now. In a thread, choose ${runTitle} from the + menu.`
-    : undefined;
-
-const filters = {
-  needs: ["Needs you", ["result", "unsure"]],
-  running: ["Running", ["working", "starting"]],
-  queued: ["Queued", ["queued"]],
-} as const satisfies Readonly<Record<string, readonly [string, readonly State[]]>>;
-const filterOf = (id: string) =>
-  Object.hasOwn(filters, id) ? filters[id as keyof typeof filters] : undefined;
+const filters = ["asks", "working", "todo"] as const;
+const isFilter = (id: string): id is (typeof filters)[number] => filters.some((one) => one === id);
 /** What needs a person keeps the order the map uses. */
-const filtered = (view: Survey, id: keyof typeof filters) =>
-  id === "needs" ? view.needs : view.withState(...filters[id][1]);
+const filtered = (view: Survey, id: (typeof filters)[number]) =>
+  id === "asks" ? view.questions : view.withState(id);
+
+/** The one press that gets a plan going, or going again. */
+const go = ({ board, phase }: Survey): PluginScreenItem[] =>
+  board.coordinator && (phase === "ready" || phase === "stopped")
+    ? [command(phase === "ready" ? "Start the plan" : "Continue", { do: "start" })]
+    : [];
 
 function home(view: Survey): PluginScreenView {
-  const { board, now, phase, later } = view;
-  if (phase === "empty")
+  const { board, now, phase } = view;
+  if (!board.tasks.length) {
+    const planning = phase === "planning";
     return {
       sections: [
         {
           items: [
-            say("No plan yet", {
-              icon: "branch",
-              status: "neutral",
-              detail:
-                "Say what you want done in a thread. Choose Plan with Foreman from the + menu there. Nothing starts until you say so.",
+            say(planning ? "Making a plan" : "No plan yet", {
+              icon: planning ? "activity" : "branch",
+              status: planning ? "active" : "neutral",
+              detail: planning
+                ? "Tasks appear here as the agent adds them. Nothing starts until you say so."
+                : "Say what you want done in a thread. Choose Plan with Foreman from the + menu there. Nothing starts until you say so.",
             }),
           ],
         },
       ],
     };
-  const { text: progress, need } = statusLine(view);
-  const shown = (id: keyof typeof filters, footer?: string) => {
+  }
+  const { text: how, need } = statusLine(view);
+  const notes: Partial<Record<typeof phase, string>> = {
+    planning: "A plan is being made. You can start once it is complete.",
+    ready: "The plan is ready.",
+    stopped: stopReason(board),
+    running: view.needs ? "" : "Nothing waits on you.",
+  };
+  const note = board.going && board.planning ? "The plan is being changed." : notes[phase];
+  const shown = (id: (typeof filters)[number]) => {
     const tasks = filtered(view, id);
-    return group(
-      filters[id][0],
-      [
-        ...tasks.slice(0, preview).map((task) => row(view, task, false)),
-        ...(tasks.length > preview
-          ? [
-              link(
-                `Show all ${tasks.length}`,
-                screens.tasks,
-                { show: id },
-                { icon: "group", status: "neutral" },
-              ),
-            ]
-          : []),
-      ],
-      footer,
-    );
+    return group(looks[id].label, [
+      ...tasks
+        .slice(0, preview)
+        .map((task) => (id === "asks" ? question(task) : row(view, task, false))),
+      ...(tasks.length > preview
+        ? [
+            link(
+              `Show all ${tasks.length}`,
+              screens.tasks,
+              { show: id },
+              { icon: "group", status: "neutral" },
+            ),
+          ]
+        : []),
+    ]);
   };
   const done = phase === "done";
+  const later = board.at !== null && Date.parse(board.at) > Date.parse(now) ? board.at : null;
   return {
     sections: [
       {
@@ -181,44 +175,49 @@ function home(view: Survey): PluginScreenView {
           say(board.title, {
             icon: done ? "check" : "branch",
             status: done ? "positive" : need ? "warning" : "active",
-            detail: [progress, need].filter(Boolean).join(" · "),
+            detail: [how, need].filter(Boolean).join(" · "),
           }),
+          ...go(view),
         ],
-        ...(phase === "active" &&
-          !view.needs.length && { footer: "Nothing here waits on you right now." }),
+        ...(note && { footer: note }),
       },
-      ...shown("needs"),
-      ...shown("running"),
-      ...shown("queued", runFooter(view)),
+      ...filters.flatMap(shown),
       ...group(
         "Stages",
         board.waves.map((wave, index) => {
           const tasks = tasksIn(board, wave.id);
-          const finished = tasks.filter(({ status }) => status === "accepted").length;
+          const finished = tasks.filter((task) => view.state(task) === "done").length;
+          const all = tasks.length > 0 && finished === tasks.length;
           return link(
             wave.title,
             screens.tasks,
             { stage: wave.id },
             {
-              icon: tasks.length > 0 && finished === tasks.length ? "check" : "group",
-              status: tasks.length > 0 && finished === tasks.length ? "positive" : "neutral",
+              icon: all ? "check" : "group",
+              status: all ? "positive" : "neutral",
               detail: `Stage ${index + 1} · ${finished} of ${tasks.length} done`,
             },
           );
         }),
       ),
       ...(done
-        ? group(
-            "What was made",
-            madeBy(board)
-              .slice(0, 50)
-              .map(({ item, task }) => made(item, task)),
-          )
+        ? [
+            ...group(
+              "What was made",
+              madeBy(board)
+                .slice(0, 50)
+                .map(({ item, task }) => made(view, item, task)),
+            ),
+            ...group(
+              "Came back",
+              board.tasks.filter(({ sentBack }) => sentBack).map((task) => row(view, task, false)),
+            ),
+          ]
         : [
             {
               items: [
                 link(
-                  "Starting work",
+                  "Options",
                   screens.pace,
                   {},
                   {
@@ -238,31 +237,32 @@ function home(view: Survey): PluginScreenView {
   };
 }
 
-function made(item: Artifact, task: Task): PluginScreenItem {
+function made(view: Survey, item: Artifact, task: Task): PluginScreenItem {
   const [title, detail] =
     item.kind === "pull-request"
       ? [`Pull request #${item.number}`, item.url]
-      : item.kind === "file"
-        ? [item.path.split(/[\\/]/).at(-1) || item.path, item.path]
-        : [item.title, item.url];
+      : item.kind === "commit"
+        ? [item.title, shortSha(item)]
+        : item.kind === "file"
+          ? [item.path.split(/[\\/]/).at(-1) || item.path, item.path]
+          : [item.title, item.url];
   return say(clip(title, 200), {
     icon: item.kind === "file" ? "group" : "branch",
     status: "neutral",
-    detail: clip(`${task.owner} · ${detail}`, 500),
+    detail: clip([view.who(task), detail].filter(Boolean).join(" · "), 500),
   });
 }
 
 function taskList(view: Survey, parameters: PluginScreenParameters): PluginScreenView | string {
   const wave = findWave(view.board, text(parameters, "stage"));
   const show = text(parameters, "show");
-  const filter = filterOf(show);
-  if (!wave && !filter) return "This stage is no longer in the plan.";
-  const tasks = wave ? tasksIn(view.board, wave.id) : filtered(view, show as keyof typeof filters);
+  if (!wave && !isFilter(show)) return "This stage is no longer in the plan.";
+  const tasks = wave ? tasksIn(view.board, wave.id) : isFilter(show) ? filtered(view, show) : [];
   const last = Math.max(0, Math.ceil(tasks.length / pageSize) - 1);
   const page = Math.min(whole(text(parameters, "page")), last);
   const left = tasks.length - (page + 1) * pageSize;
   return {
-    title: clip(wave?.title ?? filter?.[0] ?? "Tasks", 120),
+    title: clip(wave?.title ?? (isFilter(show) ? looks[show].label : "Tasks"), 120),
     sections: [
       {
         items: [
@@ -286,87 +286,42 @@ function taskList(view: Survey, parameters: PluginScreenParameters): PluginScree
   };
 }
 
-function taskDetail(view: Survey, task: Task): PluginScreenView {
-  const { board, now } = view;
-  const state = view.state(task);
-  const look = looks[state];
-  const returned = sentBack(task);
-  const others = view.needs.filter(({ id }) => id !== task.id);
-  const needs = board.tasks.filter(({ id }) => task.needs.includes(id));
-  const ask = (): Section[] => {
-    switch (state) {
-      case "result":
-        return [
-          {
-            title: "Accept it?",
-            items: [
-              // T3 draws every button alike, so one answer to pick beats two that are easy to mix up.
-              {
-                kind: "choice",
-                id: "answer",
-                label: "Answer",
-                value: "",
-                options: [
-                  { value: "", label: "Choose" },
-                  { value: "accept", label: "Accept" },
-                  { value: "reject", label: "Send back" },
-                ],
-              },
-              {
-                kind: "text-input",
-                id: "reason",
-                label: "Reason",
-                value: "",
-                placeholder: "Needed to send it back",
-              },
-              command("Confirm", {
-                do: "answer",
-                task: task.id,
-                attempt: String(task.attempt),
-              }),
-            ],
-            footer: `Accept: ${acceptEffect(board, task)} Send back: ${task.owner} gets your reason with the next attempt.`,
-          },
-        ];
-      case "unsure":
-        return [
-          {
-            items: [
-              say(
-                task.claim
-                  ? `T3 never confirmed that ${task.owner} started, so the agent may or may not be working.`
-                  : `A place is held for ${task.owner}, but nobody has started the agent.`,
-              ),
-            ],
-            footer: `Choose ${runTitle} from the + menu in a thread to check.`,
-          },
-        ];
-      case "queued":
-      case "waiting":
-        return [
-          {
-            items: [say(waitingReason(view, task, (iso) => distance(iso, now)))],
-            ...(state === "queued" &&
-              view.startable.includes(task) && { footer: runFooter(view)! }),
-          },
-        ];
-      default:
-        return [];
-    }
+const words = (title: string, content: string | undefined): Section[] =>
+  content ? [{ title, items: [{ kind: "text", text: content }] }] : [];
+const note = (label: string, placeholder: string): PluginScreenItem => ({
+  ...{ kind: "text-input", id: "note", label, value: "", placeholder },
+});
+
+/**
+ * An open question in one line. It opens T3's own card. A T3 Code that cannot do that follows the link to
+ * the task, which says where to answer.
+ */
+function question(task: Task): Link {
+  const { text, threadId, requestId } = task.asked!;
+  const detail = clip(`About “${task.title}”. Answer it in the chat.`, 300);
+  return {
+    ...link(text, screens.task, { task: task.id }, { ...signs.asks, detail }),
+    request: { threadId, requestId } as NonNullable<Link["request"]>,
   };
+}
+
+function taskDetail(view: Survey, task: Task): PluginScreenView {
+  const { board } = view;
+  const state = view.state(task);
+  const { progress, decision } = task;
+  const result = progress.is === "reported" || progress.is === "done" ? progress : undefined;
+  const done = progress.is === "done" ? decision : undefined;
+  const { asked } = task;
+  const needs = board.tasks.filter(({ id }) => task.needs.includes(id));
   return {
     sections: [
       {
         items: [
           say(task.title, {
             ...signs[state],
-            badge: look.label,
+            badge: looks[state].label,
             detail: clip(
-              [
-                task.owner,
-                findWave(board, task.waveId)?.title,
-                "why" in look ? look.why : since(view, task),
-              ]
+              [view.detail(task), view.name(task), findWave(board, task.waveId)?.title]
                 .filter(Boolean)
                 .join(" · "),
               300,
@@ -374,21 +329,20 @@ function taskDetail(view: Survey, task: Task): PluginScreenView {
           }),
         ],
       },
-      ...(task.evidence ? group("Result", [{ kind: "text", text: task.evidence }]) : []),
-      ...ask(),
+      ...group("Needs you", state === "asks" ? [question(task)] : []),
+      ...words(done ? "Result" : "What the worker reports", result?.evidence),
+      ...words("What was checked", done?.checked),
+      ...words("Not tested", done?.untested),
+      ...words("Accepted by", done && decidedBy(task)),
+      ...words("You answered", asked?.choice && `${asked.text}\n${asked.choice}`),
       ...group(
-        "Backed by",
-        (task.made ?? []).map((item) => made(item, task)),
+        "Made",
+        (result?.made ?? []).map((item) => made(view, item, task)),
       ),
-      ...(returned
-        ? group("Sent back", [
-            say(clip(returned.reason, 500), {
-              icon: "refresh",
-              status: "warning",
-              detail: distance(returned.at, now),
-            }),
-          ])
-        : []),
+      ...words(
+        task.sentBack?.times === 1 ? "Came back once" : `Came back ${task.sentBack?.times} times`,
+        task.sentBack?.reason,
+      ),
       ...group(
         "Needs",
         needs.map((need) => row(view, need)),
@@ -399,11 +353,21 @@ function taskDetail(view: Survey, task: Task): PluginScreenView {
           .slice(0, pageSize)
           .map((next) => row(view, next)),
       ),
-      ...(state === "done"
-        ? group(
-            "Needs you next",
-            others.slice(0, preview).map((next) => row(view, next, false)),
-          )
+      ...(result && state !== "asks"
+        ? [
+            {
+              title: "Not right?",
+              items: [
+                note("Reason", "What has to change"),
+                command("Do it again", {
+                  do: "redo",
+                  task: task.id,
+                  attempt: String(task.attempt),
+                }),
+              ],
+              footer: clip(redoEffect(board, task), 500),
+            },
+          ]
         : []),
       ...group("Brief", [{ kind: "text", text: task.brief }]),
     ],
@@ -412,12 +376,13 @@ function taskDetail(view: Survey, task: Task): PluginScreenView {
 
 const delays = { 30: "30 minutes", 60: "1 hour", 180: "3 hours", 480: "8 hours", 1440: "1 day" };
 
-function pace({ board, now, later }: Survey): PluginScreenView {
+function pace({ board, now }: Survey): PluginScreenView {
   const times = Object.entries(delays).map(([value, label]) => ({ value, label: `In ${label}` }));
   const sizes = Array.from({ length: 32 }, (_, index) => ({
     value: String(index + 1),
     label: count(index + 1, "agent"),
   }));
+  const later = board.at !== null && Date.parse(board.at) > Date.parse(now) ? board.at : null;
   return {
     sections: [
       {
@@ -446,6 +411,22 @@ function pace({ board, now, later }: Survey): PluginScreenView {
         ],
       },
       {
+        title: "Checks",
+        items: [
+          say(board.reviews ? "You check every result" : "Foreman checks the results", {
+            icon: "check",
+            status: "neutral",
+            detail: board.reviews
+              ? "Each one waits for you."
+              : "You are asked only what it cannot settle.",
+          }),
+          command(board.reviews ? "Let Foreman check" : "Check them myself", {
+            do: "reviews",
+            by: board.reviews ? "coordinator" : "user",
+          }),
+        ],
+      },
+      {
         title: "Start later",
         items: [
           ...(later
@@ -454,8 +435,8 @@ function pace({ board, now, later }: Survey): PluginScreenView {
                   icon: "clock",
                   status: board.scheduleReceipt ? "positive" : "warning",
                   detail: board.scheduleReceipt
-                    ? "T3 wakes Foreman then"
-                    : `T3 has no wake-up for it yet. ${runTitle} in a thread sets one.`,
+                    ? "T3 wakes the thread then."
+                    : "T3 has no wake-up for it yet.",
                 }),
                 command("Clear start time", { do: "clear" }),
               ]
@@ -469,7 +450,6 @@ function pace({ board, now, later }: Survey): PluginScreenView {
           },
           command("Set start time", { do: "delay" }),
         ],
-        footer: "Queued work waits until then.",
       },
     ],
   };
@@ -481,7 +461,8 @@ export function screenView(
   board: Board,
   now: string,
 ): PluginScreenView | string {
-  const view = survey(board, now);
+  // The server does not know the phone's time zone, so it names a distance instead of a clock time.
+  const view = survey(board, now, distance);
   switch (screenId) {
     case screens.home:
       return home(view);
@@ -499,6 +480,7 @@ export function screenView(
 }
 
 const isAction = S.is(Action);
+const goesOn = "Foreman goes on by itself.";
 
 /** Turns a screen's entries into the actions the map and agents use, so one set of rules decides. */
 export function screenActions(
@@ -513,21 +495,22 @@ export function screenActions(
       : Result.fail("That entry is too long or out of range. Change it and try again.");
 
   switch (field("do")) {
-    case "answer": {
+    case "redo": {
       const task = findTask(board, field("task"));
       if (!task || String(task.attempt) !== field("attempt"))
-        return Result.fail("This result is no longer waiting. Go back and open the task again.");
-      const answer = field("answer");
-      if (answer !== "accept" && answer !== "reject")
-        return Result.fail("Choose Accept or Send back first.");
-      const accepted = answer === "accept";
-      if (!accepted && !field("reason")) return Result.fail("Write what has to change first.");
-      const receipt = receiptFor(board, task, accepted);
-      return change(
-        clip(`${receipt.title} ${receipt.text}`, 300),
-        verdict(task, accepted, field("reason")),
-      );
+        return Result.fail("This task has changed. Go back and open it again.");
+      if (!field("note")) return Result.fail("Write what has to change first.");
+      return change(`It goes back. ${goesOn}`, {
+        ...{ type: "redo", taskId: task.id, attempt: task.attempt, reason: field("note") },
+      });
     }
+    case "start":
+      return change(goesOn, { type: "start", threadId: board.coordinator?.threadId });
+    case "reviews":
+      return change(
+        field("by") === "user" ? "You check every result." : "Foreman checks the results.",
+        { type: "reviews", by: field("by") },
+      );
     case "capacity":
       return change("Saved.", {
         type: "configure",
@@ -537,14 +520,14 @@ export function screenActions(
     case "pause":
       return change("New work is paused.", { type: "pause", paused: true });
     case "resume":
-      return change("New work can start again.", { type: "pause", paused: false });
+      return change(`New work can start again. ${goesOn}`, { type: "pause", paused: false });
     case "clear":
       return change("Start time cleared.", { type: "schedule", at: null });
     case "delay": {
       const minutes = whole(field("delay"));
       if (!Object.hasOwn(delays, minutes)) return Result.fail("Choose a start time.");
       const at = new Date(Date.parse(now) + minutes * 60_000).toISOString();
-      return change(`Start time set. ${runTitle} in a thread sets the wake-up.`, {
+      return change(`Start time set. ${goesOn}`, {
         type: "schedule",
         at,
       });

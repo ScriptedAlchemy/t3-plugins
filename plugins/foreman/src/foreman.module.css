@@ -179,8 +179,8 @@
   white-space: nowrap;
 }
 
-.head > .button {
-  margin-left: auto;
+.head .status {
+  flex: 1 1 0px;
 }
 
 .frame {
@@ -201,11 +201,6 @@
   justify-content: space-between;
   padding: 0.375rem 0.5rem;
   border-bottom: 1px solid var(--line);
-}
-
-.toolbar[data-end] {
-  border-top: 1px solid var(--line);
-  border-bottom: 0;
 }
 
 .status {
@@ -231,10 +226,41 @@
   background: var(--card);
 }
 
-.root[data-layout="stacked"] .detail,
+/* A small plan takes only the room it needs, and the details get the rest. `height` is no height here:
+   it caps how far a large map must give way, because a flex item never shrinks below the smaller of the
+   two. */
+.root[data-layout="stacked"] .main {
+  flex: 0 1000 content;
+  height: 42dvh;
+  min-height: auto;
+}
+
+.root[data-layout="stacked"] :is(.frame, .map, .list) {
+  flex: 1 1 auto;
+}
+
+.root[data-layout="stacked"] .detail {
+  flex: 1 1 auto;
+}
+
 .root[data-layout="phone"] .detail {
   flex: 0 1 auto;
   max-height: 52dvh;
+}
+
+/* On a phone, one task can take the whole screen: a result is read before it is answered. */
+.root[data-cover] .main {
+  display: none;
+}
+
+.root[data-layout="phone"][data-cover] .detail {
+  flex: 1 1 0px;
+  max-height: none;
+}
+
+/* The buttons stay right below what they are about, even in a tall panel. */
+.root:not([data-cover]) .detailBody {
+  flex: 0 1 auto;
 }
 
 .root[data-layout="wide"] .detail {
@@ -400,30 +426,6 @@
   font-size: var(--small);
 }
 
-.legend {
-  display: flex;
-  flex: 1 1 0px;
-  flex-wrap: wrap;
-  gap: 2px 0.625rem;
-  min-width: 0;
-  color: var(--muted-foreground);
-  font-size: var(--tiny);
-}
-
-.legend span {
-  display: inline-flex;
-  gap: 0.25rem;
-  align-items: center;
-  white-space: nowrap;
-}
-
-.legend .icon {
-  width: 0.75rem;
-  height: 0.75rem;
-  color: var(--tone);
-  animation: none;
-}
-
 /* ---------- map ---------- */
 
 .map {
@@ -485,8 +487,9 @@
 
 .canvas[data-beside="true"] .stage {
   display: grid;
-  grid-template-columns: 7.25rem minmax(0, 1fr);
+  grid-template-columns: minmax(9.5rem, 1fr) minmax(0, 2.5fr);
   column-gap: 1.625rem;
+  max-width: 54rem;
   align-items: start;
 }
 
@@ -494,7 +497,6 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.375rem;
-  max-width: 30rem;
 }
 
 .canvas[data-beside="false"] .rows {
@@ -520,11 +522,14 @@
 }
 
 .stageHead b {
+  display: -webkit-box;
   overflow: hidden;
   font-weight: 600;
   font-size: var(--small);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
 .stageHead small {
@@ -564,7 +569,7 @@
   background: var(--tone);
 }
 
-.bar i:is([data-state="queued"], [data-state="waiting"]) {
+.bar i[data-state="todo"] {
   background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
 
@@ -595,13 +600,15 @@
   font-weight: 600;
 }
 
+/* What a task waits for, or why it came back, is read here. Only a long reason is cut. */
 .nodeRow small {
-  display: block;
+  display: -webkit-box;
   overflow: hidden;
   color: var(--muted-foreground);
   font-size: var(--tiny);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
 .warn {
@@ -621,11 +628,6 @@
 .warn .icon {
   width: 0.75rem;
   height: 0.75rem;
-}
-
-.node[data-state="unsure"] {
-  border-color: color-mix(in srgb, var(--warning) 60%, var(--border));
-  border-style: dashed;
 }
 
 .node[data-related] {
@@ -758,6 +760,10 @@
   font-weight: 500;
 }
 
+.detailTop > span:last-child {
+  margin-right: 0.5rem;
+}
+
 .detailTop > .button:first-child {
   margin-left: -0.5rem;
 }
@@ -791,11 +797,6 @@
   color: var(--muted-foreground);
 }
 
-.question {
-  margin-top: 0.75rem;
-  font-weight: 500;
-}
-
 .detailBody h3 {
   margin-top: 0.75rem;
   color: var(--muted-foreground);
@@ -819,6 +820,43 @@
 .note b {
   color: var(--foreground);
   font-weight: 500;
+}
+
+/* One line about what goes on, with its sign in front. */
+.say {
+  margin-top: 0.625rem;
+  color: var(--muted-foreground);
+  font-size: var(--small);
+  overflow-wrap: anywhere;
+}
+
+.say:has(> .icon) {
+  display: flex;
+  gap: 0.375rem;
+  align-items: flex-start;
+}
+
+.say > .icon {
+  margin-top: 0.125rem;
+}
+
+.say b {
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+.foot .say {
+  margin-top: 0;
+}
+
+.untested {
+  margin-top: 0.5rem;
+  font-size: var(--small);
+  overflow-wrap: anywhere;
+}
+
+.untested p {
+  margin-top: 0.25rem;
 }
 
 .facts {
@@ -917,45 +955,6 @@ span.link {
   background: var(--card);
 }
 
-.cards {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem;
-}
-
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 0.5rem 0.625rem;
-  border: 1px solid var(--line);
-  border-radius: var(--large);
-  background: var(--card);
-}
-
-@media (hover: hover) {
-  .card:hover:not(:disabled, [aria-pressed="true"]) {
-    background: var(--accent, var(--muted));
-  }
-}
-
-.card b {
-  font-weight: 500;
-}
-
-.card small {
-  color: var(--muted-foreground);
-  font-size: var(--small);
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-
-.card[aria-pressed="true"] {
-  border-color: var(--primary);
-  background: color-mix(in srgb, var(--primary) 8%, transparent);
-  box-shadow: 0 0 0 1px var(--primary);
-}
-
 .foot textarea {
   display: block;
   width: 100%;
@@ -969,42 +968,46 @@ span.link {
 
 .confirm {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
-  min-height: 1.75rem;
+  justify-content: space-between;
   margin-top: 0.5rem;
+}
+
+.confirm:first-child {
+  margin-top: 0;
+}
+
+.confirm[data-start] {
+  justify-content: flex-start;
+}
+
+.question {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid color-mix(in srgb, var(--warning) 30%, transparent);
+  border-radius: var(--large);
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+}
+
+.question > .icon {
+  color: var(--warning-foreground);
+}
+
+.question > span {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.question small {
   color: var(--muted-foreground);
   font-size: var(--small);
-}
-
-.confirm > span {
-  flex: 1 1 0px;
-}
-
-.confirm b {
-  color: var(--foreground);
-  font-weight: 500;
-}
-
-.receipt {
-  display: flex;
-  gap: 0.5rem;
-  align-items: flex-start;
-}
-
-.receipt .icon {
-  width: 1rem;
-  height: 1rem;
-  margin-top: 0.125rem;
-  color: var(--success);
-}
-
-.receipt b {
-  font-weight: 500;
-}
-
-.receipt + .button {
-  margin-top: 0.625rem;
 }
 
 .setting {
@@ -1112,8 +1115,18 @@ span.link {
   grid-column: 2;
 }
 
-.root[data-layout="phone"] :is(.where, .confirm:has(.hint)) {
+.root[data-layout="phone"] .where {
   display: none;
+}
+
+/* One button is easiest to hit across the width, as on T3's own phone sheets. */
+.root[data-layout="phone"] .foot > .button,
+.root[data-layout="phone"] .confirm > .button[data-kind="primary"] {
+  flex: 1 1 auto;
+}
+
+.root[data-layout="phone"] .foot > .button {
+  width: 100%;
 }
 
 .tabs {
@@ -1140,16 +1153,6 @@ span.link {
 @media (max-height: 640px) {
   .root[data-layout="phone"] .detail {
     max-height: 56dvh;
-  }
-
-  /* What an answer does was read before it was picked. */
-  .root[data-layout="phone"]:has(textarea) .card small {
-    display: none;
-  }
-
-  .root[data-layout="phone"]:has(textarea) .card {
-    min-height: 2.75rem;
-    justify-content: center;
   }
 }
 
@@ -1260,10 +1263,6 @@ span.link {
     background: var(--background);
   }
 
-  .toolbar[data-end] {
-    padding-block: 0.125rem;
-  }
-
   .link {
     position: relative;
     height: 2.25rem;
@@ -1281,15 +1280,6 @@ span.link {
 
   .section summary {
     height: 2.75rem;
-  }
-
-  .card {
-    min-height: 3.25rem;
-    border-radius: 0.875rem;
-  }
-
-  .card b {
-    font-weight: 600;
   }
 }
 

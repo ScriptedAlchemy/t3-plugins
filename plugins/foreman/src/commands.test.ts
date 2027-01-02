@@ -1,6 +1,6 @@
 import { expect, it } from "@rstest/core";
 import { planWithForeman, runForeman } from "./commands.ts";
-import { handoff } from "./coordinator.ts";
+import { runPlan } from "./coordinator.ts";
 
 function composer(
   text: string,
@@ -41,7 +41,7 @@ it("starts the turn directly and leaves the draft alone", async () => {
 it("uses the composer's Send when the host refuses to start a turn", async () => {
   const box = composer("");
   await runForeman(box.draft, box.actions);
-  expect(box).toMatchObject({ calls: ["start", "submit"], text: handoff });
+  expect(box).toMatchObject({ calls: ["start", "submit"], text: runPlan });
 });
 
 it("waits for the composer to draw the message, then sends it once", async () => {
@@ -53,7 +53,7 @@ it("waits for the composer to draw the message, then sends it once", async () =>
 it("leaves the message in the box when the composer never sends", async () => {
   const box = composer("", { refusals: Infinity });
   await runForeman(box.draft, box.actions);
-  expect(box).toMatchObject({ calls: ["start"], text: handoff });
+  expect(box).toMatchObject({ calls: ["start"], text: runPlan });
 });
 
 it("never sends or replaces something the user was writing", async () => {
@@ -65,14 +65,14 @@ it("never sends or replaces something the user was writing", async () => {
     await runForeman(box.draft, box.actions);
     expect(box.calls).toEqual(["start"]);
     expect(box.text.startsWith(text)).toBe(true);
-    expect(box.text.endsWith(handoff)).toBe(true);
+    expect(box.text.endsWith(runPlan)).toBe(true);
   }
 });
 
 it("waits in the message box while the thread is busy", async () => {
   const box = composer("", { busy: true, starts: true });
   await runForeman(box.draft, box.actions);
-  expect(box).toMatchObject({ calls: [], text: handoff });
+  expect(box).toMatchObject({ calls: [], text: runPlan });
 });
 
 it("turns the draft into a goal once", () => {

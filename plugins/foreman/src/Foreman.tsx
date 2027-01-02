@@ -1,16 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { findTask, statusLine, survey, type Survey } from "./board.ts";
 import {
-  clock,
-  findTask,
-  looks,
-  statusLine,
-  survey,
-  type Receipt,
-  type State,
-  type Survey,
-} from "./board.ts";
-import { Overview, PaceDetail, TaskDetail, type Opener, type Send } from "./Detail.tsx";
+  Options,
+  Overview,
+  TaskDetail,
+  type Opener,
+  type Send,
+  type Shared,
+} from "./Detail.tsx";
 import css from "./foreman.module.css";
 import { Icon } from "./icons.tsx";
 import type { Board } from "./model.ts";
@@ -61,14 +59,9 @@ function Status({ view }: { readonly view: Survey }) {
   );
 }
 
-const legend: readonly (readonly [State, readonly State[]])[] = [
-  ["done", ["done"]],
-  ["working", ["working", "starting"]],
-  ["result", ["result", "unsure"]],
-  ["queued", ["queued"]],
-  ["waiting", ["waiting"]],
-];
 const zooms = [0.8, 1, 1.25];
+/** From here on a plan no longer fits at a glance, and finding a task takes tools. */
+const large = 12;
 
 function Switch<Value extends string>(props: {
   readonly label: string;
@@ -89,7 +82,7 @@ function Switch<Value extends string>(props: {
           {amount !== undefined && (
             <span
               className={css.badge}
-              data-tone={value === "needs" && amount ? "warning" : undefined}
+              data-tone={value === "asks" && amount ? "warning" : undefined}
             >
               {amount}
             </span>
@@ -100,115 +93,124 @@ function Switch<Value extends string>(props: {
   );
 }
 
+function Zoom({ zoom, onZoom }: { readonly zoom: number; readonly onZoom: (to: number) => void }) {
+  const step = zooms.indexOf(zoom);
+  return (
+    <span className={css.stepper} role="group" aria-label="Zoom">
+      <button
+        type="button"
+        aria-label="Zoom out"
+        disabled={step <= 0}
+        onClick={() => onZoom(zooms[step - 1] ?? 1)}
+      >
+        <Icon name="minus" />
+      </button>
+      <button
+        type="button"
+        aria-label="Zoom in"
+        disabled={step >= zooms.length - 1}
+        onClick={() => onZoom(zooms[step + 1] ?? 1)}
+      >
+        <Icon name="plus" />
+      </button>
+    </span>
+  );
+}
+
 export function Foreman(props: {
   readonly board: Board;
   readonly busy: boolean;
   readonly send: Send;
   readonly opener: Opener | undefined;
-  readonly inThread: boolean;
+  readonly threadId: string | undefined;
 }) {
-  const { board, busy, send, opener, inThread } = props;
+  const { board, busy, send, opener, threadId } = props;
   const now = useNow();
   const view = useMemo(() => survey(board, now), [board, now]);
   const { root, layout } = useLayout();
-  const [chosen, setChosen] = useState<{ readonly id: string; readonly opened?: true }>();
-  const [pane, setPane] = useState(false);
-  const [receipt, setReceipt] = useState<Receipt & { readonly taskId: string }>();
-  const [scope, setScope] = useState<Scope>(() => (view.needs.length ? "needs" : "running"));
+  const [chosen, setChosen] = useState<string>();
+  const [options, setOptions] = useState(false);
+  const [full, setFull] = useState(false);
+  const [scope, setScope] = useState<Scope>(() => (view.needs ? "asks" : "working"));
   const [shown, setShown] = useState<"map" | "list">("map");
   const [query, setQuery] = useState("");
   const [zoom, setZoom] = useState(1);
 
-  // The first question opens by itself. It then stays, so a new one cannot take its place mid-answer.
-  // Once someone else settles it, the next one may.
-  const task = findTask(board, chosen?.id);
-  const [first] = view.needs;
-  const settled = chosen?.opened && task && !receipt && !view.needs.includes(task);
-  if (!pane && (settled || (!task && first))) setChosen(first && { id: first.id, opened: true });
-
+  const task = findTask(board, chosen);
   const select = (id: string | undefined) => {
-    setReceipt(undefined);
-    setPane(false);
-    setChosen(id === undefined ? undefined : { id });
+    setOptions(false);
+    if (id === undefined) setFull(false);
+    setChosen(id);
   };
-  const shape = `${css.root} ${inThread ? "" : css.page}`;
-  const phone = layout === "phone";
-  const pace = board.paused
-    ? "Paused"
-    : view.later
-      ? `Starts ${clock(view.later, now)}`
-      : view.startable.length
-        ? `${view.startable.length} to start`
-        : "Start or pause";
-  const paceIcon = board.paused ? "pause" : view.later ? "queued" : "play";
-  const common = { view, opener, busy, send, inThread, onSelect: select };
-  const shared = { view, selected: pane ? undefined : task, onSelect: select, query };
-  const step = zooms.indexOf(zoom);
+  const show = (next: Scope) => {
+    setScope(next);
+    // The details must show what the tab is about, not what was open before.
+    if (options || (next !== "all" && task && view.state(task) !== next)) select(undefined);
+  };
 
-  if (view.phase === "empty")
+  const phone = layout === "phone";
+  const big = board.tasks.length > large;
+  const shape = `${css.root} ${threadId ? "" : css.page}`;
+  const common: Shared = { view, opener, busy, send, threadId, onSelect: select };
+  const shared = { view, selected: options ? undefined : task, onSelect: select, query };
+  const working = view.phase === "running" || view.phase === "stopped";
+
+  if (!board.tasks.length && !view.left.length) {
+    const planning = view.phase === "planning";
     return (
       <div ref={root} className={shape} data-layout={layout}>
-        <div className={css.calm}>
-          <Icon name="map" />
-          <b>No plan yet</b>
+        <div className={css.calm} role="status">
+          <Icon name={planning ? "working" : "map"} />
+          <b>{planning ? "Making a plan" : "No plan yet"}</b>
           <p>
-            Say what you want done in {inThread ? "the" : "a"} thread. Foreman turns it into a plan
-            and starts nothing until you say so.
+            {planning
+              ? "Tasks appear here as the agent adds them. Nothing starts until you say so."
+              : `Say what you want done in ${threadId ? "the" : "a"} thread. Foreman turns it into a plan and starts nothing until you say so.`}
           </p>
         </div>
       </div>
     );
+  }
   return (
-    <div ref={root} className={shape} data-layout={layout}>
+    <div
+      ref={root}
+      className={shape}
+      data-layout={layout}
+      data-cover={(phone && full && !options && task !== undefined) || undefined}
+    >
       <div className={css.main}>
         <header className={css.head}>
           <h1>{board.title}</h1>
-          {phone ? (
-            <Status view={view} />
-          ) : (
-            <Switch
-              label="View"
-              value={shown}
-              options={[
-                ["map", "Map"],
-                ["list", "List"],
-              ]}
-              onChange={setShown}
-            />
-          )}
+          <Status view={view} />
           {view.phase !== "done" && (
             <button
               type="button"
               className={css.button}
               data-kind={phone ? undefined : "quiet"}
-              aria-pressed={pane}
-              aria-label={`Starting work: ${pace}`}
-              onClick={() => {
-                setReceipt(undefined);
-                setPane(!pane);
-              }}
+              aria-pressed={options}
+              onClick={() => setOptions(!options)}
             >
-              <Icon name={paceIcon} />
-              {pace}
+              <Icon name={board.paused ? "pause" : "options"} />
+              {board.paused ? "Paused" : "Options"}
             </button>
           )}
         </header>
-        {phone && view.phase === "active" && (
+        {phone && working && (
           <div className={css.tabs}>
             <Switch
               label="Show"
               value={scope}
               options={[
-                ["needs", "Needs you", view.needs.length],
-                ["running", "Running", view.withState("working", "starting").length],
+                ["asks", "Needs you", view.needs],
+                ["working", "Working", view.withState("working").length],
                 ["all", "All", board.tasks.length],
               ]}
-              onChange={setScope}
+              onChange={show}
             />
           </div>
         )}
         <div className={css.frame}>
-          {!phone && (
+          {!phone && big && (
             <div className={css.toolbar}>
               <label className={css.find}>
                 <Icon name="search" />
@@ -220,67 +222,41 @@ export function Foreman(props: {
                   onChange={(event) => setQuery(event.target.value)}
                 />
               </label>
-              <Status view={view} />
+              {shown === "map" && <Zoom zoom={zoom} onZoom={setZoom} />}
+              <Switch
+                label="View"
+                value={shown}
+                options={[
+                  ["map", "Map"],
+                  ["list", "List"],
+                ]}
+                onChange={setShown}
+              />
             </div>
           )}
-          {shown === "list" && !phone ? (
+          {shown === "list" && big && !phone ? (
             <WorkList {...shared} />
           ) : (
             <WorkMap
               {...shared}
-              query={phone ? "" : query}
-              scope={phone ? (view.phase === "active" ? scope : "all") : "running"}
+              query={phone || !big ? "" : query}
+              scope={phone && !working ? "all" : phone ? scope : big ? "working" : "all"}
               beside={!phone}
-              zoom={phone ? 1 : zoom}
+              zoom={phone || !big ? 1 : zoom}
             />
-          )}
-          {!phone && (
-            <div className={css.toolbar} data-end>
-              <p className={css.legend}>
-                {legend.map(([state, members]) => (
-                  <span key={state} data-tone={looks[state].tone}>
-                    <Icon name={state} />
-                    {view.withState(...members).length} {looks[state].label}
-                  </span>
-                ))}
-              </p>
-              {shown === "map" && (
-                <span className={css.stepper} role="group" aria-label="Zoom">
-                  <button
-                    type="button"
-                    aria-label="Zoom out"
-                    disabled={step <= 0}
-                    onClick={() => setZoom(zooms[step - 1] ?? 1)}
-                  >
-                    <Icon name="minus" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Zoom in"
-                    disabled={step >= zooms.length - 1}
-                    onClick={() => setZoom(zooms[step + 1] ?? 1)}
-                  >
-                    <Icon name="plus" />
-                  </button>
-                  <button type="button" aria-label="Actual size" onClick={() => setZoom(1)}>
-                    <Icon name="fit" />
-                  </button>
-                </span>
-              )}
-            </div>
           )}
         </div>
       </div>
       <aside className={css.detail} aria-label="Details">
-        {pane ? (
-          <PaceDetail {...common} onClose={() => setPane(false)} />
+        {options ? (
+          <Options {...common} onClose={() => setOptions(false)} />
         ) : task ? (
           <TaskDetail
             {...common}
             key={task.id}
             task={task}
-            receipt={receipt?.taskId === task.id ? receipt : undefined}
-            onSent={(sent) => setReceipt({ ...sent, taskId: task.id })}
+            size={phone ? (full ? "full" : "peek") : undefined}
+            onSize={() => setFull(!full)}
             onClose={() => select(undefined)}
           />
         ) : (

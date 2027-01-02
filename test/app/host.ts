@@ -179,32 +179,46 @@ export async function start() {
     const port = await listen(socket);
     await socket[Symbol.asyncDispose]();
     const origin = "http://127.0.0.1:" + port;
-    const watcher = fs.watch(home + "/userdata", { signal: AbortSignal.timeout(150000) });
-    const child = spawn(
-      bin,
-      ["--base-dir", home, "--no-browser", "--host", "127.0.0.1", "--port", String(port)],
-      { cwd: home, env, stdio: "ignore" },
-    );
-    const exit = once(child, "exit");
-    resources.defer(async () => {
-      if (child.pid && child.exitCode === null) {
+    /** Starts T3 and waits until it serves. Starting it again after `quit` is a restart. */
+    const boot = async () => {
+      const watcher = fs.watch(home + "/userdata", { signal: AbortSignal.timeout(150000) });
+      const child = spawn(
+        bin,
+        ["--base-dir", home, "--no-browser", "--host", "127.0.0.1", "--port", String(port)],
+        { cwd: home, env, stdio: "ignore" },
+      );
+      const exit = once(child, "exit");
+      const quit = async () => {
+        if (!child.pid || child.exitCode !== null) return;
         child.kill();
         const timer = setTimeout(() => child.kill("SIGKILL"), 8000);
         await exit;
         clearTimeout(timer);
+      };
+      try {
+        await Promise.race([
+          (async () => {
+            for await (const event of watcher) if (event.filename === "server-runtime.json") break;
+          })(),
+          exit.then((status) => {
+            throw Error("T3 exited before ready " + status);
+          }),
+        ]);
+        const state = JSON.parse(await fs.readFile(home + "/userdata/server-runtime.json", "utf8"));
+        if (state.origin !== origin || state.pid !== child.pid)
+          throw Error("Unexpected T3 server in " + home);
+      } catch (error) {
+        await quit();
+        throw error;
       }
-    });
-    await Promise.race([
-      (async () => {
-        for await (const event of watcher) if (event.filename === "server-runtime.json") break;
-      })(),
-      exit.then((status) => {
-        throw Error("T3 exited before ready " + status);
-      }),
-    ]);
-    const state = JSON.parse(await fs.readFile(home + "/userdata/server-runtime.json", "utf8"));
-    if (state.origin !== origin || state.pid !== child.pid)
-      throw Error("Unexpected T3 server in " + home);
+      return quit;
+    };
+    let quit = await boot();
+    resources.defer(() => quit());
+    const restart = async () => {
+      await quit();
+      quit = await boot();
+    };
     const { environmentId, orchestrationProtocolVersion } = await (
       await fetch(origin + "/.well-known/t3/environment")
     ).json();
@@ -254,7 +268,7 @@ export async function start() {
         protocol: orchestrationProtocolVersion,
       };
     };
-    return { open, close: () => resources.disposeAsync(), requests, cuaDriverError };
+    return { open, restart, close: () => resources.disposeAsync(), requests, cuaDriverError };
   } catch (e) {
     await resources.disposeAsync();
     throw e;

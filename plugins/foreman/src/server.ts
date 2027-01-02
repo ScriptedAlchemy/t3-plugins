@@ -2,20 +2,33 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as S from "effect/Schema";
-import { implementFeatureProjectCommand } from "t3_api/feature-domain";
+import {
+  defineFeatureTask,
+  FeatureTaskContext,
+  implementFeatureProjectCommand,
+} from "t3_api/feature-domain";
+import type { FeatureContextImplementation } from "t3_api/feature-context";
+import { FeatureEvidence } from "t3_api/feature-evidence";
+import { FeatureFinalizationInput } from "t3_api/feature-finalization";
 import { FeatureProjectStorage } from "t3_api/feature-project-storage";
 import { implementFeatureOperation, type ServerFeaturePlugin } from "t3_api/feature-server";
 import { defineFeatureSkillPack } from "t3_api/feature-skill-pack";
-import { requestFor } from "./coordinator.ts";
-import { Board } from "./model.ts";
+import { requestFor, standing } from "./coordinator.ts";
+import { readThread } from "./host.ts";
+import { isOpen, todo } from "./lists.ts";
+import type { Board } from "./model.ts";
 import { board, change, conflict, screen, screenChange } from "./operations.ts";
 import { join, pageKeys, split } from "./pages.ts";
-import { collection, domain, identity } from "./release.ts";
+import { collection, domain, identity, runEnd, standingContext } from "./release.ts";
 import { decide, initial } from "./rules.ts";
 import { screenActions, screenView } from "./screens.ts";
 import { guide, skills } from "./skills.ts";
+import { read as parse, StoredBoard, write } from "./stored.ts";
+import { afterPress, afterRun } from "./wake.ts";
 
-const isBoard = S.is(Board);
+const isStored = S.is(StoredBoard);
+/** Enough for one round. A long list would not fit beside a full page. */
+const listed = (board: Board, now: string) => todo(board, now).slice(0, 12);
 const collectionId = collection.localId;
 const reads = { reads: () => pageKeys.map((key) => ({ collectionId, key })) };
 
@@ -30,22 +43,33 @@ function stored(records: readonly Row[] | undefined) {
     records.some((row) => row.revision !== revision)
   )
     return Result.fail(conflict);
-  const pages: Board[] = [];
+  const pages: StoredBoard[] = [];
   for (const [index, { record }] of records.entries()) {
     if (!record) continue;
-    if (index !== pages.length || !isBoard(record.value))
+    if (index !== pages.length || !isStored(record.value))
       return Result.fail("Invalid program record");
     pages.push(record.value);
   }
   return Result.succeed({
     revision,
     size: pages.length,
-    board: pages.length ? join(pages) : initial,
+    board: pages.length ? parse(join(pages)) : initial,
   });
 }
 
+/** T3 keeps the pages as separate records, and lists them in one read. */
+const everyPage = Effect.gen(function* () {
+  const storage = yield* FeatureProjectStorage;
+  const { records, complete, revision } = yield* storage
+    .list(collectionId, { limit: pageKeys.length })
+    .pipe(Effect.mapError(({ reason }) => reason));
+  const pages = records.map(({ value }) => value);
+  if (!complete || !pages.every(isStored)) return yield* Effect.fail("Invalid program record");
+  return { pages, revision, board: pages.length ? parse(join(pages)) : initial };
+});
+
 function save(size: number, revision: number, board: Board) {
-  const next = split(board);
+  const next = split(write(board));
   if (!next) return Result.fail("Program too large. Shorten the assignment or evidence.");
   return Result.succeed({
     collectionId,
@@ -63,16 +87,24 @@ function save(size: number, revision: number, board: Board) {
 
 const update = implementFeatureProjectCommand(
   change,
-  ({ command, logicalTime, records, allocatedIds }) =>
+  ({ command, logicalTime, records, allocatedIds, principal }) =>
     Result.gen(function* () {
       const { board, revision, size } = yield* stored(records);
-      if (revision !== command.revision) return yield* Result.fail(conflict);
-      const result = decide(board, command.action, logicalTime, allocatedIds[0]);
+      if (command.revision !== undefined && revision !== command.revision)
+        return yield* Result.fail(conflict);
+      const thread = principal.threadId;
+      const result = decide(board, command.action, logicalTime, allocatedIds[0], thread);
       if (!result.ok) return yield* Result.fail(result.error);
+      // An agent's own thread is running already, and T3 refuses a wake from its tool.
+      const wakes = thread
+        ? []
+        : afterPress(result.board, [command.action], logicalTime, revision + 1);
       return {
         projectWrites: [yield* save(size, revision, result.board)] as const,
+        intents: wakes,
         result: {
           revision: revision + 1,
+          todo: listed(result.board, logicalTime),
           request: requestFor(result.board, command.action),
         },
       };
@@ -94,11 +126,64 @@ const press = implementFeatureProjectCommand(
         if (!decision.ok) return yield* Result.fail(decision.error);
         next = decision.board;
       }
-      return { projectWrites: [yield* save(size, revision, next)] as const, result };
+      return {
+        projectWrites: [yield* save(size, revision, next)] as const,
+        intents: afterPress(next, actions, logicalTime, revision + 1),
+        result,
+      };
     }).pipe(Result.mapError((message) => ({ message }))),
   undefined,
   reads,
 );
+
+const time = Effect.map(Clock.currentTimeMillis, (now) => new Date(now).toISOString());
+
+const settle = defineFeatureTask({
+  ...runEnd,
+  payload: FeatureFinalizationInput,
+  error: S.String,
+  run: ({ completedAt, status }) =>
+    Effect.gen(function* () {
+      const nothing = { state: {}, events: [], intents: [], jobs: [], result: null };
+      const { claim } = yield* FeatureTaskContext;
+      const { pages, revision, board } = yield* everyPage;
+      const { threadId } = claim.scope;
+      const questions = board.tasks.flatMap((task) =>
+        isOpen(task) && task.asked?.threadId === threadId ? [task.asked.requestId] : [],
+      );
+      const workers = board.tasks.flatMap(({ progress }) =>
+        progress.is === "working" && !progress.ended && progress.claim?.threadId === threadId
+          ? [progress.receipt]
+          : [],
+      );
+      const { heard, over, busy } = yield* readThread(
+        yield* FeatureEvidence,
+        [...new Set(questions)],
+        workers,
+      );
+      const run = { threadId, endedAt: completedAt, status, over, busy };
+      const next = afterRun(board, run, yield* time, revision + 1, heard);
+      if (!next) return nothing;
+      const saved = save(pages.length, revision, next.board);
+      return Result.isSuccess(saved)
+        ? { ...nothing, projectWrites: [saved.success] as const, intents: next.wakes }
+        : nothing;
+    }),
+});
+
+const coordinating: FeatureContextImplementation = {
+  declaration: standingContext,
+  collect: ({ scope }) =>
+    Effect.gen(function* () {
+      const { board, revision } = yield* everyPage;
+      const over = board.tasks.every(({ progress }) => progress.is === "done") && !board.planning;
+      if (over || board.coordinator?.threadId !== scope.threadId) return [];
+      const text = standing(board, yield* time);
+      return [{ localId: "plan", sourceId: "board", sourceRevision: String(revision), text }];
+    }),
+  revalidate: (_, [item]) =>
+    Effect.map(everyPage, ({ revision }) => !item || item.sourceRevision === String(revision)),
+};
 
 const pack = defineFeatureSkillPack({ prefix: "foreman" }).implement({
   version: identity.releaseId,
@@ -107,36 +192,28 @@ const pack = defineFeatureSkillPack({ prefix: "foreman" }).implement({
 
 const view = implementFeatureOperation(screen, (request) =>
   Effect.gen(function* () {
-    const storage = yield* FeatureProjectStorage;
-    const { records, complete } = yield* storage
-      .list(collectionId, { limit: pageKeys.length })
-      .pipe(Effect.mapError(({ reason }) => ({ message: reason })));
-    const pages = records.map(({ value }) => value);
-    if (!complete || !pages.every(isBoard))
-      return yield* Effect.fail({ message: "Foreman could not read this project's board." });
-    const shown = screenView(
-      request,
-      pages.length ? join(pages) : initial,
-      new Date(yield* Clock.currentTimeMillis).toISOString(),
-    );
+    const { board } = yield* everyPage.pipe(Effect.mapError((message) => ({ message })));
+    const shown = screenView(request, board, yield* time);
     return typeof shown === "string" ? yield* Effect.fail({ message: shown }) : shown;
   }),
 );
 
 const read = implementFeatureOperation(board, ({ page = 0, revision, guide: wantsGuide }) =>
   Effect.gen(function* () {
-    const storage = yield* FeatureProjectStorage;
-    const query = yield* storage
-      .list(collectionId, { limit: pageKeys.length })
-      .pipe(Effect.mapError((error) => error.reason));
-    if ((page > 0 || revision !== undefined) && query.revision !== revision)
+    const { pages, board, ...saved } = yield* everyPage;
+    if ((page > 0 || revision !== undefined) && saved.revision !== revision)
       return yield* Effect.fail(conflict);
-    const value = query.records.length === 0 && page === 0 ? initial : query.records[page]?.value;
-    if (!query.complete || !isBoard(value)) return yield* Effect.fail("Invalid program page");
+    if (page > 0 && !pages[page]) return yield* Effect.fail("There is no such page");
+    const here = new Set(pages[page]?.tasks.map(({ id }) => id));
     return {
-      board: value,
-      revision: query.revision,
-      next: page + 1 < query.records.length ? page + 1 : null,
+      board: {
+        ...board,
+        tasks: board.tasks.filter(({ id }) => here.has(id)),
+        history: page ? [] : board.history,
+      },
+      revision: saved.revision,
+      next: page + 1 < pages.length ? page + 1 : null,
+      ...(!page && { todo: listed(board, yield* time) }),
       ...(wantsGuide && { guide }),
     };
   }),
@@ -145,7 +222,7 @@ const read = implementFeatureOperation(board, ({ page = 0, revision, guide: want
 export const featurePlugin = {
   ...identity,
   target: "node",
-  projectStorage: [{ declaration: collection, schema: Board, migrations: [] }],
+  projectStorage: [{ declaration: collection, schema: StoredBoard, migrations: [] }],
   domains: [
     {
       declaration: domain,
@@ -153,8 +230,9 @@ export const featurePlugin = {
       initialState: {},
       commands: [update, press],
       events: [],
-      tasks: [],
+      tasks: [settle],
     },
   ],
+  contexts: [coordinating],
   activate: Effect.succeed([read, view, pack]),
 } satisfies ServerFeaturePlugin;
