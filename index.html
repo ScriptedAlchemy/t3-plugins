@@ -9,7 +9,7 @@ body { font: 16px/1.5 system-ui; max-width: 48rem; margin: 3rem auto; padding: 0
 pre { overflow-x: auto; padding: 0.75rem; border: 1px solid #8886; border-radius: 6px; font-size: 13px; }
 </style>
 <h1>T3 Code plugins</h1>
-<p>Built for <strong>v0.1.19-nightly.20270102.697</strong>. In T3 Code, open <strong>Settings → Plugins</strong>. If your version doesn't have that page, run the commands below on the machine that runs T3 Code, then restart it. Plugins run with full access to that machine.</p>
+<p>Built for <strong>v0.1.19-nightly.20270102.698</strong>. In T3 Code, open <strong>Settings → Plugins</strong>. If your version doesn't have that page, run the commands below on the machine that runs T3 Code, then restart it. Plugins run with full access to that machine.</p>
 <p>Machine-readable list: <a href="registry.json">registry.json</a></p>
 <section>
 <h2>Foreman</h2>
@@ -62,9 +62,8 @@ pre { overflow-x: auto; padding: 0.75rem; border: 1px solid #8886; border-radius
 <section>
 <h2>PR Lens</h2>
 <p>Adds a review map with diagrams to the Code tab of a pull request.</p>
-<p><small>community/pr-lens · pr-lens-v6 · darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64</small></p>
-<pre>curl -fsSL https://scriptedalchemy.github.io/t3-plugins/pr-lens/pr-lens-v6/5b100f249cca/pr-lens.tar.gz | tar -xz
-t3 plugins feature add ./pr-lens --lock-sha256 5b100f249cca1aea4bda0d1f7766a0520f4a4ff3cb3d467165bdc180d2e0055b</pre>
+<p><small>community/pr-lens · pr-lens-v7 · darwin-arm64, linux-arm64, win32-arm64, darwin-x64, linux-x64, win32-x64</small></p>
+<pre>t3 plugins feature enable https://scriptedalchemy.github.io/t3-plugins/pr-lens/pr-lens-v7/111958adbe07/federation-artifacts.json --manifest-sha256 111958adbe0771e04fd28ab9aa2768ae16a13f4e9c29a1840d9f3424f873a9f5</pre>
 </section>
 <section>
 <h2>Follow</h2>

@@ -1,0 +1,181 @@
+{
+  "id": "community_pr_lens_node",
+  "name": "community_pr_lens_node",
+  "metaData": {
+    "name": "community_pr_lens_node",
+    "type": "app",
+    "buildInfo": {
+      "buildVersion": "local",
+      "buildName": "@t3tools/plugin-pr-lens"
+    },
+    "remoteEntry": {
+      "name": "remoteEntry.js",
+      "path": "",
+      "type": "commonjs-module"
+    },
+    "types": {
+      "path": "",
+      "name": "",
+      "zip": "",
+      "api": ""
+    },
+    "globalName": "community_pr_lens_node",
+    "pluginVersion": "2.9.7",
+    "publicPath": ""
+  },
+  "shared": [
+    {
+      "id": "community_pr_lens_node:effect/Clock",
+      "name": "effect/Clock",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": "",
+      "shareScope": "default"
+    },
+    {
+      "id": "community_pr_lens_node:effect/Effect",
+      "name": "effect/Effect",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": "",
+      "shareScope": "default"
+    },
+    {
+      "id": "community_pr_lens_node:effect/Option",
+      "name": "effect/Option",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": "",
+      "shareScope": "default"
+    },
+    {
+      "id": "community_pr_lens_node:effect/Result",
+      "name": "effect/Result",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": "",
+      "shareScope": "default"
+    },
+    {
+      "id": "community_pr_lens_node:effect/Schema",
+      "name": "effect/Schema",
+      "version": "4.2.0",
+      "singleton": true,
+      "requiredVersion": "4.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": []
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      },
+      "fallback": "",
+      "shareScope": "default"
+    }
+  ],
+  "remotes": [
+    {
+      "federationContainerName": "t3_api",
+      "moduleName": "feature",
+      "alias": "t3_api",
+      "entry": "t3:plugin-api"
+    },
+    {
+      "federationContainerName": "t3_api",
+      "moduleName": "feature-domain",
+      "alias": "t3_api",
+      "entry": "t3:plugin-api"
+    },
+    {
+      "federationContainerName": "t3_api",
+      "moduleName": "feature-generation",
+      "alias": "t3_api",
+      "entry": "t3:plugin-api"
+    },
+    {
+      "federationContainerName": "t3_api",
+      "moduleName": "feature-project-storage",
+      "alias": "t3_api",
+      "entry": "t3:plugin-api"
+    },
+    {
+      "federationContainerName": "t3_api",
+      "moduleName": "feature-server",
+      "alias": "t3_api",
+      "entry": "t3:plugin-api"
+    },
+    {
+      "federationContainerName": "t3_api",
+      "moduleName": "feature-services",
+      "alias": "t3_api",
+      "entry": "t3:plugin-api"
+    }
+  ],
+  "exposes": [
+    {
+      "id": "community_pr_lens_node:feature",
+      "name": "feature",
+      "assets": {
+        "js": {
+          "sync": [
+            "0community_pr_lens_node.js",
+            "__federation_expose_featurecommunity_pr_lens_node.js"
+          ],
+          "async": []
+        },
+        "css": {
+          "sync": [],
+          "async": []
+        }
+      },
+      "path": "./feature"
+    }
+  ]
+}
