@@ -1,10 +1,19 @@
-/** Why a machine has no figures, and what the agent can do about it. */
+import type { FeaturePeerFailure } from "t3_api/feature-server";
+
+const peerReasons: { readonly [failure in FeaturePeerFailure]?: string } = {
+  expired: "its link expired: link it again",
+  "not-enabled": "the Machines plugin is not enabled there: enable it there",
+  "other-version": "another version of the Machines plugin runs there: update it there",
+  unreachable: "unreachable: check that it is on and T3 Code runs there",
+  refused: "it refused the read: link it again",
+  "timed-out": "no answer in time: it may be overloaded, so try again later",
+};
+
+/** Why a machine has no figures, and what to do about it. */
 export const reasons = {
-  noThread: "T3 needs a thread on this machine: pass one in threads",
-  // T3 gives a plugin the same refusal for all of these.
-  unavailable:
-    "no answer: unreachable, without this version of the Machines plugin, or the remembered thread is gone. If t3_environment_links says it is reachable, pass another thread in threads",
-  slow: "no answer within 5 seconds",
+  peer: (failure: FeaturePeerFailure | undefined) =>
+    (failure && peerReasons[failure]) ?? "no answer, and T3 does not know why",
   malformed: "its answer could not be read",
   noLinks: "T3 did not give the list of linked machines",
-} as const;
+  noLoad: "T3 could not read the load of this machine",
+};
