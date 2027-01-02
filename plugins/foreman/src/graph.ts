@@ -467,7 +467,7 @@ function wordsFor(view: Survey, task: Task, { state }: Look) {
   if (state === "done") return words;
   if (state !== "todo") add("agent", view.who(task), 2);
   if (state === "asks") {
-    add("question", task.asked?.text ?? "", 3);
+    add("question", task.asked?.text ?? "", 5);
     return words;
   }
   const brief = view.brief(task);

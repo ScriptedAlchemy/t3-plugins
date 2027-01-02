@@ -212,6 +212,20 @@ describe("the cards", () => {
         expect([name, id, height >= needed + 8]).toEqual([name, id, true]);
       }
   });
+  it("ask in up to five lines, and say when that is not all", () => {
+    const question = "Which canary window should we use: Tuesday at 10:00 UTC or Thursday?";
+    const ask = (text: string, width: number) => {
+      const tasks = board16.tasks.map((task) =>
+        task.id === "window" ? { ...task, asked: { ...task.asked!, text } } : task,
+      );
+      const { cards } = draw({ ...board16, tasks }, width);
+      return cards.find(({ id }) => id === "window")!.text.find(({ role }) => role === "question")!;
+    };
+    const whole = ask(get(board16, "window").asked!.text, 390);
+    expect([whole.lines.length > 3, whole.cut]).toEqual([true, false]);
+    const long = ask(`${question} `.repeat(6), 1440);
+    expect([long.lines.length, long.cut]).toEqual([5, true]);
+  });
   it("break a text as the measurer says, and never lose a word without saying so", () => {
     const wide = (factor: number) => (text: string) => text.length * factor;
     const text = "Draft the on-call runbook";
