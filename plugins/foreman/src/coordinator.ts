@@ -1,45 +1,126 @@
-import { sentBack } from "./board.ts";
-import type { Action, Board } from "./model.ts";
+import { asks, todo } from "./lists.ts";
+import type { Action, Board, Task, Todo } from "./model.ts";
 import { release } from "./release.ts";
 
-/** What the chat shows. T3 expands the skill for the agent, so its instructions stay out of the thread. */
-export const handoff = "$foreman:run Start the next ready work.";
+/*
+ * UNDECIDED. These texts assume that the coordinator's model runs the plan and calls `delegate_task`. What a
+ * worker is told holds either way. What the coordinator is told becomes shorter if the plugin does that.
+ *
+ * Every text that Foreman puts before an agent. They hold facts and the next step. T3 itself says who a
+ * message is from and what it may authorize, so none of that is repeated here.
+ */
 
+/** What a press of the person sends in the chat. T3 expands the skill, so its text stays out of sight. */
+export const goOn = "$foreman:run Go on with the plan.";
+export const finishPlan = "$foreman:plan Finish the plan.";
 export const planPrefix = "$foreman:plan ";
 /** The command as T3 lists it. */
 export const runTitle = release.contributions.find(
   ({ localId }) => localId === "coordinate",
 )?.title;
 
+const named = ({ id, title }: Task) => `${id} “${title}”`;
+
+function step(board: Board, item: Todo): string {
+  if (!("taskId" in item))
+    return item.do === "complete-plan"
+      ? "Finish writing the plan, then say that it is complete."
+      : `Ask T3 to wake this thread at ${board.at}.`;
+  const task = board.tasks.find(({ id }) => id === item.taskId)!;
+  const answer = task.question?.answer;
+  switch (item.do) {
+    case "act":
+      return `Act on the answer about ${named(task)}: ${task.question?.text} ${[answer?.choice, answer?.note].filter(Boolean).join(". ")}`;
+    case "link":
+      return `Link the launch of ${named(task)}, attempt ${item.attempt}. T3 never confirmed it here.`;
+    case "report":
+      return `Report ${named(task)}, attempt ${item.attempt}. Its worker's run is over.`;
+    case "decide":
+      return `Check the result of ${named(task)}, attempt ${item.attempt}, and decide. The worker's report is not verified.`;
+    case "dispatch":
+      return `Start ${named(task)}.`;
+  }
+}
+/** The next round. What does not fit comes up once some of it is done. */
+const nextSteps = (board: Board, now: string) =>
+  todo(board, now)
+    .slice(0, 8)
+    .map((item) => `- ${step(board, item)}`);
+
+/** How each turn of the coordinator ends. */
+const closing =
+  "Do this, read `todo` again and repeat until it is empty. Then end your turn. T3 wakes this thread when a worker finishes.";
+
+/**
+ * What the thread that runs the plan should know at the start of every turn, whoever started it. T3 adds
+ * it fresh each time, so neither a compaction nor a wake without a skill loses it.
+ */
+export function standing(board: Board, now: string): string {
+  const done = board.tasks.filter(({ progress }) => progress.is === "done").length;
+  const steps = nextSteps(board, now);
+  const waiting = asks(board, now).flatMap((ask) =>
+    ask.is === "stopped" ? [] : [named(ask.task)],
+  );
+  const ready = !board.going && !board.planning && board.tasks.length > 0;
+  return [
+    `This thread coordinates the plan “${board.title}” on this project's Foreman board. It hands out the work, answers the workers, checks each result itself and decides. ${done} of ${board.tasks.length} tasks are done.`,
+    ready && "The plan has not started. Start it only when the user says go.",
+    board.paused && "The user paused new work.",
+    waiting.length > 0 && `The user has to answer about ${waiting.join(", ")}. The rest goes on.`,
+    steps.length > 0 && ["Next:", ...steps, "", closing].join("\n"),
+    "Before you change the board, read it with t3_p_t3__foreman_board. Input {guide:true} adds the rules.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** What the next worker should know from the last attempt and from the person. */
+function background({ decision, question, outside }: Task): string[] {
+  const answer = question?.answer;
+  return [
+    decision && !decision.accepted && `The last attempt was sent back: ${decision.reason}`,
+    answer &&
+      `Decided: ${question.text} ${[answer.choice, answer.note].filter(Boolean).join(". ")}`,
+    outside && `Allowed for this task, and nothing beyond it: ${outside}`,
+  ].filter((line) => typeof line === "string");
+}
+
+const assignment = (task: Task) =>
+  [
+    `Foreman task ${task.id}, attempt ${task.attempt}: ${task.title}`,
+    task.brief,
+    ...background(task),
+    "If you are unsure or blocked, do not guess and do not ask the user. Ask the thread that gave you this: use your question tool, or end your turn with one clear question. The answer comes back here.",
+    "Do nothing that cannot be undone or that leaves this machine, such as a push, a publish or a message, unless it is allowed above.",
+    "End with what you changed, what you checked, what you did not test and links to what you made. The thread that gave you this checks it before it counts as done.",
+  ].join("\n\n");
+
+/** What the agent should send to T3 after a claim, argument for argument. */
 export function requestFor(board: Board, action: Action) {
   if (action.type === "claimSchedule" && board.scheduleClaim) {
-    const clientRequestId = board.scheduleClaim.key;
     return {
       tool: "schedule_task" as const,
       args: {
-        clientRequestId,
+        clientRequestId: board.scheduleClaim.key,
         schedule: { type: "once" as const, runAt: action.at },
         bindToCurrentThread: true as const,
-        // T3 expands skills only in messages a person sends, so a wake reads the guide itself.
-        prompt: `Scheduled Foreman start for ${action.at}, claim ${clientRequestId}. Stop if superseded.\nCall t3_p_t3__foreman_board with input {"guide":true} and follow its guide.`,
+        prompt: `The start time of the Foreman plan “${board.title}” has come. Read the board with t3_p_t3__foreman_board and input {"guide":true}, and go on with the plan.`,
       },
     };
   }
-  if (action.type === "claim" || action.type === "dispatch") {
-    const task = board.tasks.find((t) => t.id === action.taskId);
-    if (task?.claim) {
-      const returned = sentBack(task);
+  if (action.type === "dispatch") {
+    const task = board.tasks.find(({ id }) => id === action.taskId);
+    if (task?.progress.is === "starting")
       return {
         tool: "delegate_task" as const,
         owner: task.owner,
         attempt: task.attempt,
         args: {
-          clientRequestId: task.claim.key,
+          clientRequestId: task.progress.claim.key,
           title: task.title,
-          task: `Foreman assignment ${task.id}, attempt ${task.attempt}. Return what you checked and links to anything you made, for independent review.\n${task.brief}${returned ? `\n\nThe last attempt was sent back: ${returned.reason}` : ""}`,
+          task: assignment(task),
         },
       };
-    }
   }
   return null;
 }
