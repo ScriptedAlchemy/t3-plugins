@@ -46,7 +46,12 @@ for await (const line of createInterface({ input: process.stdin })) {
     };
   }
   if (method === "session/prompt") {
-    if (JSON.stringify(params.prompt).includes("hold the chat")) {
+    // T3 expands a skill mention, so the agent gets a path to read instead of the whole text.
+    const prompt: string = params.prompt.map((part: { text?: string }) => part.text ?? "").join("\n");
+    // Before the message, T3 puts what plugins say and what the agent missed, such as a message that a Stop
+    // kept from it. Words in there ask for nothing.
+    const [before, message] = parts(prompt);
+    if (message.includes("hold the chat")) {
       hold(id, params.sessionId);
       continue;
     }
@@ -129,9 +134,7 @@ for await (const line of createInterface({ input: process.stdin })) {
         },
       });
     }
-    // T3 expands the skill mention, so the agent gets a path to read instead of the whole text.
-    const prompt: string = params.prompt.map((part: { text?: string }) => part.text ?? "").join("\n");
-    const script = parts(prompt)[1].includes("stage the board") ? undefined : journey();
+    const script = message.includes("stage the board") ? undefined : journey();
     if (!script) learn();
     const turn = script && (await takeTurn(servers, prompt, script));
     if (turn === "hold") {
@@ -143,20 +146,19 @@ for await (const line of createInterface({ input: process.stdin })) {
       continue;
     }
     const skill = /\/foreman-(agent|start)$/.test(project)
-      ? /^foreman skill: run\n<foreman>: (.+)$/m.exec(prompt)?.[1]
+      ? /^foreman skill: run\n<foreman>: (.+)$/m.exec(message)?.[1]
       : undefined;
-    const assigned = /Foreman task ([\w-]+), attempt/.exec(prompt)?.[1];
-    // T3 puts what plugins want the agent to know before the message itself.
-    const context = /\[Plugin context: t3\/foreman\/[^\]]*\]\n[\s\S]*?(?=\n\nCurrent message:|\n\n\[|$)/.exec(prompt)?.[0];
+    const assigned = /Foreman task ([\w-]+), attempt/.exec(message)?.[1];
+    const context = /\[Plugin context: t3\/foreman\/[^\]]*\]\n[\s\S]*?(?=\n\n\[|$)/.exec(before)?.[0];
     const text = turn
       ? turn
       : skill
       ? await runPlan(servers, skill).catch(error => String(error))
       : assigned
       ? await judgeOwnWork(servers, assigned)
-      : prompt.includes("stage the board")
+      : message.includes("stage the board")
       ? await stageBoard(servers, "stage.json").catch(error => String(error))
-      : prompt.includes("repeat the context")
+      : message.includes("repeat the context")
       ? "Context: " + (context ?? "none").replaceAll("\n", " ")
       : project.endsWith("/managed-gh")
       ? ["12", "12 --watch"].map((args) => spawnSync(`gh pr checks ${args}`, { shell: true, encoding: "utf8" }).stderr).join("\n")

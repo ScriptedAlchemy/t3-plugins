@@ -127,6 +127,8 @@ export const Board = S.Struct({
       stopped: S.optionalKey(S.Literal(true)),
     }),
   ),
+  /** When Foreman last asked T3 for a turn of this thread. */
+  woken: S.optionalKey(S.Struct({ threadId, at: name })),
   /** The person said go, in Foreman or in the thread. From then on it runs to the end by itself. */
   going: S.optionalKey(S.Literal(true)),
   /** The plan is being written or changed. */

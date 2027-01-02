@@ -1,5 +1,6 @@
 import { expect, it } from "@rstest/core";
-import { heardFrom, isComing } from "./host.ts";
+import * as Effect from "effect/Effect";
+import { heardFrom, readThread } from "./host.ts";
 
 /** Records as T3 stores them (runtime request and its item in the chat). */
 const item = JSON.stringify({
@@ -35,11 +36,28 @@ it("says nothing about an open question, and tells a dismissal from an answer", 
   expect(heardFrom(record(several), item)).toMatchObject({ replies: [{ answer: "One, Two" }] });
 });
 
-it("counts only a turn that starts by itself as one that comes", () => {
-  const run = (more: object) => JSON.stringify({ id: "r", status: "queued", ...more });
-  expect([run({}), run({ queueHeld: false }), run({ status: "running" })].map(isComing)).toEqual([
-    ...[true, true, true],
-  ]);
-  // T3 holds the queue after a turn that failed, and nothing but a new message frees it.
-  expect([run({ queueHeld: true }), "not json"].map(isComing)).toEqual([false, false]);
+const revision = "snapshot";
+const read = (delivery: string, run?: { status: string; queueHeld?: boolean }) => {
+  const items = run === undefined ? [] : [{ id: "wake", runId: null, characters: 0 }];
+  return Effect.runPromise(readThread({
+    query: () => Effect.succeed({ revision, watermark: 0, items, nextCursor: null, completeness: "complete" }),
+    readRecords: ({ kind }) => {
+      const [id, value] = kind === "run"
+        ? ["wake", run]
+        : ["worker", { status: "completed", completionDelivery: { state: delivery } }];
+      const json = JSON.stringify(value);
+      return Effect.succeed({ revision, records: [{ id, json, characters: json.length }], omitted: [] });
+    },
+  }, [], ["worker"]));
+};
+
+it("reads a finished worker without assuming its claimed delivery starts another turn", async () => {
+  for (const state of ["pending", "claimed", "delivered"])
+    expect(await read(state)).toMatchObject({ over: new Set(["worker"]), busy: false });
+});
+
+it("distinguishes a turn waiting to start from one in progress or held by T3", async () => {
+  expect(await read("claimed", { status: "queued" })).toMatchObject({ busy: true, queuedOnly: true });
+  expect(await read("claimed", { status: "running" })).toMatchObject({ busy: true, queuedOnly: false });
+  expect(await read("claimed", { status: "queued", queueHeld: true })).toMatchObject({ busy: false, queuedOnly: false });
 });

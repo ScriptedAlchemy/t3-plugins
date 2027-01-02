@@ -229,8 +229,12 @@ export async function start() {
     const auth = await context.request.post("/api/auth/browser-session", { data: { credential } });
     if (!auth.ok()) throw Error(await auth.text());
     const storageState = await context.storageState();
+    /** How often each project was opened. A test that is repeated gets a new folder with the same name. */
+    const times = new Map<string, number>();
     const open = async (title: string, files: Record<string, string> = {}, layout: Layout = "desktop") => {
-      const workspaceRoot = join(home, "projects", title);
+      const time = (times.get(title) ?? 0) + 1;
+      times.set(title, time);
+      const workspaceRoot = join(home, "projects", ...(time > 1 ? [String(time)] : []), title);
       await fs.mkdir(workspaceRoot, { recursive: true });
       await run("git", ["init", "-q"], { cwd: workspaceRoot, env });
       for (const [file, content] of Object.entries(files)) {

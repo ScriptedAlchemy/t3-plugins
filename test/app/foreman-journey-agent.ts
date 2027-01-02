@@ -174,7 +174,7 @@ const verbs: Record<string, string> = { dispatch: "dispatch", decide: "accept" }
 
 /** One turn of the thread that runs the plan. It knows only what T3 tells it, and keeps no list of its own. */
 async function coordinate(servers: StdioServer[], prompt: string, script: Script) {
-  if (/^\[Plugin context: t3\/foreman\/coordinator\/plan\]/m.test(prompt)) knows = true;
+  if (/^\[Plugin context: t3\/foreman\/coordinator\/plan\]/m.test(parts(prompt)[0])) knows = true;
   if (!knows) return "I know of no plan.";
   const agent = await connect(servers);
   try {
@@ -192,7 +192,7 @@ async function coordinate(servers: StdioServer[], prompt: string, script: Script
     let todo: Step[] = first.todo;
     // T3 may wake the thread for a worker before Foreman has heard that its run is over.
     for (const { id, attempt, progress } of first.board.tasks)
-      if (progress.is === "working" && prompt.includes(progress.threadId))
+      if (progress.is === "working" && parts(prompt)[1].includes(progress.threadId))
         if (!todo.some(({ taskId }) => taskId === id))
           todo = [{ do: "report", taskId: id, attempt }, ...todo];
     for (let steps = 0; todo.length; steps++) {
@@ -214,10 +214,11 @@ async function coordinate(servers: StdioServer[], prompt: string, script: Script
 /** One turn in a journey, as a worker or as the coordinator. `hold` and `fail` are for the caller to do. */
 export async function takeTurn(servers: StdioServer[], prompt: string, script: Script) {
   appendFileSync(join(shared(), names.prompts), JSON.stringify(prompt) + "\n");
-  const [, id, attempt] = /^Foreman task ([\w-]+), attempt (\d+): /m.exec(parts(prompt)[1]) ?? [];
+  const message = parts(prompt)[1];
+  const [, id, attempt] = /^Foreman task ([\w-]+), attempt (\d+): /m.exec(message) ?? [];
   try {
     if (!id) return await coordinate(servers, prompt, script);
-    return await work(id, Number(attempt), JSON.parse(/^Orders: (.+)$/m.exec(prompt)![1]!));
+    return await work(id, Number(attempt), JSON.parse(/^Orders: (.+)$/m.exec(message)![1]!));
   } catch (error) {
     return String(error);
   }

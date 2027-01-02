@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@rstest/core";
-import { asks, todo } from "./lists.ts";
+import { asks, heldBy, todo } from "./lists.ts";
 import type { Board } from "./model.ts";
 import { initial } from "./rules.ts";
 import * as T from "./testing.ts";
@@ -50,6 +50,16 @@ describe("what the coordinator can do", () => {
 });
 
 describe("what needs the person", () => {
+  it("walks duplicate dependencies once and updates the held set on a new board", () => {
+    const more = as(lead, going, T.task("x", "two", ["z", "z"]), T.complete);
+    const root = T.get(more, "a");
+    expect(heldBy(more, root).map(({ id }) => id)).toEqual(["z", "x"]);
+    const finished = as(lead, more, ...T.finish("a"), ...T.finish("b"), ...T.finish("z"), ...T.finish("x"));
+    expect(heldBy(finished, T.get(finished, "a"))).toEqual([]);
+    const again = as(you, finished, T.redo("a"));
+    expect(heldBy(again, T.get(again, "a")).map(({ id }) => id)).toEqual(["z", "x"]);
+  });
+
   it("is a question, never a result, a check or a launch", () => {
     const busy = as(lead, going, ...T.launch("a"), T.report("a"), ...T.launch("b"));
     expect(asking(busy)).toEqual([]);

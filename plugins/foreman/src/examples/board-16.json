@@ -1,0 +1,337 @@
+{
+  "title": "Database migration \u00b7 Production rollout",
+  "capacity": 4,
+  "paused": false,
+  "at": null,
+  "scheduleReceipt": null,
+  "going": true,
+  "waves": [
+    {
+      "id": "baseline",
+      "title": "01 \u00b7 Baseline"
+    },
+    {
+      "id": "build",
+      "title": "02 \u00b7 Build in parallel"
+    },
+    {
+      "id": "rehearse",
+      "title": "03 \u00b7 Rehearse"
+    },
+    {
+      "id": "rollout",
+      "title": "04 \u00b7 Roll out"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "schema",
+      "waveId": "baseline",
+      "title": "Inventory tables and consumers",
+      "brief": "Inventory tables and consumers. Record the result against the rollout gates so the next stage can verify it.",
+      "owner": "claude_nas/claude-sonnet-5-6",
+      "needs": [],
+      "status": "accepted",
+      "attempt": 1,
+      "receipt": "example-schema",
+      "evidence": "Checklist complete; observed values are within the recorded limits.",
+      "since": "2027-01-02T06:08:57Z",
+      "verdict": {
+        "reviewer": "The coordinator",
+        "decision": "accept",
+        "reason": "Checked the recorded result.",
+        "at": "2027-01-02T05:55:57Z",
+        "attempt": 1
+      }
+    },
+    {
+      "id": "traffic",
+      "waveId": "baseline",
+      "title": "Capture peak traffic baseline",
+      "brief": "Capture peak traffic baseline. Record the result against the rollout gates so the next stage can verify it.",
+      "owner": "claude_nas/claude-sonnet-5-6",
+      "needs": [],
+      "status": "accepted",
+      "attempt": 1,
+      "receipt": "example-traffic",
+      "evidence": "Checklist complete; observed values are within the recorded limits.",
+      "since": "2027-01-02T06:08:57Z",
+      "verdict": {
+        "reviewer": "The coordinator",
+        "decision": "accept",
+        "reason": "Checked the recorded result.",
+        "at": "2027-01-02T05:56:57Z",
+        "attempt": 1
+      }
+    },
+    {
+      "id": "gates",
+      "waveId": "baseline",
+      "title": "Define rollout and rollback gates",
+      "brief": "Define rollout and rollback gates. Record the result against the rollout gates so the next stage can verify it.",
+      "owner": "claude_nas/claude-sonnet-5-6",
+      "needs": [
+        "schema",
+        "traffic"
+      ],
+      "status": "accepted",
+      "attempt": 1,
+      "receipt": "example-gates",
+      "evidence": "Checklist complete; observed values are within the recorded limits.",
+      "since": "2027-01-02T06:08:57Z",
+      "verdict": {
+        "reviewer": "The coordinator",
+        "decision": "accept",
+        "reason": "Checked the recorded result.",
+        "at": "2027-01-02T05:57:57Z",
+        "attempt": 1
+      }
+    },
+    {
+      "id": "migration",
+      "waveId": "build",
+      "title": "Build the schema migration",
+      "brief": "Build the schema migration. Record the result against the rollout gates so the next stage can verify it.",
+      "owner": "claude_nas/claude-sonnet-5-6",
+      "needs": [
+        "schema"
+      ],
+      "status": "accepted",
+      "attempt": 1,
+      "receipt": "example-migration",
+      "evidence": "Checklist complete; observed values are within the recorded limits.",
+      "since": "2027-01-02T06:08:57Z",
+      "verdict": {
+        "reviewer": "The coordinator",
+        "decision": "accept",
+        "reason": "Checked the recorded result.",
+        "at": "2027-01-02T05:58:57Z",
+        "attempt": 1
+      }
+    },
+    {
+      "id": "rollback",
+      "waveId": "build",
+      "title": "Rehearse the rollback script",
+      "brief": "Rehearse the rollback script. Record the result against the rollout gates so the next stage can verify it.",
+      "owner": "claude_nas/claude-sonnet-5-6",
+      "needs": [
+        "migration",
+        "gates"
+      ],
+      "status": "accepted",
+      "attempt": 1,
+      "receipt": "example-rollback",
+      "evidence": "Checklist complete; observed values are within the recorded limits.",
+      "since": "2027-01-02T06:08:57Z",
+      "verdict": {
+        "reviewer": "The coordinator",
+        "decision": "accept",
+        "reason": "Checked the recorded result.",
+        "at": "2027-01-02T05:59:57Z",
+        "attempt": 1
+      }
+    },
+    {
+      "id": "metrics",
+      "waveId": "build",
+      "title": "Add replication and lag alerts",
+      "brief": "Add replication and lag alerts. Record the result against the rollout gates so the next stage can verify it.",
+      "owner": "claude_nas/claude-sonnet-5-6",
+      "needs": [
+        "traffic",
+        "gates"
+      ],
+      "status": "accepted",
+      "attempt": 1,
+      "receipt": "example-metrics",
+      "evidence": "Checklist complete; observed values are within the recorded limits.",
+      "since": "2027-01-02T06:08:57Z",
+      "verdict": {
+        "reviewer": "The coordinator",
+        "decision": "accept",
+        "reason": "Checked the recorded result.",
+        "at": "2027-01-02T06:00:57Z",
+        "attempt": 1
+      }
+    },
+    {
+      "id": "runbook",
+      "waveId": "build",
+      "title": "Draft the on-call runbook",
+      "brief": "Draft the on-call runbook. Record the result against the rollout gates so the next stage can verify it.",
+      "owner": "claude_nas/claude-sonnet-5-6",
+      "needs": [
+        "gates"
+      ],
+      "status": "accepted",
+      "attempt": 1,
+      "receipt": "example-runbook",
+      "evidence": "Checklist complete; observed values are within the recorded limits.",
+      "since": "2027-01-02T06:08:57Z",
+      "verdict": {
+        "reviewer": "The coordinator",
+        "decision": "accept",
+        "reason": "Checked the recorded result.",
+        "at": "2027-01-02T06:01:57Z",
+        "attempt": 1
+      }
+    },
+    {
+      "id": "replay",
+      "waveId": "rehearse",
+      "title": "Replay peak traffic",
+      "brief": "Replay peak traffic. Record the result against the rollout gates so the next stage can verify it.",
+      "owner": "claude_nas/claude-sonnet-5-6",
+      "needs": [
+        "migration",
+        "traffic"
+      ],
+      "status": "running",
+      "attempt": 1,
+      "receipt": "example-replay",
+      "evidence": null,
+      "since": "2027-01-02T06:06:57Z"
+    },
+    {
+      "id": "queries",
+      "waveId": "rehearse",
+      "title": "Compare query plans",
+      "brief": "Compare query plans. Record the result against the rollout gates so the next stage can verify it.",
+      "owner": "codex_nas/gpt-6.2-sol",
+      "needs": [
+        "migration",
+        "traffic"
+      ],
+      "status": "running",
+      "attempt": 2,
+      "receipt": "example-queries",
+      "evidence": null,
+      "since": "2027-01-02T06:06:57Z",
+      "sentBack": {
+        "times": 1,
+        "reason": "Include the two highest-volume queries."
+      }
+    },
+    {
+      "id": "failover",
+      "waveId": "rehearse",
+      "title": "Verify replica failover",
+      "brief": "Verify replica failover. Record the result against the rollout gates so the next stage can verify it.",
+      "owner": "claude_nas/claude-sonnet-5-6",
+      "needs": [
+        "migration",
+        "metrics"
+      ],
+      "status": "review",
+      "attempt": 1,
+      "receipt": "example-failover",
+      "evidence": "Checklist complete; observed values are within the recorded limits.",
+      "since": "2027-01-02T06:08:57Z"
+    },
+    {
+      "id": "window",
+      "waveId": "rehearse",
+      "title": "Confirm the canary window",
+      "brief": "Confirm the canary window. Record the result against the rollout gates so the next stage can verify it.",
+      "owner": "claude_nas/claude-sonnet-5-6",
+      "needs": [
+        "runbook"
+      ],
+      "status": "waiting",
+      "attempt": 0,
+      "receipt": null,
+      "evidence": null,
+      "since": "2027-01-02T06:08:57Z",
+      "asked": {
+        "threadId": "sample-coordinator",
+        "requestId": "sample-window",
+        "text": "Which canary window should we use: Tuesday at 10:00 UTC or Thursday at 14:00 UTC?",
+        "at": "2027-01-02T06:07:57Z"
+      }
+    },
+    {
+      "id": "staging",
+      "waveId": "rehearse",
+      "title": "Run staging dress rehearsal",
+      "brief": "Run staging dress rehearsal. Record the result against the rollout gates so the next stage can verify it.",
+      "owner": "claude_nas/claude-sonnet-5-6",
+      "needs": [
+        "rollback",
+        "replay",
+        "queries",
+        "failover"
+      ],
+      "status": "waiting",
+      "attempt": 0,
+      "receipt": null,
+      "evidence": null,
+      "since": "2027-01-02T06:08:57Z"
+    },
+    {
+      "id": "canary",
+      "waveId": "rollout",
+      "title": "Start regional canary",
+      "brief": "Start regional canary. Record the result against the rollout gates so the next stage can verify it.",
+      "owner": "claude_nas/claude-sonnet-5-6",
+      "needs": [
+        "staging",
+        "window",
+        "metrics"
+      ],
+      "status": "waiting",
+      "attempt": 0,
+      "receipt": null,
+      "evidence": null,
+      "since": "2027-01-02T06:08:57Z"
+    },
+    {
+      "id": "observe",
+      "waveId": "rollout",
+      "title": "Check canary health",
+      "brief": "Check canary health. Record the result against the rollout gates so the next stage can verify it.",
+      "owner": "claude_nas/claude-sonnet-5-6",
+      "needs": [
+        "canary",
+        "gates"
+      ],
+      "status": "waiting",
+      "attempt": 0,
+      "receipt": null,
+      "evidence": null,
+      "since": "2027-01-02T06:08:57Z"
+    },
+    {
+      "id": "expand",
+      "waveId": "rollout",
+      "title": "Expand to all regions",
+      "brief": "Expand to all regions. Record the result against the rollout gates so the next stage can verify it.",
+      "owner": "claude_nas/claude-sonnet-5-6",
+      "needs": [
+        "observe"
+      ],
+      "status": "waiting",
+      "attempt": 0,
+      "receipt": null,
+      "evidence": null,
+      "since": "2027-01-02T06:08:57Z"
+    },
+    {
+      "id": "close",
+      "waveId": "rollout",
+      "title": "Hand off and close rollout",
+      "brief": "Hand off and close rollout. Record the result against the rollout gates so the next stage can verify it.",
+      "owner": "claude_nas/claude-sonnet-5-6",
+      "needs": [
+        "expand",
+        "runbook"
+      ],
+      "status": "waiting",
+      "attempt": 0,
+      "receipt": null,
+      "evidence": null,
+      "since": "2027-01-02T06:08:57Z"
+    }
+  ],
+  "history": []
+}

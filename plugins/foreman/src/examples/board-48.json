@@ -1,0 +1,802 @@
+{
+ "title": "Platform hardening \u00b7 Q1",
+ "capacity": 6,
+ "paused": false,
+ "at": null,
+ "scheduleReceipt": null,
+ "going": true,
+ "waves": [
+  {
+   "id": "discover",
+   "title": "Discover"
+  },
+  {
+   "id": "design",
+   "title": "Design"
+  },
+  {
+   "id": "build",
+   "title": "Build"
+  },
+  {
+   "id": "integrate",
+   "title": "Integrate"
+  },
+  {
+   "id": "verify",
+   "title": "Verify"
+  },
+  {
+   "id": "release",
+   "title": "Release"
+  }
+ ],
+ "tasks": [
+  {
+   "id": "discover-1",
+   "waveId": "discover",
+   "title": "Migrate notification fan-out",
+   "brief": "Migrate notification fan-out.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [],
+   "status": "accepted",
+   "attempt": 1,
+   "receipt": "x-discover-1",
+   "evidence": "Checked.",
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "discover-2",
+   "waveId": "discover",
+   "title": "Harden billing events",
+   "brief": "Harden billing events.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [],
+   "status": "accepted",
+   "attempt": 1,
+   "receipt": "x-discover-2",
+   "evidence": "Checked.",
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "discover-3",
+   "waveId": "discover",
+   "title": "Review upload queue",
+   "brief": "Review upload queue.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [],
+   "status": "accepted",
+   "attempt": 1,
+   "receipt": "x-discover-3",
+   "evidence": "Checked.",
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "discover-4",
+   "waveId": "discover",
+   "title": "Document billing events",
+   "brief": "Document billing events.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [],
+   "status": "accepted",
+   "attempt": 1,
+   "receipt": "x-discover-4",
+   "evidence": "Checked.",
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "discover-5",
+   "waveId": "discover",
+   "title": "Build billing events",
+   "brief": "Build billing events.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [],
+   "status": "accepted",
+   "attempt": 1,
+   "receipt": "x-discover-5",
+   "evidence": "Checked.",
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "discover-6",
+   "waveId": "discover",
+   "title": "Test permissions model",
+   "brief": "Test permissions model.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "discover-1"
+   ],
+   "status": "accepted",
+   "attempt": 1,
+   "receipt": "x-discover-6",
+   "evidence": "Checked.",
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "discover-7",
+   "waveId": "discover",
+   "title": "Test billing events",
+   "brief": "Test billing events.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [],
+   "status": "accepted",
+   "attempt": 1,
+   "receipt": "x-discover-7",
+   "evidence": "Checked.",
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "discover-8",
+   "waveId": "discover",
+   "title": "Build billing events",
+   "brief": "Build billing events.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [],
+   "status": "accepted",
+   "attempt": 1,
+   "receipt": "x-discover-8",
+   "evidence": "Checked.",
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "design-1",
+   "waveId": "design",
+   "title": "Audit admin console",
+   "brief": "Audit admin console.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "discover-3"
+   ],
+   "status": "accepted",
+   "attempt": 1,
+   "receipt": "x-design-1",
+   "evidence": "Checked.",
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "design-2",
+   "waveId": "design",
+   "title": "Test notification fan-out",
+   "brief": "Test notification fan-out.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "discover-2",
+    "discover-3",
+    "discover-5"
+   ],
+   "status": "accepted",
+   "attempt": 1,
+   "receipt": "x-design-2",
+   "evidence": "Checked.",
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "design-3",
+   "waveId": "design",
+   "title": "Harden rate limits",
+   "brief": "Harden rate limits.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "discover-4"
+   ],
+   "status": "accepted",
+   "attempt": 1,
+   "receipt": "x-design-3",
+   "evidence": "Checked.",
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "design-4",
+   "waveId": "design",
+   "title": "Map search index",
+   "brief": "Map search index.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "discover-1",
+    "discover-2",
+    "discover-5"
+   ],
+   "status": "accepted",
+   "attempt": 1,
+   "receipt": "x-design-4",
+   "evidence": "Checked.",
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "design-5",
+   "waveId": "design",
+   "title": "Harden permissions model",
+   "brief": "Harden permissions model.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "discover-5",
+    "discover-8"
+   ],
+   "status": "accepted",
+   "attempt": 1,
+   "receipt": "x-design-5",
+   "evidence": "Checked.",
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "design-6",
+   "waveId": "design",
+   "title": "Migrate webhooks",
+   "brief": "Migrate webhooks.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "discover-3"
+   ],
+   "status": "accepted",
+   "attempt": 1,
+   "receipt": "x-design-6",
+   "evidence": "Checked.",
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "design-7",
+   "waveId": "design",
+   "title": "Map webhooks",
+   "brief": "Map webhooks.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "design-5",
+    "discover-3",
+    "discover-6",
+    "discover-8"
+   ],
+   "status": "accepted",
+   "attempt": 1,
+   "receipt": "x-design-7",
+   "evidence": "Checked.",
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "design-8",
+   "waveId": "design",
+   "title": "Map permissions model",
+   "brief": "Map permissions model.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "design-4",
+    "discover-6"
+   ],
+   "status": "accepted",
+   "attempt": 1,
+   "receipt": "x-design-8",
+   "evidence": "Checked.",
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "build-1",
+   "waveId": "build",
+   "title": "Audit search index",
+   "brief": "Audit search index.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "design-3",
+    "design-6",
+    "design-8"
+   ],
+   "status": "accepted",
+   "attempt": 1,
+   "receipt": "x-build-1",
+   "evidence": "Checked.",
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "build-2",
+   "waveId": "build",
+   "title": "Document onboarding flow",
+   "brief": "Document onboarding flow.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "design-2"
+   ],
+   "status": "accepted",
+   "attempt": 1,
+   "receipt": "x-build-2",
+   "evidence": "Checked.",
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "build-3",
+   "waveId": "build",
+   "title": "Profile search index",
+   "brief": "Profile search index.",
+   "owner": "claude_nas/claude-opus-5-6",
+   "needs": [
+    "design-5"
+   ],
+   "status": "running",
+   "attempt": 1,
+   "receipt": "x-build-3",
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "build-4",
+   "waveId": "build",
+   "title": "Measure webhooks",
+   "brief": "Measure webhooks.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "design-1",
+    "design-6"
+   ],
+   "status": "running",
+   "attempt": 1,
+   "receipt": "x-build-4",
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "build-5",
+   "waveId": "build",
+   "title": "Draft upload queue",
+   "brief": "Draft upload queue.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "design-1",
+    "design-2"
+   ],
+   "status": "running",
+   "attempt": 3,
+   "receipt": "x-build-5",
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z",
+   "sentBack": {
+    "times": 2,
+    "reason": "Cover the retry path."
+   }
+  },
+  {
+   "id": "build-6",
+   "waveId": "build",
+   "title": "Profile admin console",
+   "brief": "Profile admin console.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "build-4",
+    "design-7",
+    "design-8"
+   ],
+   "status": "review",
+   "attempt": 1,
+   "receipt": "x-build-6",
+   "evidence": "Checked.",
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "build-7",
+   "waveId": "build",
+   "title": "Wire notification fan-out",
+   "brief": "Wire notification fan-out.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "build-4",
+    "design-5",
+    "design-6"
+   ],
+   "status": "running",
+   "attempt": 1,
+   "receipt": "x-build-7",
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "build-8",
+   "waveId": "build",
+   "title": "Draft search index",
+   "brief": "Draft search index.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "build-7",
+    "design-3",
+    "discover-4"
+   ],
+   "status": "waiting",
+   "attempt": 1,
+   "receipt": "x-build-8",
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "integrate-1",
+   "waveId": "integrate",
+   "title": "Draft mobile sync",
+   "brief": "Draft mobile sync.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "build-1",
+    "build-2"
+   ],
+   "status": "waiting",
+   "attempt": 0,
+   "receipt": null,
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "integrate-2",
+   "waveId": "integrate",
+   "title": "Document feature flags",
+   "brief": "Document feature flags.",
+   "owner": "codex_nas/gpt-6.2-sol",
+   "needs": [
+    "build-1"
+   ],
+   "status": "waiting",
+   "attempt": 0,
+   "receipt": null,
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z",
+   "asked": {
+    "threadId": "c",
+    "requestId": "q1",
+    "text": "Should the export jobs keep the old CSV column order for existing customers?",
+    "at": "2027-01-02T06:02:00Z"
+   }
+  },
+  {
+   "id": "integrate-3",
+   "waveId": "integrate",
+   "title": "Harden cache layer",
+   "brief": "Harden cache layer.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "build-4",
+    "build-7",
+    "design-7"
+   ],
+   "status": "waiting",
+   "attempt": 0,
+   "receipt": null,
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "integrate-4",
+   "waveId": "integrate",
+   "title": "Build search index",
+   "brief": "Build search index.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "build-8",
+    "design-6"
+   ],
+   "status": "waiting",
+   "attempt": 0,
+   "receipt": null,
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "integrate-5",
+   "waveId": "integrate",
+   "title": "Audit upload queue",
+   "brief": "Audit upload queue.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "build-3"
+   ],
+   "status": "waiting",
+   "attempt": 0,
+   "receipt": null,
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "integrate-6",
+   "waveId": "integrate",
+   "title": "Document auth sessions",
+   "brief": "Document auth sessions.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "build-4",
+    "integrate-3"
+   ],
+   "status": "waiting",
+   "attempt": 0,
+   "receipt": null,
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "integrate-7",
+   "waveId": "integrate",
+   "title": "Document export jobs",
+   "brief": "Document export jobs.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "build-1",
+    "build-2"
+   ],
+   "status": "waiting",
+   "attempt": 0,
+   "receipt": null,
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "integrate-8",
+   "waveId": "integrate",
+   "title": "Measure metrics pipeline",
+   "brief": "Measure metrics pipeline.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "build-2",
+    "build-8",
+    "design-6"
+   ],
+   "status": "waiting",
+   "attempt": 0,
+   "receipt": null,
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "verify-1",
+   "waveId": "verify",
+   "title": "Profile rate limits",
+   "brief": "Profile rate limits.",
+   "owner": "claude_nas/claude-opus-5-6",
+   "needs": [
+    "integrate-1",
+    "integrate-2",
+    "integrate-5"
+   ],
+   "status": "waiting",
+   "attempt": 0,
+   "receipt": null,
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "verify-2",
+   "waveId": "verify",
+   "title": "Review auth sessions",
+   "brief": "Review auth sessions.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "integrate-1",
+    "integrate-5",
+    "integrate-6"
+   ],
+   "status": "waiting",
+   "attempt": 0,
+   "receipt": null,
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "verify-3",
+   "waveId": "verify",
+   "title": "Review export jobs",
+   "brief": "Review export jobs.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "integrate-6"
+   ],
+   "status": "waiting",
+   "attempt": 0,
+   "receipt": null,
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "verify-4",
+   "waveId": "verify",
+   "title": "Review feature flags",
+   "brief": "Review feature flags.",
+   "owner": "codex_nas/gpt-6.2-sol",
+   "needs": [
+    "integrate-4"
+   ],
+   "status": "waiting",
+   "attempt": 0,
+   "receipt": null,
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "verify-5",
+   "waveId": "verify",
+   "title": "Test admin console",
+   "brief": "Test admin console.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "integrate-8"
+   ],
+   "status": "waiting",
+   "attempt": 0,
+   "receipt": null,
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "verify-6",
+   "waveId": "verify",
+   "title": "Audit mobile sync",
+   "brief": "Audit mobile sync.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "integrate-2",
+    "integrate-5"
+   ],
+   "status": "waiting",
+   "attempt": 0,
+   "receipt": null,
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "verify-7",
+   "waveId": "verify",
+   "title": "Profile export jobs",
+   "brief": "Profile export jobs.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "build-8",
+    "integrate-2",
+    "integrate-8",
+    "verify-2"
+   ],
+   "status": "waiting",
+   "attempt": 0,
+   "receipt": null,
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "verify-8",
+   "waveId": "verify",
+   "title": "Document auth sessions",
+   "brief": "Document auth sessions.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "integrate-6",
+    "integrate-7"
+   ],
+   "status": "waiting",
+   "attempt": 0,
+   "receipt": null,
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "release-1",
+   "waveId": "release",
+   "title": "Test audit log",
+   "brief": "Test audit log.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "verify-3",
+    "verify-4"
+   ],
+   "status": "waiting",
+   "attempt": 0,
+   "receipt": null,
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "release-2",
+   "waveId": "release",
+   "title": "Map cache layer",
+   "brief": "Map cache layer.",
+   "owner": "claude_nas/claude-opus-5-6",
+   "needs": [
+    "verify-6",
+    "verify-7"
+   ],
+   "status": "waiting",
+   "attempt": 0,
+   "receipt": null,
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "release-3",
+   "waveId": "release",
+   "title": "Draft rate limits",
+   "brief": "Draft rate limits.",
+   "owner": "codex_nas/gpt-6.2-sol",
+   "needs": [
+    "integrate-8",
+    "verify-1"
+   ],
+   "status": "waiting",
+   "attempt": 0,
+   "receipt": null,
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "release-4",
+   "waveId": "release",
+   "title": "Harden notification fan-out",
+   "brief": "Harden notification fan-out.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "integrate-3",
+    "verify-3",
+    "verify-6",
+    "verify-8"
+   ],
+   "status": "waiting",
+   "attempt": 0,
+   "receipt": null,
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "release-5",
+   "waveId": "release",
+   "title": "Audit upload queue",
+   "brief": "Audit upload queue.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "verify-2",
+    "verify-3",
+    "verify-4"
+   ],
+   "status": "waiting",
+   "attempt": 0,
+   "receipt": null,
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "release-6",
+   "waveId": "release",
+   "title": "Audit mobile sync",
+   "brief": "Audit mobile sync.",
+   "owner": "claude_nas/claude-sonnet-5-6",
+   "needs": [
+    "verify-5"
+   ],
+   "status": "waiting",
+   "attempt": 0,
+   "receipt": null,
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "release-7",
+   "waveId": "release",
+   "title": "Wire permissions model",
+   "brief": "Wire permissions model.",
+   "owner": "claude_nas/claude-opus-5-6",
+   "needs": [
+    "release-4",
+    "verify-1"
+   ],
+   "status": "waiting",
+   "attempt": 0,
+   "receipt": null,
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z"
+  },
+  {
+   "id": "release-8",
+   "waveId": "release",
+   "title": "Document permissions model",
+   "brief": "Document permissions model.",
+   "owner": "codex_nas/gpt-6.2-sol",
+   "needs": [
+    "release-4",
+    "verify-2",
+    "verify-3",
+    "verify-5"
+   ],
+   "status": "waiting",
+   "attempt": 0,
+   "receipt": null,
+   "evidence": null,
+   "since": "2027-01-02T06:00:00Z",
+   "outside": "Publishes the release to production"
+  }
+ ],
+ "history": []
+}
