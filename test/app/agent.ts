@@ -1,12 +1,35 @@
-import { exerciseForeman, type StdioServer } from "./foreman-agent.ts";
+import { judgeOwnWork, runPlan, stageBoard, type StdioServer } from "./foreman-agent.ts";
 import { spawnSync } from "node:child_process";
+import { existsSync, rmSync } from "node:fs";
 import { createInterface } from "node:readline";
 let servers: StdioServer[] = [];
 const send = (data: object) => console.log(JSON.stringify({ jsonrpc: "2.0", ...data }));
 // Each surface runs once per layout, in a project named for both.
 const project = process.cwd().replace(/-(desktop|compact|expanded)$/, "");
+/** Ends a turn that `hold` keeps open, as Stop does. */
+let stop = () => {};
+/** Keeps the chat busy until the test writes a file named `free`, or someone presses Stop. */
+function hold(id: number, sessionId: string) {
+  const end = (stopReason: string) => {
+    clearInterval(timer);
+    stop = () => {};
+    send({ id, result: { stopReason } });
+  };
+  const timer = setInterval(() => {
+    if (!existsSync("free")) return;
+    rmSync("free");
+    const content = { type: "text", text: "Held turn is over" };
+    send({
+      method: "session/update",
+      params: { sessionId, update: { sessionUpdate: "agent_message_chunk", content } },
+    });
+    end("end_turn");
+  }, 100);
+  stop = () => end("cancelled");
+}
 for await (const line of createInterface({ input: process.stdin })) {
   const { id, method, params } = JSON.parse(line);
+  if (method === "session/cancel") stop();
   if (id == null) continue;
   let result = {};
   if (method === "initialize")
@@ -22,6 +45,10 @@ for await (const line of createInterface({ input: process.stdin })) {
     };
   }
   if (method === "session/prompt") {
+    if (JSON.stringify(params.prompt).includes("hold the chat")) {
+      hold(id, params.sessionId);
+      continue;
+    }
     if (project.endsWith("/follow")) {
       send({
         method: "session/update",
@@ -102,13 +129,21 @@ for await (const line of createInterface({ input: process.stdin })) {
       });
     }
     // T3 expands the skill mention, so the agent gets a path to read instead of the whole text.
+    const prompt: string = params.prompt.map((part: { text?: string }) => part.text ?? "").join("\n");
     const skill = /\/foreman-(agent|start)$/.test(project)
-      ? /^foreman skill: run\n<foreman>: (.+)$/m.exec(
-          params.prompt.map((part: { text?: string }) => part.text ?? "").join("\n"),
-        )?.[1]
+      ? /^foreman skill: run\n<foreman>: (.+)$/m.exec(prompt)?.[1]
       : undefined;
+    const assigned = /Foreman task ([\w-]+), attempt/.exec(prompt)?.[1];
+    // T3 puts what plugins want the agent to know before the message itself.
+    const context = /\[Plugin context: t3\/foreman\/[^\]]*\]\n[\s\S]*?(?=\n\nCurrent message:|\n\n\[|$)/.exec(prompt)?.[0];
     const text = skill
-      ? await exerciseForeman(servers, skill).catch(error => String(error))
+      ? await runPlan(servers, skill).catch(error => String(error))
+      : assigned
+      ? await judgeOwnWork(servers, assigned)
+      : prompt.includes("stage the board")
+      ? await stageBoard(servers, "stage.json").catch(error => String(error))
+      : prompt.includes("repeat the context")
+      ? "Context: " + (context ?? "none").replaceAll("\n", " ")
       : project.endsWith("/managed-gh")
       ? ["12", "12 --watch"].map((args) => spawnSync(`gh pr checks ${args}`, { shell: true, encoding: "utf8" }).stderr).join("\n")
       : "ACP fixture replied";
