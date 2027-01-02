@@ -26,7 +26,7 @@ function useNow() {
   return now;
 }
 
-/** T3 opens its side panel narrow. The details sit beside the map only when it can still flow sideways. */
+/** The map needs the width, so the details sit below it until there is room for both. */
 type Layout = "phone" | "stacked" | "wide";
 function useLayout() {
   const root = useRef<HTMLDivElement>(null);
@@ -36,7 +36,7 @@ function useLayout() {
     if (!element) return;
     const measure = () => {
       const width = element.clientWidth;
-      setLayout(width < 460 ? "phone" : width < 1000 ? "stacked" : "wide");
+      setLayout(width < 460 ? "phone" : width < 1400 ? "stacked" : "wide");
     };
     measure();
     const observer = new ResizeObserver(measure);

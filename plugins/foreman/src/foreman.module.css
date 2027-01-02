@@ -264,11 +264,10 @@
   background: var(--card);
 }
 
-/* A small plan takes only the room it needs, and the details get the rest. `height` is no height here:
-   it caps how far a large map must give way, because a flex item never shrinks below the smaller of the
-   two. */
+/* The details take the room they need, and the map gets the rest. `height` is no height here: it caps how
+   far the map must give way, because a flex item never shrinks below the smaller of the two. */
 .root[data-layout="stacked"] .main {
-  flex: 0 1000 content;
+  flex: 1 1000 content;
   height: 56dvh;
   min-height: auto;
 }
@@ -278,7 +277,7 @@
 }
 
 .root[data-layout="stacked"] .detail {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
 }
 
 .root[data-layout="phone"] .detail {
@@ -1301,24 +1300,14 @@ span.link {
   margin: 0;
 }
 
-:is(.question, .facts, .note, .detailHead) + .part,
-.detailHead + .part {
-  margin-top: 1rem;
-}
-
-/* Under a wide map, what runs now sits beside what comes after it. */
+/* Under the map its parts stand side by side: two from 640 px and all four from 1,000 px. */
 @container (min-width: 40rem) {
   .overview {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: auto auto 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
   }
 
-  .overview > :first-child {
+  .overview > .say {
     grid-column: 1 / -1;
-  }
-
-  .overview > [data-part="Now"] {
-    grid-row: 2 / span 2;
   }
 }
 

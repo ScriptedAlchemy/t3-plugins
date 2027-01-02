@@ -29,10 +29,6 @@ export function remember(measure: Measure, most = 20_000): Measure {
   };
 }
 
-const ranks: readonly Strength[] = ["faded", "plain", "lit"];
-const stronger = (a: Strength | undefined, b: Strength): Strength =>
-  a && ranks.indexOf(a) > ranks.indexOf(b) ? a : b;
-
 export interface Attention {
   readonly selected?: string | undefined;
   /** Under the mouse, or reached with the keys. */
@@ -41,24 +37,16 @@ export interface Attention {
   readonly finds?: ((task: Task) => boolean) | undefined;
 }
 /**
- * How strongly each card and line shows. The selected task and the one pointed at both light what they need
- * and unlock. Of the rest, a search leaves only what it finds. What needs the person never fades.
+ * How strongly each card and line shows. The task pointed at lights what it needs and unlocks, and otherwise
+ * the selected one does, as in T3's Environments map. Of the rest, a search leaves only what it finds. What
+ * needs the person never fades.
  */
 export function lights(view: Survey, { selected, pointed, finds }: Attention): Focus {
   const { tasks } = view.board;
-  const some = tasks.filter(({ id }) => id === selected || id === pointed);
-  const [first, ...more] = some.length
-    ? some.map(({ id }) => focusOn(view, id))
-    : [focusOn(view, undefined)];
-  const join = (key: keyof Focus) =>
-    new Map(
-      [...first![key]].map(([id, one]) => [
-        id,
-        more.reduce((at, other) => stronger(other[key].get(id), at), one),
-      ]),
-    );
-  const [cards, lines] = [join("cards"), join("lines")];
-  if (!finds) return { cards, lines };
+  const isThere = (id: string | undefined) => tasks.some((task) => task.id === id);
+  const focus = focusOn(view, isThere(pointed) ? pointed : selected);
+  if (!finds) return focus;
+  const [cards, lines] = [new Map(focus.cards), new Map(focus.lines)];
   const found = new Set(tasks.filter(finds).map(({ id }) => id));
   for (const task of tasks)
     if (cards.get(task.id) !== "lit")
@@ -72,6 +60,7 @@ export function lights(view: Survey, { selected, pointed, finds }: Attention): F
   return { cards, lines };
 }
 
+const ranks: readonly Strength[] = ["faded", "plain", "lit"];
 type Lines = Graph["lines"];
 export interface Stroke {
   readonly key: string;

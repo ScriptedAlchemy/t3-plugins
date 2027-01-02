@@ -215,6 +215,7 @@ function Stage(props: {
 }) {
   const { band, odd, tall, onStage } = props;
   const { id, title, done, total, bar, folded, head } = band;
+  const amount = !total ? "0 tasks" : `${done} of ${total}${folded || tall ? "" : " done"}`;
   return (
     <section
       className={css.band}
@@ -228,7 +229,7 @@ function Stage(props: {
         data-stage={id}
         data-folded={folded || undefined}
         aria-expanded={!folded}
-        aria-label={`${title}, ${done} of ${total} done`}
+        aria-label={`${title}, ${total ? `${done} of ${total} done` : amount}`}
         title={`${title} · ${folded ? "Show" : "Hide"} its tasks`}
         style={
           {
@@ -241,10 +242,7 @@ function Stage(props: {
         <span className={css.stageName}>
           <b>{title}</b>
           <Icon name="chevron" />
-          <small>
-            {done} of {total}
-            {!folded && !tall && " done"}
-          </small>
+          <small>{amount}</small>
         </span>
         <span className={css.bar}>
           {bar.map(({ state, checking }, at) => (

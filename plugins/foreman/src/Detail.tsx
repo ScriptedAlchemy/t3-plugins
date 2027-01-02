@@ -17,7 +17,7 @@ import { runTitle } from "./coordinator.ts";
 import css from "./foreman.module.css";
 import { Icon, type IconName } from "./icons.tsx";
 import type { Action, Artifact, Task } from "./model.ts";
-import { beingChecked, ends, heldBack, slots, upNext, type Slot } from "./overview.ts";
+import { ends, heldBack, results, slots, upNext, type Slot } from "./overview.ts";
 import { worksFor } from "./rules.ts";
 
 /** T3 has no view of a single commit. */
@@ -241,14 +241,13 @@ function idleReason({ board, now }: Survey) {
 }
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** One slot for each agent, and below them the results that are being checked, which use none. */
+/** One slot for each agent, and below them the results that are in but not done, which use none. */
 function Now(props: Shared) {
   const { view } = props;
   const working = (task: Task) => [
     view.who(task),
     capital([view.brief(task), view.age(task)].join(" ").trim()),
   ];
-  const checked = beingChecked(view);
   return (
     <Part title="Now">
       {[
@@ -272,7 +271,7 @@ function Now(props: Shared) {
                 : working(task);
           return <Box key={task.id} {...props} task={task} is={is} line={line} />;
         }),
-        ...checked.map((task) => (
+        ...results(view).map((task) => (
           <Box
             key={task.id}
             {...props}
@@ -808,25 +807,29 @@ export function Overview(props: Shared) {
     return (
       <>
         <div className={css.detailBody}>
-          <Header
-            where={board.title}
-            title={board.going ? "Foreman stopped with work left" : "The plan was not finished"}
-            line={stopReason(board)}
-          />
-          <Questions {...props} />
-          {board.going && left.length > 0 && (
-            <dl className={css.facts}>
-              <Fact icon="clock" label="Left">
-                {[...new Set(left.flatMap((item) => ("taskId" in item ? [item.taskId] : [])))]
-                  .slice(0, 4)
-                  .flatMap((id) => board.tasks.filter((task) => task.id === id))
-                  .map((task) => (
-                    <TaskLink key={task.id} {...props} task={task} />
-                  ))}
-              </Fact>
-            </dl>
-          )}
-          <End {...props} />
+          <div className={css.overview}>
+            <div>
+              <Header
+                where={board.title}
+                title={board.going ? "Foreman stopped with work left" : "The plan was not finished"}
+                line={stopReason(board)}
+              />
+              {board.going && left.length > 0 && (
+                <dl className={css.facts}>
+                  <Fact icon="clock" label="Left">
+                    {[...new Set(left.flatMap((item) => ("taskId" in item ? [item.taskId] : [])))]
+                      .slice(0, 4)
+                      .flatMap((id) => board.tasks.filter((task) => task.id === id))
+                      .map((task) => (
+                        <TaskLink key={task.id} {...props} task={task} />
+                      ))}
+                  </Fact>
+                </dl>
+              )}
+            </div>
+            <Questions {...props} />
+            <End {...props} />
+          </div>
         </div>
         <Go {...props} label="Continue" />
       </>
@@ -869,27 +872,31 @@ export function Overview(props: Shared) {
     return (
       <>
         <div className={css.detailBody}>
-          <Header where={board.title} title="Plan ready" line={size} />
-          <Questions {...props} />
-          <dl className={css.facts}>
-            <Fact icon="user" label="Agents">
-              {view.agents.length === 1 && `${view.agents[0]}, `}up to {board.capacity} at once
-            </Fact>
-            <Fact icon="play" label="First">
-              {view.next.map((task) => (
-                <TaskLink key={task.id} {...props} task={task} />
-              ))}
-            </Fact>
-            {outside.length > 0 && (
-              <Fact icon="alert" label="Asks you">
-                {outside.map((task) => (
-                  <TaskLink key={task.id} {...props} task={task} />
-                ))}
-              </Fact>
-            )}
-          </dl>
-          <p className={css.note}>To change it, say so in {thread}.</p>
-          <End {...props} />
+          <div className={css.overview}>
+            <div>
+              <Header where={board.title} title="Plan ready" line={size} />
+              <dl className={css.facts}>
+                <Fact icon="user" label="Agents">
+                  {view.agents.length === 1 && `${view.agents[0]}, `}up to {board.capacity} at once
+                </Fact>
+                <Fact icon="play" label="First">
+                  {view.next.map((task) => (
+                    <TaskLink key={task.id} {...props} task={task} />
+                  ))}
+                </Fact>
+                {outside.length > 0 && (
+                  <Fact icon="alert" label="Asks you">
+                    {outside.map((task) => (
+                      <TaskLink key={task.id} {...props} task={task} />
+                    ))}
+                  </Fact>
+                )}
+              </dl>
+              <p className={css.note}>To change it, say so in {thread}.</p>
+            </div>
+            <Questions {...props} />
+            <End {...props} />
+          </div>
         </div>
         <Go {...props} label="Start the plan" />
       </>

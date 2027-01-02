@@ -2,7 +2,7 @@ import { describe, expect, it } from "@rstest/core";
 import { age, survey } from "./board.ts";
 import { board16 } from "./examples.ts";
 import type { Board } from "./model.ts";
-import { beingChecked, ends, heldBack, slots, upNext } from "./overview.ts";
+import { ends, heldBack, results, slots, upNext } from "./overview.ts";
 import * as T from "./testing.ts";
 import { after, as, get, going, lead, noon, plan, you } from "./testing.ts";
 
@@ -28,8 +28,8 @@ describe("one slot for each agent", () => {
     expect(told(over)).toEqual(["working b", "ended a"]);
     const checked = as(lead, over, T.report("a"));
     expect(told(checked)).toEqual(["working b", "free 1"]);
-    expect(beingChecked(survey(checked, noon)).map(({ id }) => id)).toEqual(["a"]);
-    expect(beingChecked(survey(over, noon))).toEqual([]);
+    expect(results(survey(checked, noon)).map(({ id }) => id)).toEqual(["a"]);
+    expect(results(survey(over, noon))).toEqual([]);
   });
   it("offers a free slot to the task that only waits for an answer", () => {
     const asked = as(lead, going, T.ask("a"), ...T.launch("b"));

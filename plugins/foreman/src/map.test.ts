@@ -41,10 +41,13 @@ describe("what stands out", () => {
       focusOn(view, "staging"),
     );
   });
-  it("keeps the selected task's neighbours lit while the mouse is on another", () => {
-    const both = some(lights(view, { selected: "staging", pointed: "runbook" }).cards, "lit");
-    const each = ["staging", "runbook"].flatMap((id) => some(focusOn(view, id).cards, "lit"));
-    expect(new Set(both)).toEqual(new Set(each));
+  it("is about the task under the mouse, and about the selected one again once the mouse has left", () => {
+    expect(lights(view, { selected: "staging", pointed: "runbook" })).toEqual(
+      focusOn(view, "runbook"),
+    );
+    expect(lights(view, { selected: "staging", pointed: undefined })).toEqual(
+      focusOn(view, "staging"),
+    );
   });
   it("is what a search finds, with what needs the person and what the selection lights", () => {
     const finds = ({ id }: { readonly id: string }) => id === "schema" || id === "migration";

@@ -29,12 +29,13 @@ export function slots(view: Survey): readonly Slot[] {
   const amount = free - coming.length;
   return [...used, ...coming, ...(amount > 0 ? [{ is: "free", amount } as const] : [])];
 }
-/** Results that are being checked. They use no agent. */
-export const beingChecked = ({ board, checking }: Survey) => board.tasks.filter(checking);
+/** Results that are being checked, or accepted and being brought in. They use no agent. */
+export const results = ({ board, state }: Survey) =>
+  board.tasks.filter((task) => task.progress.is === "reported" && state(task) === "working");
 
 export interface Coming {
   readonly task: Task;
-  /** All of it is at work or being checked. Empty when the task only waits for a free agent. */
+  /** All of it is at work or nearly done. Empty when the task only waits for a free agent. */
   readonly waits: readonly Task[];
 }
 /** What starts when something that runs now ends. */
@@ -42,7 +43,7 @@ export function upNext(view: Survey): readonly Coming[] {
   const { board, now, busy, next } = view;
   const later = board.at !== null && Date.parse(board.at) > Date.parse(now);
   if (!board.going || board.paused || board.planning || later) return [];
-  const running = new Set([...busy, ...beingChecked(view)]);
+  const running = new Set([...busy, ...results(view)]);
   return board.tasks
     .filter((task) => task.progress.is === "todo" && view.state(task) === "todo")
     .filter((task) => !next.includes(task))
