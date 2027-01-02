@@ -16,6 +16,7 @@ import { findTask, looks, matches, tasksIn, type Survey } from "./board.ts";
 import css from "./foreman.module.css";
 import {
   layoutGraph,
+  tallBelow,
   type as sizes,
   type Band,
   type Card,
@@ -32,6 +33,7 @@ import {
   lights,
   nets,
   nextCard,
+  opening,
   remember,
   reveal,
   stageWords,
@@ -42,7 +44,8 @@ import type { Task } from "./model.ts";
 /** Phones have three tabs, as T3's workflow runs do. Each points out some tasks and hides none. */
 export type Scope = "asks" | "working" | "all";
 /** How large the map is drawn, or the wish to see all of it. */
-export type Zoom = number | "fit";
+/** "open" is how the map opens, and "fit" is all of it. Both become a number once the map knows its room. */
+export type Zoom = number | "fit" | "open";
 
 type MapProps = {
   readonly view: Survey;
@@ -51,7 +54,7 @@ type MapProps = {
   readonly scope: Scope;
   readonly query: string;
   readonly zoom: Zoom;
-  readonly onZoom: (to: number) => void;
+  readonly onZoom: (to: Zoom) => void;
   /** The stages that the person opened or closed by hand. */
   readonly stages: ReadonlyMap<string, boolean>;
   readonly onStage: (id: string, open: boolean) => void;
@@ -79,11 +82,15 @@ function measureIn(element: HTMLElement): Measure {
 /** How wide the map may be and how wide its text is, again whenever either can have changed. */
 function useRoom(area: RefObject<HTMLDivElement | null>) {
   const [width, setWidth] = useState(0);
+  const [height, setHeight] = useState(0);
   const [measure, setMeasure] = useState<Measure>();
   useLayoutEffect(() => {
     const element = area.current;
     if (!element) return;
-    const resize = () => setWidth(element.clientWidth);
+    const resize = () => {
+      setWidth(element.clientWidth);
+      setHeight(element.clientHeight);
+    };
     const read = () => setMeasure(() => measureIn(element));
     resize();
     read();
@@ -95,7 +102,7 @@ function useRoom(area: RefObject<HTMLDivElement | null>) {
       document.fonts.removeEventListener("loadingdone", read);
     };
   }, [area]);
-  return { width, measure };
+  return { width, height, measure };
 }
 
 /** Cards slide when the work moves on. A new width or a new font puts them in place at once. */
@@ -297,6 +304,10 @@ function Legend({ view, graph }: { readonly view: Survey; readonly graph: Graph 
 const arrows: Readonly<Record<string, Direction>> = {
   ...{ ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" },
 };
+/** A map that runs downwards opens at full size: its cards have the whole width already. */
+const opens: typeof opening = (sized, width, height) =>
+  width < tallBelow ? 1 : opening(sized, width, height);
+
 const taskAt = (target: EventTarget) =>
   (target as Element).closest<HTMLElement>("[data-task]")?.dataset["task"];
 
@@ -304,17 +315,27 @@ export function WorkMap(props: MapProps) {
   const { view, selected, onSelect, scope, query, zoom, onZoom, stages, onStage, phone } = props;
   const { board } = view;
   const area = useRef<HTMLDivElement>(null);
-  const { width, measure } = useRoom(area);
-  const graph = useMemo(
-    () => (width && measure ? layoutGraph(view, { width, measure, stages }) : undefined),
+  const { width, height, measure } = useRoom(area);
+  const scale = typeof zoom === "number" ? zoom : 1;
+  // A smaller map has more room, and is laid out for it: the cards get wider and the map lower. The form
+  // stays what the real width asks for.
+  const sized = useCallback(
+    (by: number) =>
+      layoutGraph(view, {
+        ...{ width: width < tallBelow ? width : width / Math.min(1, by), measure: measure! },
+        stages,
+      }),
     [view, width, measure, stages],
+  );
+  const graph = useMemo(
+    () => (width && measure ? sized(scale) : undefined),
+    [sized, width, measure, scale],
   );
   const still = useStill(graph, measure);
   const nodes = useMemo(
     () => (graph && measure ? graph.cards.map((card) => saidOn(card, view, measure)) : []),
     [graph, view, measure],
   );
-  const scale = zoom === "fit" ? 1 : zoom;
   const id = selected?.id;
   const [pointed, setPointed] = useState<string>();
 
@@ -332,9 +353,9 @@ export function WorkMap(props: MapProps) {
   );
   const painted = useMemo(() => (graph ? nets(graph.lines, light.lines) : []), [graph, light]);
 
-  const latest = useRef({ graph, scale, finds });
+  const latest = useRef({ graph, scale, finds, sized });
   useLayoutEffect(() => {
-    latest.current = { graph, scale, finds };
+    latest.current = { graph, scale, finds, sized };
   });
   /** Scrolls a card into view, and no further than that takes. */
   const show = useCallback((task: string | undefined) => {
@@ -366,7 +387,9 @@ export function WorkMap(props: MapProps) {
     const before = Math.max(0, map.opensAt - (wide ? 64 : 16)) * by;
     element.scrollTo(wide ? before : 0, wide ? 0 : before);
     if (wide) show(map.cards.find(({ x }) => x === map.opensAt)?.id);
-  }, [form, width, measure, show]);
+    // What waits for the person is never left below the edge.
+    show(view.withState("asks")[0]?.id);
+  }, [form, width, height, measure, scale, show]);
 
   useLayoutEffect(() => {
     const element = area.current;
@@ -391,22 +414,39 @@ export function WorkMap(props: MapProps) {
 
   // What was in the middle stays there.
   const drawn = useRef(scale);
+  /** The size that the map gave itself when it opened. Any other size is the person's. */
+  const opened = useRef<number>(undefined);
   useLayoutEffect(() => {
     const element = area.current;
     if (!element || !graph) return;
-    if (zoom === "fit") {
-      onZoom(fitted(graph, element.clientWidth, element.clientHeight));
+    if (typeof zoom !== "number") {
+      const room = [element.clientWidth, element.clientHeight] as const;
+      const to = zoom === "fit" ? fitted(sized, ...room) : opens(sized, ...room);
+      opened.current = zoom === "open" ? to : undefined;
+      onZoom(to);
       return;
     }
+    // A size that is neither the one the map opened at nor the one it has is the person's choice.
+    if (zoom !== opened.current && zoom !== drawn.current) moved.current = true;
     const by = zoom / drawn.current;
     drawn.current = zoom;
-    if (by === 1) return;
+    // A map that opens anew is put where the work is, above. Only the person's own step keeps the middle.
+    if (by === 1 || !moved.current) return;
     const middle = (scroll: number, size: number) => (scroll + size / 2) * by - size / 2;
     element.scrollTo(
       middle(element.scrollLeft, element.clientWidth),
       middle(element.scrollTop, element.clientHeight),
     );
-  }, [zoom, graph, onZoom]);
+  }, [zoom, graph, sized, onZoom]);
+  // The details below take their room after the map is drawn. Until the person moves the map, it opens
+  // again for the room that it ends up with. Only a new room does this: the board moving on must not.
+  useLayoutEffect(() => {
+    if (opened.current === undefined || moved.current || !width) return;
+    const to = opens(latest.current.sized, width, height);
+    if (to === opened.current) return;
+    opened.current = to;
+    onZoom(to);
+  }, [width, height, onZoom]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;

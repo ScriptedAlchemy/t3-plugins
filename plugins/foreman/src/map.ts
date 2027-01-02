@@ -153,6 +153,27 @@ export const zoomed = (zoom: number, way: 1 | -1) =>
   way > 0
     ? zooms.find((step) => step > zoom + 0.01)
     : zooms.findLast((step) => step < zoom - 0.01);
-/** All of the map at once, as far as it stays readable, and never larger than it was laid out. */
-export const fitted = (graph: Pick<Graph, "width" | "height">, width: number, height: number) =>
-  Math.max(zooms[0]!, Math.min(1, width / graph.width, height / Math.max(1, graph.height)));
+const fits = [1, 0.9, 0.8, 0.75, 0.7, 0.65, 0.5, 0.4];
+/** The map laid out for the room that it has at a size: at 0.8 the same place holds a quarter more. */
+export type Sized = (zoom: number) => Pick<Graph, "width" | "height">;
+const shows = (sized: Sized, width: number, height: number) => (zoom: number) => {
+  const graph = sized(zoom);
+  return graph.width * zoom <= width + 1 && graph.height * zoom <= height + 1;
+};
+/** The largest size at which all of the map shows at once, as far as it stays readable. */
+export const fitted = (sized: Sized, width: number, height: number) =>
+  fits.find(shows(sized, width, height)) ?? fits.at(-1)!;
+/** Three quarters of T3's 13 px is about what its smallest labels have. */
+const readable = 0.75;
+/**
+ * How the map opens: all of it, where the words stay easy to read, so that no card is cut off. A plan too
+ * tall for that opens as small as still reads well, and is scrolled up and down only. One that is too wide
+ * even then opens at full size, where the work is.
+ */
+export function opening(sized: Sized, width: number, height: number) {
+  const sizes = fits.filter((zoom) => zoom >= readable);
+  const whole = sizes.find(shows(sized, width, height));
+  if (whole !== undefined) return whole;
+  const least = sizes.at(-1)!;
+  return sized(least).width * least <= width + 1 ? least : 1;
+}

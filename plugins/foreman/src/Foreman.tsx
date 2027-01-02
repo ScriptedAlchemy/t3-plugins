@@ -111,7 +111,7 @@ function Switch<Value extends string>(props: {
 
 function Stepper(props: { readonly zoom: Zoom; readonly onZoom: (to: Zoom) => void }) {
   const { zoom, onZoom } = props;
-  const now = zoom === "fit" ? 1 : zoom;
+  const now = typeof zoom === "number" ? zoom : 1;
   const [out, closer] = [zoomed(now, -1), zoomed(now, 1)];
   return (
     <span className={css.stepper} role="group" aria-label="Zoom">
@@ -160,7 +160,7 @@ export function Foreman(props: {
   const [scope, setScope] = useState<Scope>("all");
   const [shown, setShown] = useState<"map" | "list">("map");
   const [query, setQuery] = useState("");
-  const [zoom, setZoom] = useState<Zoom>(1);
+  const [zoom, setZoom] = useState<Zoom>("open");
   const [stages, setStages] = useState<ReadonlyMap<string, boolean>>(new Map());
   const putStage = useCallback(
     (id: string, open: boolean) => setStages((old) => new Map(old).set(id, open)),

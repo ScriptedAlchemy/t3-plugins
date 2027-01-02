@@ -4,6 +4,7 @@ import { board16, board48, fixed } from "./examples.ts";
 import { focusOn, layoutGraph, type Font } from "./graph.ts";
 import {
   fitted,
+  opening,
   lights,
   nets,
   nextCard,
@@ -156,10 +157,30 @@ describe("scrolling and size", () => {
     ]);
     expect([zoomed(1.5, 1), zoomed(0.4, -1)]).toEqual([undefined, undefined]);
   });
+  /** A map that is the same at every size. */
+  const fixed = (width: number, height: number) => () => ({ width, height });
+  /** A map that fills the room it is laid out for, and is lower the wider its cards are. */
+  const flexible = (zoom: number) => ({ width: 1000 / zoom, height: 700 * zoom });
   it("fits the whole plan, never enlarged and never too small to read", () => {
-    expect(fitted({ width: 1000, height: 500 }, 1000, 600)).toBe(1);
-    expect(fitted({ width: 2000, height: 500 }, 1000, 600)).toBe(0.5);
-    expect(fitted({ width: 1000, height: 1000 }, 1000, 600)).toBe(0.6);
-    expect(fitted({ width: 9000, height: 500 }, 1000, 600)).toBe(0.4);
+    expect(fitted(fixed(1000, 500), 1000, 600)).toBe(1);
+    expect(fitted(fixed(2000, 500), 1000, 600)).toBe(0.5);
+    expect(fitted(fixed(1000, 1000), 1000, 600)).toBe(0.5);
+    expect(fitted(fixed(9000, 500), 1000, 600)).toBe(0.4);
+  });
+  it("lays the map out for the room a smaller size gives it", () => {
+    // Shrunk as drawn, 700 px would need 0.8. Laid out again it is lower, and 0.9 is enough.
+    expect(fitted(fixed(1000, 700), 1000, 600)).toBe(0.8);
+    expect(fitted(flexible, 1000, 600)).toBe(0.9);
+  });
+  it("opens on as much of the plan as stays easy to read", () => {
+    expect(opening(fixed(1000, 500), 1000, 600)).toBe(1);
+    expect(opening(flexible, 1000, 600)).toBe(0.9);
+    expect(opening(fixed(1000, 740), 1000, 600)).toBe(0.8);
+    expect(opening(fixed(1000, 790), 1000, 600)).toBe(0.75);
+    // Too tall at any size that reads well: as much of it as that allows.
+    expect(opening(fixed(1000, 1000), 1000, 600)).toBe(0.75);
+    // Too wide as well: full size, since it is scrolled both ways anyway.
+    expect(opening(fixed(2000, 500), 1000, 600)).toBe(1);
+    expect(opening(fixed(2000, 2000), 1000, 600)).toBe(1);
   });
 });
