@@ -1,9 +1,9 @@
 import { expect, test } from "@rstest/core";
 import { join, split } from "./pages.ts";
 import { initial } from "./rules.ts";
-import type { Board } from "./model.ts";
+import type { StoredBoard } from "./stored.ts";
 
-const program: Board = {
+const program: StoredBoard = {
   ...initial,
   waves: [{ id: "W", title: "Release" }],
   tasks: Array.from({ length: 118 }, (_, index) => ({
