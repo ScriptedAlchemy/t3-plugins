@@ -78,7 +78,7 @@ If T3 Code is [linked](https://github.com/ScriptedAlchemy/t3code/blob/main/docs/
 - **Here** is the default, and everything that needs nothing special runs here.
 - **Elsewhere** only if this machine has not got the system, or the task is heavy, this machine is busy and another one has more room. A machine that is overloaded or does not answer never gets work.
 - The [Machines](../machines/README.md) plugin says how busy each one is. Without it, or when no machine has room, the task runs here.
-- The number of agents that you allow counts for this machine. Each other one takes at most two more.
+- The number of agents that you allow counts for this machine. Each other one takes at most two more, also when no agent is free here.
 
 The card names the machine behind the agent, and **Machine** in the details says why the task went there or stayed. T3 Code cannot open a thread of another machine beside a chat, so open it in T3 Code there.
 

@@ -17,8 +17,6 @@ const systems = {
 
 /** The machine that has this task's worker, or nothing when it is this one. */
 export const elsewhere = ({ place }: Task) => place?.machine;
-/** Whether the machines have to be read before this task can start. */
-export const isPicky = ({ system, heavy }: Task) => system !== undefined || heavy === true;
 
 /** Best first. A machine with any other verdict never gets a worker from here. */
 const verdicts = ["free", "busy"];
@@ -68,8 +66,11 @@ export function choose(
   return machine ? { reason: why, machine } : { reason: `${why} No other machine can take it now.` };
 }
 
-/** The start of every branch name that this plan uses on the shared remote. It stays the same once used. */
-export function sharedName(board: Board, thread: string) {
+/**
+ * The start of every branch name that this plan uses on the shared remote. It stays the same once used, also
+ * if the title changed between the push and the start.
+ */
+export function sharedName(board: Board, thread: string, used?: string) {
   if (board.shared) return board.shared;
   const title = board.title
     .toLowerCase()
@@ -78,7 +79,8 @@ export function sharedName(board: Board, thread: string) {
     .replace(/^-|-$/g, "");
   // Two plans with one title, maybe on two machines, must not share a branch.
   const own = thread.replace(/[^a-zA-Z0-9]/g, "").slice(-8).toLowerCase();
-  return `foreman/${title || "plan"}-${own}`;
+  const earlier = new RegExp(`^(foreman/[a-z0-9-]+-${own})/plan$`).exec(used ?? "")?.[1];
+  return earlier ?? `foreman/${title || "plan"}-${own}`;
 }
 /** Git cannot have a branch `x` beside `x/y`, so the plan's own branch is one level down too. */
 export const planBranch = (shared: string) => `${shared}/plan`;

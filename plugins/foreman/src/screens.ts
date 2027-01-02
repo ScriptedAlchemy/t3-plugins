@@ -228,7 +228,7 @@ function home(view: Survey): PluginScreenView {
                       ? "Paused"
                       : later
                         ? `Starts ${distance(later, now)}`
-                        : `Up to ${count(board.capacity, "agent")} at once`,
+                        : `Up to ${count(board.capacity, "agent")} at once${view.most > board.capacity ? " here" : ""}`,
                   },
                 ),
               ],

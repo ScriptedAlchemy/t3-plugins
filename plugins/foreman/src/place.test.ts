@@ -8,6 +8,7 @@ import type { Board, Machine } from "./model.ts";
 import { slots } from "./overview.ts";
 import { choose, mostElsewhere } from "./place.ts";
 import { runEnded } from "./rules.ts";
+import { afterRun } from "./wake.ts";
 import { screenView } from "./screens.ts";
 import { guide, skills } from "./skills.ts";
 import * as T from "./testing.ts";
@@ -76,6 +77,23 @@ describe("the machine for a task", () => {
     // Only the last one uses the one agent that the person allows here.
     expect(T.refusal(board, lead, T.dispatch("a"))).toMatch(/All 1 agents are busy/);
     expect(ready(board, noon)).toEqual([]);
+  });
+  it("is looked for although no agent is free here, once each time a worker ends", () => {
+    const light = [T.task("a"), T.task("b"), T.task("h", "one", [], mac), T.complete];
+    const full = as(lead, going, ...light, ...T.launch("a"), ...T.launch("b"));
+    expect(todo(full, noon)).toEqual([{ do: "dispatch", taskId: "h", attempt: 0 }]);
+    const pushed = { pushed: { branch: "foreman/release-lead/plan", commit: T.sha } };
+    const sent = as(lead, full, dispatchTo("h", [machine("studio", "free", "darwin"), own("busy")], pushed));
+    expect(get(sent, "h").place?.machine?.label).toBe("studio");
+    // Nobody has room: it waits, and nothing is offered again and again.
+    const waits = as(lead, full, dispatchTo("h", [own("busy")], {}));
+    expect(get(waits, "h")).toMatchObject({ attempt: 0, progress: { is: "todo" } });
+    expect(get(waits, "h").place?.reason).toMatch(/It waits for a free agent here\.$/);
+    expect(requestFor(waits, T.dispatch("h"))).toBeNull();
+    expect(todo(waits, noon)).toEqual([]);
+    const freed = as(lead, waits, T.report("a"));
+    expect(todo(freed, noon)).toContainEqual({ do: "dispatch", taskId: "h", attempt: 0 });
+    expect(get(as(lead, freed, dispatchTo("h", [own("busy")], {})), "h").progress.is).toBe("starting");
   });
 });
 
@@ -181,6 +199,29 @@ describe("a worker elsewhere", () => {
     const run = { threadId: lead, endedAt: after(1), status: "completed" } as const;
     const expired = runEnded(working, { ...run, over: new Set(["a-1"]) }, after(1))!;
     expect(todo(expired, after(1))).toContainEqual({ do: "report", taskId: "a", attempt: 1 });
+  });
+  it("is noticed when it ends after the plan moved to another thread", () => {
+    const moved = as(undefined, T.ended(as(lead, sent, linkTo("big", "a"))), T.go("next"));
+    const run = { threadId: lead, endedAt: after(1), status: "completed" } as const;
+    const heard = afterRun(moved, { ...run, over: new Set(["a-1"]) }, after(1), 9);
+    expect(heard && todo(heard.board, after(1))).toContainEqual({ do: "report", taskId: "a", attempt: 1 });
+    expect(heard?.wakes.map(({ threadId }) => String(threadId))).toEqual(["next"]);
+  });
+  it("is checked again here once its commits are in, and its branch is gone", () => {
+    const plan = [T.task("z", "two", ["a"], heavy), T.complete, ...T.finish("a"), ...T.finish("b")];
+    const done = as(lead, going, ...plan, dispatchTo("z", rows), linkTo("big", "z"), T.report("z"), T.accept("z"));
+    const again = as(lead, T.as(undefined, done, T.redo("a")), ...T.finish("a", 2));
+    expect(is(again, "z")).toBe("reported");
+    expect(standing(again, noon)).not.toContain("foreman/");
+  });
+  it("gets a branch that no dropped task used, and the one that was pushed before a new title", () => {
+    const dropped = as(lead, sent, dispatchTo("b", rows), linkTo("big", "b"), T.report("b"), {
+      ...{ type: "drop", taskId: "b", reason: "No." },
+    });
+    const anew = as(lead, dropped, T.task("b", "one", [], heavy), T.complete, dispatchTo("b", rows));
+    expect(get(anew, "b").place?.machine?.branch).toBe("foreman/release-lead/b-2");
+    const titled = as(lead, needing(heavy), { type: "configure", title: "New", capacity: 2 });
+    expect(as(lead, titled, dispatchTo("a", rows)).shared).toBe("foreman/release-lead");
   });
   it("is named on its card, in its slot, in the details and on the phone", () => {
     const board: Board = as(lead, sent, linkTo("big", "a"));

@@ -1,6 +1,6 @@
-import { asks, isApproved, isBusy, isOfficial, todo } from "./lists.ts";
+import { asks, isApproved, isBusy, isOfficial, isPicky, todo } from "./lists.ts";
 import type { Action, Board, Task, Todo } from "./model.ts";
-import { elsewhere, isPicky } from "./place.ts";
+import { elsewhere } from "./place.ts";
 import { release } from "./release.ts";
 
 /*
@@ -91,7 +91,7 @@ export function standing(board: Board, now: string): string {
     official.length > 0 &&
       `If they just answered about ${official.map(named).join(", ")}, end your turn once the rest is done. Foreman then reads the answer from T3 and wakes you.`,
     away.length > 0 &&
-      `At work on other machines: ${away.map((task) => `${task.id} on ${elsewhere(task)!.label}`).join(", ")}. Call t3_environment_links in this turn. If one of them does not answer or its link expired, its worker is lost: stop it with task_cancel and send redo.`,
+      `At work on other machines: ${away.map((task) => `${task.id} on ${elsewhere(task)!.label}`).join(", ")}. Call t3_environment_links in this turn. If one of them does not answer or its link expired, its worker is lost: stop it with task_cancel if this thread started it, and send redo.`,
     steps.length > 0 && ["Next:", ...steps, "", closing].join("\n"),
     "Before you change the board, read it with t3_p_t3__foreman_board. Input {guide:true} adds the rules.",
   ]

@@ -13,6 +13,11 @@ export const isBusy = ({ progress }: Task) =>
   progress.is === "starting" || progress.is === "working";
 /** It takes one of the agents that the person allows here. Other machines have a limit of their own. */
 export const isBusyHere = (task: Task) => isBusy(task) && !task.place?.machine;
+export const isFullHere = (board: Board) => board.tasks.filter(isBusyHere).length >= board.capacity;
+/** Whether the machines have to be read before this task can start. */
+export const isPicky = ({ system, heavy }: Task) => system !== undefined || heavy === true;
+/** It may start elsewhere although no agent is free here. */
+const mayLeave = (task: Task) => isPicky(task) && !task.place;
 /** The person has not answered yet. */
 export const isOpen = ({ asked }: Task) => asked !== undefined && asked.choice === undefined;
 /** It may not start before the person allows what it does. */
@@ -117,14 +122,15 @@ function refusalFor(board: Board, task: Task, now: string, get: Blockers, busy: 
   if (isOpen(task)) return `${id} waits for the user's answer.`;
   if (isForbidden(task))
     return `${id} waits for the user's permission: ${task.outside}. Only T3's record of their answer gives it, and Foreman reads that when your turn ends.`;
-  return busy < board.capacity
+  // Another machine may have room for it. It is tried once each time a worker ends.
+  return busy < board.capacity || mayLeave(task)
     ? null
     : `All ${board.capacity} agents are busy.`;
 }
 
 /**
- * What could start now, in the order of the stages, as many as there are free agents here. Work that may go
- * to another machine waits for one too, because it runs here if no other machine takes it.
+ * What could start now, in the order of the stages: as many as there are free agents here, and work that
+ * another machine may take.
  */
 export function ready(board: Board, now: string): readonly Task[] {
   const order = board.waves.map(({ id }) => id);
@@ -133,7 +139,7 @@ export function ready(board: Board, now: string): readonly Task[] {
   return board.tasks
     .filter((task) => refusalFor(board, task, now, get, busy) === null)
     .sort((a, b) => order.indexOf(a.waveId) - order.indexOf(b.waveId))
-    .slice(0, Math.max(0, board.capacity - busy));
+    .filter((task, at) => at < board.capacity - busy || mayLeave(task));
 }
 
 /** What the coordinator can do now without waiting for anyone, most urgent first. */

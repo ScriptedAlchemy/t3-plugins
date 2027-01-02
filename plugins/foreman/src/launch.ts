@@ -1,4 +1,4 @@
-import { refusal } from "./lists.ts";
+import { isFullHere, isPicky, refusal } from "./lists.ts";
 import type { Board, Place, Task } from "./model.ts";
 import {
   change,
@@ -11,7 +11,7 @@ import {
   type Of,
   type Outcome,
 } from "./outcome.ts";
-import { choose, elsewhere, isPicky, planBranch, resultBranch, sharedName } from "./place.ts";
+import { choose, elsewhere, planBranch, resultBranch, sharedName } from "./place.ts";
 
 /*
  * The coordinator starts the workers with `delegate_task` and tells the board what T3 answered. Nothing
@@ -36,7 +36,7 @@ function placeFor(
   const { environmentId, label } = machine;
   if (unshared)
     return { place: { reason: `${reason} ${label} cannot get the code: ${unshared}` } };
-  const shared = sharedName(board, thread);
+  const shared = sharedName(board, thread, pushed?.branch);
   const branch = planBranch(shared);
   if (pushed?.branch !== branch)
     return [
@@ -72,6 +72,10 @@ export function launch(board: Board, task: Task, action: Of<"dispatch">, call: C
   const chosen = placeFor(board, task, action, thread, here);
   if (typeof chosen === "string") return fail(chosen);
   const { place, shared } = chosen;
+  if (place && !place.machine && isFullHere(board)) {
+    const reason = `${place.reason} It waits for a free agent here.`;
+    return changeTask(board, call, `${task.id} waits. ${reason}`, { ...task, place: { reason } });
+  }
   const attempt = task.attempt + 1;
   const where = place?.machine ? ` on ${place.machine.label}` : "";
   const message = `Launched attempt ${attempt} of ${task.id}${where}.${place ? ` ${place.reason}` : ""}`;

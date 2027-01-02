@@ -40,7 +40,10 @@ export type Machine = typeof Machine.Type;
 const commit = S.String.check(S.isPattern(/^([0-9a-f]{40}|[0-9a-f]{64})$/));
 /** The plan's code as it was pushed for a worker elsewhere. */
 const pushed = S.Struct({ branch: line, commit });
-/** Where the worker of the current attempt runs, and why. Tasks that need nothing special have none. */
+/**
+ * Where the worker of the current attempt runs, and why. Tasks that need nothing special have none. On a task
+ * that has not started, it says that no machine could take it and that it waits for an agent here.
+ */
 const Place = S.Struct({
   reason: text,
   /** Missing when it runs here. */
@@ -168,6 +171,8 @@ export const Board = S.Struct({
   planning: S.optionalKey(S.Literal(true)),
   /** How the names of this plan's branches on the shared remote start, once it has any. */
   shared: S.optionalKey(line),
+  /** The last attempt of each dropped task that had one. A new task with its name counts on from there. */
+  dropped: S.optionalKey(S.Record(S.String, count)),
   /** The person decides on every result. */
   reviews: S.optionalKey(S.Literal("user")),
   waves: S.Array(wave),

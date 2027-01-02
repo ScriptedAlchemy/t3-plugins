@@ -171,7 +171,10 @@ async function step(agent: Agent, item: Step, script: Script) {
         writeFileSync(join(shared(), "asked"), "");
         return ask(taskId!, name, ["Foreman", "Overseer"]);
       }
-      const { request } = await dispatch(agent, task, script);
+      const reply = await dispatch(agent, task, script);
+      const { request } = reply;
+      // No machine has room, so it waits.
+      if (!request) return reply;
       await call("orchestrator_capabilities", {});
       const child = await call(request.tool, {
         ...request.args,

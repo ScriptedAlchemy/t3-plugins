@@ -158,6 +158,19 @@ test.concurrent("without a shared remote the work stays here, and the card says 
   expect(one!.attempt).toBe(1);
 });
 
+test.concurrent("a full machine keeps no task from one with room", async () => {
+  const release = join(remotes, "full");
+  const light = { until: release };
+  const plan = await beginOnBoth("full", busy, make("T1", light), make("T2", light), make("T3", {}, [], heavy));
+  await plan.say("go");
+  // Both agents here are still at work when it is done.
+  await plan.done("T3");
+  expect((await plan.tasks()).map(({ progress }) => progress.is)).toEqual(["working", "working", "done"]);
+  await writeFile(release, "");
+  const three = (await plan.done())[2]!;
+  expect(three.place!.machine!.environmentId).toBe(plan.ids.there);
+});
+
 // This one ends the other server, so it runs alone, after the others.
 test("a task whose machine dies is done again", async () => {
   const release = join(remotes, "release");
