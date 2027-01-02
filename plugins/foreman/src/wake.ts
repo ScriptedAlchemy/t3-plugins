@@ -1,6 +1,6 @@
+import type { ThreadWake } from "t3_api/feature-domain";
 import { hear, type Heard } from "./answers.ts";
 import { wakeText } from "./coordinator.ts";
-import type { ThreadWake } from "./host.ts";
 import { left, maxIdle } from "./lists.ts";
 import type { Action, Board } from "./model.ts";
 import { runEnded, type Ended } from "./rules.ts";
@@ -17,7 +17,7 @@ function wakeFor(board: Board, now: string, revision: number): readonly ThreadWa
   return [
     {
       type: "thread.wake",
-      threadId: coordinator.threadId,
+      threadId: coordinator.threadId as ThreadWake["threadId"],
       key: `r${revision}`,
       summary: "Foreman has work left",
       text: wakeText(board),

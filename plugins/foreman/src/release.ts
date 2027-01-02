@@ -77,8 +77,8 @@ export const release = {
   projectStorageWatch: "1",
   /** T3's record of who answered a question, and of the workers that a thread started. */
   evidence: { version: "3" },
-  // The released types do not know it yet. An older T3 refuses a release that declares it.
-  ...({ threadWake: "1" } as const),
+  /** An older T3 refuses a release that declares this. */
+  threadWake: "1",
   contexts: [standingContext],
   finalizations: [
     {

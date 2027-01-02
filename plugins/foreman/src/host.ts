@@ -4,37 +4,7 @@ import * as S from "effect/Schema";
 import type { FeatureEvidence } from "t3_api/feature-evidence";
 import type { Heard } from "./answers.ts";
 
-/*
- * What Foreman uses of T3 that no released plugin API has yet, by its shape in T3's own source
- * (packages/plugin-api/src/featureDomain.ts and featureRelease.ts, and the runtime request in
- * packages/contracts/src/orchestrationV2.ts). Once a nightly has it, only this file changes, and the
- * `threadWake` of release.ts.
- */
-
-/** Gives a thread of this project another turn, once per key. T3 names the plugin to the agent. */
-export interface ThreadWake {
-  readonly type: "thread.wake";
-  readonly threadId: string;
-  readonly key: string;
-  /** One line for the person, in the thread. */
-  readonly summary: string;
-  /** What the agent reads. */
-  readonly text: string;
-}
-/** The released types do not list the wake among the intents of a command or a task. */
-export const intents = (wakes: readonly ThreadWake[]) => wakes as readonly never[];
-
-/** Lets a phone open the question itself instead of the screen behind this line. */
-export const opensRequest = <Item extends object>(
-  item: Item,
-  request: { readonly threadId: string; readonly requestId: string },
-): Item => ({ ...item, request });
-
-/** The thread whose agent sent a command. A person's client has none. */
-export const callingThread = (principal: {
-  readonly sessionId: string;
-  readonly threadId?: string;
-}): string | undefined => principal.threadId;
+/* What Foreman reads of T3's own records, which T3 hands over as JSON. */
 
 const Responder = S.Struct({ type: S.Literals(["person", "agent"]) });
 /** T3's record of a question. `respondedBy` is missing when T3 does not know who it was. */

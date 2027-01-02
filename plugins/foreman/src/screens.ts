@@ -24,7 +24,6 @@ import {
   type State,
   type Survey,
 } from "./board.ts";
-import { opensRequest } from "./host.ts";
 import { Action, type Artifact, type Board, type Task } from "./model.ts";
 import { act, domain, screens } from "./release.ts";
 
@@ -294,8 +293,10 @@ const note = (label: string, placeholder: string): PluginScreenItem => ({
 function question(task: Task): Link {
   const { text, threadId, requestId } = task.asked!;
   const detail = clip(`About “${task.title}”. Answer it in the chat.`, 300);
-  const line = link(text, screens.task, { task: task.id }, { ...signs.asks, detail });
-  return opensRequest(line, { threadId, requestId });
+  return {
+    ...link(text, screens.task, { task: task.id }, { ...signs.asks, detail }),
+    request: { threadId, requestId } as NonNullable<Link["request"]>,
+  };
 }
 
 function taskDetail(view: Survey, task: Task): PluginScreenView {

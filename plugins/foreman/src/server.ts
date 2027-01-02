@@ -14,7 +14,7 @@ import { FeatureProjectStorage } from "t3_api/feature-project-storage";
 import { implementFeatureOperation, type ServerFeaturePlugin } from "t3_api/feature-server";
 import { defineFeatureSkillPack } from "t3_api/feature-skill-pack";
 import { requestFor, standing } from "./coordinator.ts";
-import { callingThread, intents, readThread } from "./host.ts";
+import { readThread } from "./host.ts";
 import { isOpen, todo } from "./lists.ts";
 import type { Board } from "./model.ts";
 import { board, change, conflict, screen, screenChange } from "./operations.ts";
@@ -92,7 +92,7 @@ const update = implementFeatureProjectCommand(
       const { board, revision, size } = yield* stored(records);
       if (command.revision !== undefined && revision !== command.revision)
         return yield* Result.fail(conflict);
-      const thread = callingThread(principal);
+      const thread = principal.threadId;
       const result = decide(board, command.action, logicalTime, allocatedIds[0], thread);
       if (!result.ok) return yield* Result.fail(result.error);
       // An agent's own thread is running already, and T3 refuses a wake from its tool.
@@ -101,7 +101,7 @@ const update = implementFeatureProjectCommand(
         : afterPress(result.board, [command.action], logicalTime, revision + 1);
       return {
         projectWrites: [yield* save(size, revision, result.board)] as const,
-        intents: intents(wakes),
+        intents: wakes,
         result: {
           revision: revision + 1,
           todo: listed(result.board, logicalTime),
@@ -128,7 +128,7 @@ const press = implementFeatureProjectCommand(
       }
       return {
         projectWrites: [yield* save(size, revision, next)] as const,
-        intents: intents(afterPress(next, actions, logicalTime, revision + 1)),
+        intents: afterPress(next, actions, logicalTime, revision + 1),
         result,
       };
     }).pipe(Result.mapError((message) => ({ message }))),
@@ -166,7 +166,7 @@ const settle = defineFeatureTask({
       if (!next) return nothing;
       const saved = save(pages.length, revision, next.board);
       return Result.isSuccess(saved)
-        ? { ...nothing, projectWrites: [saved.success] as const, intents: intents(next.wakes) }
+        ? { ...nothing, projectWrites: [saved.success] as const, intents: next.wakes }
         : nothing;
     }),
 });
