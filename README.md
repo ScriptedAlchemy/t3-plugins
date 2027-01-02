@@ -23,7 +23,7 @@ For platform-specific plugins, the site keeps the current build and the most rec
 
 ## Build
 
-You need Node 26, pnpm, and a T3 Code nightly that serves its plugin API. You don't need a T3 Code checkout.
+You need Node 26, pnpm, and Git. You don't need a T3 Code checkout.
 
 ```sh
 pnpm install
@@ -36,7 +36,7 @@ This builds each plugin and packages it with `t3 plugins pack`. To build only so
 
 | `T3_API_URL` | API |
 | --- | --- |
-| Not set | The T3 Code that is running on this machine |
+| Not set | The T3 Code that is running on this machine, or the latest nightly if none serves the API |
 | `https://scriptedalchemy.github.io/t3code/t3_api/nightly.json` | The latest nightly on GitHub Pages |
 | `https://scriptedalchemy.github.io/t3code/t3_api/v<version>` | One release |
 

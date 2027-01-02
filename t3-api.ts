@@ -2,59 +2,49 @@
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { setTimeout } from "node:timers/promises";
-import { createInstance } from "@module-federation/runtime";
-import type { PackageType, RemoteKeys } from "./@mf-types/t3_api_node/apis.d.ts";
+import { createInstance, type PackageType, type RemoteKeys } from "@module-federation/runtime";
 import { localApi } from "./local-api.ts";
 
-async function runningApp() {
+const nightly = "https://scriptedalchemy.github.io/t3code/t3_api/nightly.json";
+
+/** Throws unless the address serves t3_api. An old T3 Code answers any address with its web page. */
+async function check(api: string) {
+  const response = await fetch(`${api}/node/mf-manifest.json`);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  await response.json();
+}
+
+/** The API of the T3 Code that runs on this machine, or the latest nightly when none serves it. */
+async function defaultApi() {
   const file = join(process.env.T3CODE_HOME || join(homedir(), ".t3"), "userdata/server-runtime.json");
   try {
     const { origin }: { origin: string } = JSON.parse(await readFile(file, "utf8"));
-    return `${origin}/federation/t3_api`;
+    const api = `${origin}/federation/t3_api`;
+    await check(api);
+    return api;
   } catch {
-    throw new Error(`T3 Code is not running (no ${file}). Start it, or set T3_API_URL.`);
+    console.warn("No T3 Code here serves the plugin API, so this uses the latest nightly.");
+    return nightly;
   }
 }
 
-async function get(url: string, retries = 4): Promise<{ url?: string }> {
-  const response = await fetch(url).catch((cause) => {
-    throw new Error(`Cannot reach the T3 API at ${url}. Start T3 Code, or set T3_API_URL.`, { cause });
-  });
-  // GitHub's file host often answers 503 or 429 for a few seconds.
-  if ((response.status >= 500 || response.status === 429) && retries > 0) {
-    await setTimeout(2 ** (5 - retries) * 1000);
-    return get(url, retries - 1);
-  }
-  if (!response.ok)
-    throw new Error(`${url} returned ${response.status}. Update T3 Code, or set T3_API_URL.`);
-  return response.json();
-}
-
-const setting = process.env.T3_API_URL || (await runningApp());
-// A .json address, such as nightly.json, names a release.
-const base = setting.endsWith(".json") ? (await get(setting)).url : setting;
-if (!base) throw new Error(`${setting} does not name a T3 API release.`);
-
-/** The address that holds web/ and node/. */
-export const apiUrl = base.replace(/\/$/, "");
+const setting = process.env.T3_API_URL || (await defaultApi());
+/** The address that holds node/ and web/. */
+export const apiUrl = await localApi(setting.replace(/\/$/, ""));
+await check(apiUrl).catch((cause) => {
+  throw new Error(`${setting} does not serve the T3 API. Update T3 Code there, or change T3_API_URL.`, { cause });
+});
 const nodeManifest = `${apiUrl}/node/mf-manifest.json`;
-await get(nodeManifest);
-
-let local: Promise<string> | undefined;
-/** The address to load node/ from. An API pinned on GitHub is served from this process, without web/. */
-export const nodeApiUrl = () => (local ??= localApi(apiUrl));
 
 let host: ReturnType<typeof createInstance> | undefined;
 
 type Api = {
-  [Key in RemoteKeys as Key extends `${string}/${infer Name}` ? Name : never]: PackageType<Key>;
+  [Key in RemoteKeys as Key extends `t3_api_node/${infer Name}` ? Name : never]: PackageType<Key>;
 };
 
 /** Loads a module of t3_api into this process. */
 export async function loadApi<Name extends keyof Api>(name: Name): Promise<Api[Name]> {
-  const entry = `${await nodeApiUrl()}/node/mf-manifest.json`;
-  host ??= createInstance({ name: "plugin_build", remotes: [{ name: "t3_api", entry }] });
+  host ??= createInstance({ name: "plugin_build", remotes: [{ name: "t3_api", entry: nodeManifest }] });
   const module = await host.loadRemote<Api[Name]>(`t3_api/${name}`);
   if (!module) throw new Error(`${nodeManifest} has no ${name} module.`);
   return module;
