@@ -3,7 +3,6 @@ import {
   blockers,
   heldBy,
   isApproved,
-  isBlocked,
   isBusy,
   isOpen,
   ready,
@@ -195,7 +194,8 @@ function longestChain(board: Board) {
     length,
     /** Whether `task`, which needs `need`, comes right after it in such a run. Several can be the longest. */
     joins: (need: string, task: string) =>
-      open.has(need) && open.has(task) && before(need) + after(task) === length,
+      open.has(need) && open.get(task)?.needs.includes(need) === true &&
+      before(need) + after(task) === length,
   };
 }
 
@@ -221,10 +221,14 @@ export function survey(board: Board, now: string, time = clock) {
               board.coordinator && !board.coordinator.ended
               ? "planning"
               : "ready";
+  const unfinished = new Set(tasks.filter((task) => !isDone(task)).map(({ id }) => id));
   const state = (task: Task): State => {
     if (isDone(task)) return "done";
-    if (questions.includes(task)) return "asks";
-    return task.progress.is === "todo" || isBlocked(board, task) ? "todo" : "working";
+    if (isOpen(task)) return "asks";
+    const status = task.progress.is;
+    return status === "todo" || (status === "reported" && task.needs.some((id) => unfinished.has(id)))
+      ? "todo"
+      : "working";
   };
   const names = nameAgents(board);
   const name = ({ owner }: Task) => names.get(owner) ?? owner;
@@ -235,6 +239,15 @@ export function survey(board: Board, now: string, time = clock) {
     since: (at) => (at ? ago(at, now) : ""),
   };
   const standing = (task: Task, say: Say) => standingOf(board, task, now, next.includes(task), say);
+  const brief = (task: Task) => standing(task, briefly);
+  const scheduledBriefs: readonly string[] = ["starts later", "starts next", "starts when an agent is free"];
+  let readyAtStart: readonly Task[] | undefined;
+  const briefAlternatives = (task: Task, current: string): readonly string[] => {
+    if (board.at === null || !scheduledBriefs.includes(current)) return [];
+    readyAtStart ??= Date.parse(now) < Date.parse(board.at) ? ready(board, board.at) : next;
+    const due = readyAtStart.includes(task) ? "starts next" : "starts when an agent is free";
+    return [current === due ? "starts later" : due];
+  };
   const detail = (task: Task) =>
     [standing(task, fully), cameBack(task)]
       .filter(Boolean)
@@ -249,12 +262,18 @@ export function survey(board: Board, now: string, time = clock) {
     story: (task: Task) =>
       detail(task) + (task.sentBack ? `: “${task.sentBack.reason}”` : ""),
     /** The same for a card on the map, which shows with lines what it waits for. */
-    brief: (task: Task) => standing(task, briefly),
-    /**
-     * Its worker is finished and the coordinator looks at the result. That is a look of "working", not a
-     * state of its own. A result that waits for other work first, or for the person, is not being checked.
-     */
-    checking: (task: Task) => task.progress.is === "reported" && state(task) === "working",
+    brief,
+    /** What the clock can change this status line to without any change to the board. */
+    briefAlternatives,
+    /** A result waiting for work, the person, or integration is not being checked. */
+    checking: (task: Task) =>
+      task.progress.is === "reported" && !isApproved(task) && state(task) === "working",
+    /** The activity of a worker whose slot is still reserved. */
+    workerActivity: ({ progress: at }: Task): "starting" | "running" | "ended" | undefined => {
+      if (at.is === "starting") return "starting";
+      if (at.is === "working") return at.ended ? "ended" : "running";
+      return undefined;
+    },
     /** How long an agent has been at it, such as "5m", or nothing. */
     age: ({ progress: at, since }: Task) =>
       at.is === "working" && !at.ended && since ? age(since, now) : "",
@@ -263,7 +282,7 @@ export function survey(board: Board, now: string, time = clock) {
       const { needs, earlier } = blockers(board, task);
       return task.progress.is === "todo" ? [...needs, ...earlier] : needs;
     },
-    /** The tasks that an agent is at, at most `board.capacity`. */
+    /** The scheduler's reserved slots, including workers that ended but have not reported. */
     busy: tasks.filter(isBusy),
     /** The unfinished work that a question about this task holds back, near and far. */
     held: (task: Task) => heldBy(board, task),

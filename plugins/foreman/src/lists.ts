@@ -8,7 +8,7 @@ import type { Board, Task, Todo } from "./model.ts";
 const isLater = (iso: string, now: string) => Date.parse(iso) > Date.parse(now);
 
 const isDone = ({ progress }: Task) => progress.is === "done";
-/** An agent is at it. A result that is being checked uses none. */
+/** A scheduler slot is reserved until the worker reports, even if its run has already ended. */
 export const isBusy = ({ progress }: Task) =>
   progress.is === "starting" || progress.is === "working";
 /** The person has not answered yet. */
@@ -25,13 +25,35 @@ const resultText = ({ title, attempt }: Task) =>
 export const isOfficial = (task: Task, text: string) =>
   text === (task.outside && permissionText(task.outside)) || text === resultText(task);
 
+const unfinishedLinks = new WeakMap<Board, ReadonlyMap<string, readonly Task[]>>();
+function waitingOn(board: Board) {
+  const known = unfinishedLinks.get(board);
+  if (known) return known;
+  const links = new Map<string, Task[]>();
+  for (const task of board.tasks) if (!isDone(task)) {
+    for (const id of new Set(task.needs)) {
+      const next = links.get(id) ?? [];
+      next.push(task);
+      links.set(id, next);
+    }
+  }
+  unfinishedLinks.set(board, links);
+  return links;
+}
+
+const personHolds = new WeakMap<Board, ReadonlySet<string>>();
 /** What the person holds back: those tasks and everything that needs them. Nothing else has to wait. */
 function heldByPerson(board: Board): ReadonlySet<string> {
+  const known = personHolds.get(board);
+  if (known) return known;
   const open = board.tasks.filter((task) => !isDone(task) && (isOpen(task) || isForbidden(task)));
   const held = new Set(open.map(({ id }) => id));
-  // A Set visits the members added while it is being walked.
-  for (const id of held)
-    for (const task of board.tasks) if (!isDone(task) && task.needs.includes(id)) held.add(task.id);
+  if (held.size) {
+    const links = waitingOn(board);
+    // A Set visits the members added while it is being walked.
+    for (const id of held) for (const task of links.get(id) ?? []) held.add(task.id);
+  }
+  personHolds.set(board, held);
   return held;
 }
 
@@ -42,9 +64,14 @@ function heldByPerson(board: Board): ReadonlySet<string> {
 export function blockers(board: Board, task: Task) {
   const order = new Map(board.waves.map(({ id }, index) => [id, index]));
   const place = ({ waveId }: Task) => order.get(waveId) ?? 0;
-  const open = board.tasks.filter((other) => !isDone(other) && other.id !== task.id);
-  const needs = open.filter(({ id }) => task.needs.includes(id));
-  const before = open.filter((other) => place(other) < place(task) && !needs.includes(other));
+  const ownNeeds = new Set(task.needs);
+  const needs: Task[] = [], before: Task[] = [];
+  const stage = place(task);
+  for (const other of board.tasks) {
+    if (other.id === task.id || isDone(other)) continue;
+    if (ownNeeds.has(other.id)) needs.push(other);
+    else if (place(other) < stage) before.push(other);
+  }
   const held = before.length ? heldByPerson(board) : undefined;
   return { needs, earlier: before.filter(({ id }) => !held?.has(id)) };
 }
@@ -171,20 +198,23 @@ export type Ask =
 
 /** The unfinished work that cannot start until this task is done. */
 export function heldBy(board: Board, task: Task): readonly Task[] {
-  const seen = new Set([task]);
-  for (const current of seen)
-    for (const other of board.tasks)
-      if (!isDone(other) && other.needs.includes(current.id)) seen.add(other);
-  return [...seen].slice(1);
+  const links = waitingOn(board);
+  const seen = new Set([task.id]);
+  const held: Task[] = [];
+  for (const id of seen) for (const other of links.get(id) ?? []) {
+    if (seen.has(other.id)) continue;
+    seen.add(other.id);
+    held.push(other);
+  }
+  return held;
 }
 
 /** What only the person can do. The answer that frees the most work comes first. */
 export function asks(board: Board, now: string): readonly Ask[] {
-  const questions = board.tasks.flatMap((task): Ask[] =>
-    isOpen(task) && !isDone(task) ? [{ is: "question", task }] : [],
-  );
-  const weight = (ask: Ask) => (ask.is === "stopped" ? 0 : heldBy(board, ask.task).length);
-  questions.sort((a, b) => weight(b) - weight(a));
+  const questions = board.tasks.flatMap((task) => isOpen(task) && !isDone(task)
+    ? [{ is: "question" as const, task, weight: heldBy(board, task).length }] : []);
+  questions.sort((a, b) => b.weight - a.weight);
+  const ordered: Ask[] = questions.map(({ is, task }) => ({ is, task }));
   const rest = stopped(board, now);
-  return rest.length ? [{ is: "stopped", left: rest }, ...questions] : questions;
+  return rest.length ? [{ is: "stopped", left: rest }, ...ordered] : ordered;
 }

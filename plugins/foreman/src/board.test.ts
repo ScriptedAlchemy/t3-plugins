@@ -34,6 +34,17 @@ describe("what a person sees", () => {
     });
   });
 
+  it("keeps starting and running dependents working after an upstream redo, unless asked", () => {
+    const ready = as(lead, going, ...T.finish("a"), ...T.finish("b"), T.dispatch("z"));
+    const live = as(lead, ready, T.link("z"));
+    for (const board of [ready, live]) {
+      const again = as(you, board, T.redo("a"));
+      expect(survey(again, noon).state(get(again, "z"))).toBe("working");
+      const asked = as(lead, again, T.ask("z"));
+      expect(survey(asked, noon).state(get(asked, "z"))).toBe("asks");
+    }
+  });
+
   it("says that a worker is finished as soon as T3 does", () => {
     const working = as(lead, going, ...T.launch("a"));
     expect(seen(T.ended(working, T.worker("a"), after(1)), after(2))).toMatchObject({
@@ -58,6 +69,12 @@ describe("what a person sees", () => {
     expect(checking(board)).toEqual(["a"]);
     expect(checking(as(lead, board, T.ask("a")))).toEqual([]);
     expect(checking(as(lead, board, T.accept("a")))).toEqual([]);
+    const userReviews = as(you, board, { type: "reviews", by: "user" });
+    const asked = as(lead, userReviews, T.ask("a", "Accept the result of “Do a”?"));
+    const approved = T.recorded(asked, "a", "Accept");
+    const view = survey(approved, noon);
+    expect(view.brief(get(approved, "a"))).toBe("accepted, being brought in");
+    expect(view.checking(get(approved, "a"))).toBe(false);
     // z was built on a, so its result waits until a is done again.
     const done = as(lead, board, T.accept("a"), T.report("b"), T.accept("b"), ...T.finish("z"));
     expect(checking(as(you, done, T.redo("a")))).toEqual([]);
@@ -67,6 +84,15 @@ describe("what a person sees", () => {
     const busy = (board: Board) => survey(board, noon).busy.map(({ id }) => id);
     const full = as(lead, going, ...T.launch("a"), T.dispatch("b"));
     expect(busy(full)).toEqual(["a", "b"]);
+    const asked = as(lead, full, T.ask("a"));
+    const ended = T.ended(asked, T.worker("a"));
+    expect(busy(ended)).toEqual(["a", "b"]);
+    const activity = (board: Board) => {
+      const view = survey(board, noon);
+      return view.busy.map(view.workerActivity);
+    };
+    expect(activity(asked)).toEqual(["running", "starting"]);
+    expect(activity(ended)).toEqual(["ended", "starting"]);
     // A result that is being checked uses no agent, so the next task can start.
     expect(busy(as(lead, full, T.report("a")))).toEqual(["b"]);
   });
@@ -91,6 +117,7 @@ describe("what a person sees", () => {
     const later = survey(as(lead, board, ...T.finish("a")), noon).chain;
     expect([later.length, later.joins("a", "z"), later.joins("z", "x")]).toEqual([2, false, true]);
     expect(later.joins("b", "w")).toBe(true);
+    expect(later.joins("b", "x")).toBe(false); // Same chain length, but no edge.
     const all = ["a", "b", "z", "y", "x", "w"].flatMap((id) => T.finish(id));
     expect(survey(as(lead, board, ...all), noon).chain.length).toBe(0);
   });
@@ -108,6 +135,11 @@ describe("what a person sees", () => {
     const held = as(you, going, { type: "schedule", at: after(60) });
     expect(brief(held)).toMatchObject({ a: "starts later" });
     expect(brief(held, after(61))).toMatchObject({ a: "starts next" });
+    const single = as(you, held, { type: "configure", title: held.title, capacity: 1 });
+    const next = survey(single, noon), due = survey(single, after(61));
+    const b = get(single, "b");
+    expect(next.briefAlternatives(b, next.brief(b))).toEqual(["starts when an agent is free"]);
+    expect(due.briefAlternatives(b, due.brief(b))).toEqual(["starts later"]);
   });
 
   it("is ready only once the turn that writes the plan is over", () => {
