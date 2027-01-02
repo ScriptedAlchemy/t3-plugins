@@ -49,6 +49,67 @@ describe("what a person sees", () => {
     expect(survey(done, noon).story(get(done, "a"))).toBe("came back once: “It crashes.”");
   });
 
+  it("is being checked only while nothing else has to come first", () => {
+    const checking = (board: Board) =>
+      board.tasks.filter(survey(board, noon).checking).map(({ id }) => id);
+    const working = as(lead, going, ...T.launch("a"), ...T.launch("b"));
+    expect(checking(T.ended(working, T.worker("a"), after(1)))).toEqual([]);
+    const board = as(lead, working, T.report("a"));
+    expect(checking(board)).toEqual(["a"]);
+    expect(checking(as(lead, board, T.ask("a")))).toEqual([]);
+    expect(checking(as(lead, board, T.accept("a")))).toEqual([]);
+    // z was built on a, so its result waits until a is done again.
+    const done = as(lead, board, T.accept("a"), T.report("b"), T.accept("b"), ...T.finish("z"));
+    expect(checking(as(you, done, T.redo("a")))).toEqual([]);
+  });
+
+  it("counts the agents at work as the rules do", () => {
+    const busy = (board: Board) => survey(board, noon).busy.map(({ id }) => id);
+    const full = as(lead, going, ...T.launch("a"), T.dispatch("b"));
+    expect(busy(full)).toEqual(["a", "b"]);
+    // A result that is being checked uses no agent, so the next task can start.
+    expect(busy(as(lead, full, T.report("a")))).toEqual(["b"]);
+  });
+
+  it("knows what a question holds back, near and far", () => {
+    const more = [T.task("x", "two", ["z"]), T.complete];
+    const board = as(lead, going, ...more, T.ask("a"));
+    const view = survey(board, noon);
+    expect(view.held(get(board, "a")).map(({ id }) => id)).toEqual(["z", "x"]);
+    expect(view.held(get(board, "b"))).toEqual([]);
+  });
+
+  it("finds the longest chain that is left", () => {
+    const more = [T.task("x", "two", ["z"]), T.task("w", "two", ["b"]), T.complete];
+    const board = as(lead, going, ...more);
+    const { chain } = survey(board, noon);
+    expect(chain.length).toBe(3);
+    expect([chain.joins("a", "z"), chain.joins("z", "x"), chain.joins("b", "w")]).toEqual([
+      ...[true, true, false],
+    ]);
+    // Once a is done, the chain is as long as the one from b, and both count.
+    const later = survey(as(lead, board, ...T.finish("a")), noon).chain;
+    expect([later.length, later.joins("a", "z"), later.joins("z", "x")]).toEqual([2, false, true]);
+    expect(later.joins("b", "w")).toBe(true);
+    const all = ["a", "b", "z", "y", "x", "w"].flatMap((id) => T.finish(id));
+    expect(survey(as(lead, board, ...all), noon).chain.length).toBe(0);
+  });
+
+  it("says it briefly on the map, in words that the clock leaves alone", () => {
+    const brief = (board: Board, now = noon) => {
+      const view = survey(board, now);
+      return Object.fromEntries(board.tasks.map((task) => [task.id, view.brief(task)]));
+    };
+    const board = as(lead, going, ...T.launch("a"), T.report("a"), ...T.launch("b"));
+    expect(brief(board)).toEqual({
+      ...{ a: "being checked", b: "", z: "waits for 1", y: "waits for an earlier stage" },
+    });
+    expect(brief(board, after(300))).toEqual(brief(board));
+    const held = as(you, going, { type: "schedule", at: after(60) });
+    expect(brief(held)).toMatchObject({ a: "starts later" });
+    expect(brief(held, after(61))).toMatchObject({ a: "starts next" });
+  });
+
   it("is ready only once the turn that writes the plan is over", () => {
     const writing = as(lead, plan, T.task("c"), T.complete);
     expect(survey(writing, noon).phase).toBe("planning");

@@ -8,10 +8,12 @@ import type { Board, Task, Todo } from "./model.ts";
 const isLater = (iso: string, now: string) => Date.parse(iso) > Date.parse(now);
 
 const isDone = ({ progress }: Task) => progress.is === "done";
-const isBusy = ({ progress }: Task) => progress.is === "starting" || progress.is === "working";
+/** An agent is at it. A result that is being checked uses none. */
+export const isBusy = ({ progress }: Task) => progress.is === "starting" || progress.is === "working";
 /** The person has not answered yet. */
 export const isOpen = ({ asked }: Task) => asked !== undefined && asked.choice === undefined;
-const isForbidden = ({ progress, outside, allowed }: Task) =>
+/** It may not start before the person allows what it does. */
+export const isForbidden = ({ progress, outside, allowed }: Task) =>
   progress.is === "todo" && outside !== undefined && allowed === undefined;
 
 /** The two questions that only a person may answer, in the words that they have to be asked in. */
@@ -166,13 +168,13 @@ export type Ask =
   | { readonly is: "question"; readonly task: Task }
   | { readonly is: "stopped"; readonly left: readonly Todo[] };
 
-/** How much unfinished work cannot start until this task is done. */
-function heldBy(board: Board, task: Task) {
+/** The unfinished work that cannot start until this task is done. */
+export function heldBy(board: Board, task: Task): readonly Task[] {
   const seen = new Set([task]);
   for (const current of seen)
     for (const other of board.tasks)
       if (!isDone(other) && other.needs.includes(current.id)) seen.add(other);
-  return seen.size - 1;
+  return [...seen].slice(1);
 }
 
 /** What only the person can do. The answer that frees the most work comes first. */
@@ -180,7 +182,7 @@ export function asks(board: Board, now: string): readonly Ask[] {
   const questions = board.tasks.flatMap((task): Ask[] =>
     isOpen(task) && !isDone(task) ? [{ is: "question", task }] : [],
   );
-  const weight = (ask: Ask) => (ask.is === "stopped" ? 0 : heldBy(board, ask.task));
+  const weight = (ask: Ask) => (ask.is === "stopped" ? 0 : heldBy(board, ask.task).length);
   questions.sort((a, b) => weight(b) - weight(a));
   const rest = stopped(board, now);
   return rest.length ? [{ is: "stopped", left: rest }, ...questions] : questions;
