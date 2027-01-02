@@ -1,0 +1,28 @@
+{
+  "slug": "foreman",
+  "kind": "feature",
+  "title": "Foreman",
+  "description": "Plan work for T3 agents, see it on a map and answer only what needs you.",
+  "publisher": "ScriptedAlchemy",
+  "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/foreman",
+  "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iIzM0NkJGMSIgZD0iTTAgMGg0OHY0OEgweiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjggMTAuOCkgc2NhbGUoMS4xKSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMyA2aDE3Ii8+PHBhdGggZD0iTTMgMTJoMTIiLz48cGF0aCBkPSJNMyAxOGg3Ii8+PHBhdGggZD0iTTE4IDE1LjV2NSIvPjxwYXRoIGQ9Ik0xNS41IDE4aDUiLz48L2c+PC9zdmc+Cg==",
+  "sha256": "11276d67299b5045f93459f0463c233116ae167d3cef812a81ad3c70e9d135f5",
+  "pluginId": "t3/foreman",
+  "releaseId": "foreman-v3",
+  "hostApiVersion": "1",
+  "effectVersion": "4.2.0",
+  "platforms": [
+    "darwin-arm64",
+    "linux-arm64",
+    "win32-arm64",
+    "darwin-x64",
+    "linux-x64",
+    "win32-x64"
+  ],
+  "url": "foreman/foreman-v3/11276d67299b/federation-artifacts.json",
+  "t3code": {
+    "ref": "v0.1.19-nightly.20270102.697",
+    "apiDigest": "4c9802ab727220b8d59d2c31e30639d95e0120e22c38fa613457071a292b51ed"
+  },
+  "publishedAt": "2027-01-02T06:04:54.798Z"
+}
