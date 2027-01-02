@@ -3,22 +3,25 @@ import { useFeatureClient, type FeatureProjectScope } from "t3_api/feature-clien
 import type { PluginPageProps, UiPlugin, WorkspacePanelProps, WorkspaceResource } from "t3_api/ui";
 import { planWithForeman, runForeman } from "./commands.ts";
 import type { Opener, Target } from "./Detail.tsx";
-import { handoff } from "./coordinator.ts";
-import { Foreman, type StartRun } from "./Foreman.tsx";
+import { Foreman } from "./Foreman.tsx";
 import css from "./foreman.module.css";
 import type { Action, Board, Snapshot } from "./model.ts";
 import { board, change, conflict } from "./operations.ts";
 import { join } from "./pages.ts";
 import { collection, domain, identity } from "./release.ts";
+import type { WakeChat } from "./run.ts";
 
 function Program({
   projectId,
   environmentId,
+  threadId,
   opener,
-  startRun,
+  wake,
 }: Pick<FeatureProjectScope, "projectId" | "environmentId"> & {
+  /** The chat the map sits beside. */
+  readonly threadId?: string;
   readonly opener?: Opener;
-  readonly startRun?: StartRun | undefined;
+  readonly wake?: WakeChat | undefined;
 }) {
   const client = useFeatureClient();
   const scope = useMemo(
@@ -138,8 +141,9 @@ function Program({
           busy={busy}
           send={send}
           opener={opener}
-          inThread={opener !== undefined}
-          startRun={startRun}
+          threadId={threadId}
+          wake={wake}
+          read={() => latest.current?.board ?? current.board}
         />
       ) : (
         !problem && (
@@ -197,20 +201,24 @@ function Panel({ scope, actions }: WorkspacePanelProps) {
     [actions, scope],
   );
   const { startTurn } = actions as typeof actions & { readonly startTurn?: StartTurn };
-  const startRun =
+  const wake: WakeChat | undefined =
     startTurn &&
-    (async () => {
-      const answer = await startTurn({ text: handoff });
-      if (answer.status === "completed") return "sent";
-      return answer.status === "refused" && answer.reason === "busy" ? "busy" : "failed";
+    (async ({ text }) => {
+      const answer = await startTurn({ text });
+      if (answer.status === "completed") return "started";
+      // A panel behind another tab may not write. The next one that is shown tries again.
+      const later =
+        answer.status === "refused" && (answer.reason === "busy" || answer.reason === "inactive");
+      return { refused: later ? "busy" : "failed" };
     });
   return (
     <Program
       key={JSON.stringify([environmentId, projectId, threadId])}
       environmentId={environmentId}
       projectId={projectId}
+      threadId={threadId}
       opener={opener}
-      startRun={startRun}
+      wake={wake}
     />
   );
 }
