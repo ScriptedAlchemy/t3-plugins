@@ -1,0 +1,146 @@
+import { describe, expect, it } from "@rstest/core";
+import { survey } from "./board.ts";
+import { board16, board48, fixed } from "./examples.ts";
+import { focusOn, layoutGraph, type Font } from "./graph.ts";
+import { fitted, lights, nets, nextCard, remember, reveal, zoomed } from "./map.ts";
+import { noon } from "./testing.ts";
+
+const view = survey(board16, noon);
+const graph = layoutGraph(view, { width: 1440, measure: fixed });
+const some = (map: ReadonlyMap<string, string>, strength: string) =>
+  [...map].filter(([, one]) => one === strength).map(([id]) => id);
+
+describe("the measurer", () => {
+  it("measures each text once for each size, and does not grow for ever", () => {
+    const asked: string[] = [];
+    const measure = remember((text: string, font: Font) => {
+      asked.push(`${font} ${text}`);
+      return text.length * (font === "title" ? 2 : 1);
+    }, 2);
+    expect([measure("ab", "title"), measure("ab", "small"), measure("ab", "title")]).toEqual([
+      ...[4, 2, 4],
+    ]);
+    expect(asked).toEqual(["title ab", "small ab"]);
+    for (const text of ["b", "c", "ab"]) measure(text, "title");
+    expect(asked.slice(2)).toEqual(["title b", "title c", "title ab"]);
+    // An empty text is zero wide, and that is an answer too.
+    const before = asked.length;
+    for (const _ of [1, 2]) expect(measure("", "small")).toBe(0);
+    expect(asked).toHaveLength(before + 1);
+  });
+});
+
+describe("what stands out", () => {
+  it("is what the focus says while nobody searches", () => {
+    expect(lights(view, { selected: "staging" })).toEqual(focusOn(view, "staging"));
+    expect(lights(view, { pointed: "staging" })).toEqual(focusOn(view, "staging"));
+    expect(lights(view, {})).toEqual(focusOn(view, undefined));
+    // A task that was dropped while it was selected fades nothing.
+    expect(lights(view, { selected: "gone" })).toEqual(focusOn(view, undefined));
+    expect(lights(view, { selected: "staging", pointed: "gone" })).toEqual(
+      focusOn(view, "staging"),
+    );
+  });
+  it("keeps the selected task's neighbours lit while the mouse is on another", () => {
+    const both = some(lights(view, { selected: "staging", pointed: "runbook" }).cards, "lit");
+    const each = ["staging", "runbook"].flatMap((id) => some(focusOn(view, id).cards, "lit"));
+    expect(new Set(both)).toEqual(new Set(each));
+  });
+  it("is what a search finds, with what needs the person and what the selection lights", () => {
+    const finds = ({ id }: { readonly id: string }) => id === "schema" || id === "migration";
+    const { cards, lines } = lights(view, { finds });
+    expect(some(cards, "plain")).toEqual(["schema", "migration", "window"]);
+    expect(some(cards, "faded")).toHaveLength(13);
+    expect(some(lines, "plain")).toEqual(["schema migration"]);
+    const lit = some(lights(view, { finds, selected: "staging" }).cards, "lit");
+    expect(lit).toEqual(some(focusOn(view, "staging").cards, "lit"));
+    const none = lights(view, { finds: () => false }).cards;
+    expect(some(none, "plain")).toEqual(["window"]);
+  });
+});
+
+describe("the lines", () => {
+  it("are painted faded first and lit last, each exactly once", () => {
+    const { lines } = lights(view, { selected: "staging" });
+    const painted = nets(graph.lines, lines);
+    const ranks = painted.map(({ strength }) => ["faded", "plain", "lit"].indexOf(strength));
+    expect(ranks).toEqual([...ranks].sort());
+    expect(new Set(ranks).size).toBe(3);
+    const ids = painted.flatMap(({ strokes }) => strokes.map(({ key }) => key));
+    const count = (text: string) => text.split("M").length - 1;
+    expect(painted.reduce((sum, { path }) => sum + count(path), 0)).toBe(graph.lines.length);
+    expect(new Set(painted.map(({ key }) => key)).size).toBe(painted.length);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+  it("put the longest chain over the rest, and one path where a task's lines look the same", () => {
+    const painted = nets(graph.lines, lights(view, {}).lines);
+    expect(painted.at(-1)!.strokes.at(-1)!.kind).toBe("chain");
+    const own = painted.filter(({ key }) => key.startsWith("plain gates "));
+    expect(own).toHaveLength(1);
+    const tasks = board16.tasks.filter(({ needs }) => needs.includes("gates"));
+    expect(own[0]!.strokes.reduce((sum, { tips }) => sum + tips.split("Z").length - 1, 0)).toBe(
+      tasks.length,
+    );
+  });
+});
+
+describe("the arrow keys", () => {
+  const at = (id: string, x: number, y: number) => ({ id, x, y, width: 10, height: 10 });
+  const cards = [at("a", 0, 0), at("b", 50, 5), at("c", 20, 60), at("d", 0, 30)];
+  it("lead to the nearest card that way, and nowhere past the last", () => {
+    expect(nextCard(cards, "a", "right")).toBe("b");
+    expect(nextCard(cards, "a", "down")).toBe("d");
+    expect(nextCard(cards, "b", "left")).toBe("a");
+    expect(nextCard(cards, "a", "left")).toBeUndefined();
+    expect(nextCard(cards, "a", "up")).toBeUndefined();
+    expect(nextCard(cards, "gone", "up")).toBeUndefined();
+  });
+  it("lead on from every card of a plan, and only the way they point", () => {
+    for (const board of [board16, board48])
+      for (const width of [1440, 390]) {
+        const { cards: all } = layoutGraph(survey(board, noon), { width, measure: fixed });
+        const middle = (id: string) => {
+          const { x, y, width: w, height: h } = all.find((card) => card.id === id)!;
+          return { x: x + w / 2, y: y + h / 2 };
+        };
+        for (const { id } of all) {
+          const from = middle(id);
+          const [left, right, up, down] = (["left", "right", "up", "down"] as const).map((way) => {
+            const next = nextCard(all, id, way);
+            return next === undefined ? undefined : middle(next);
+          });
+          expect([left, right, up, down].some(Boolean)).toBe(true);
+          if (left) expect(left.x).toBeLessThan(from.x);
+          if (right) expect(right.x).toBeGreaterThan(from.x);
+          if (up) expect(up.y).toBeLessThan(from.y);
+          if (down) expect(down.y).toBeGreaterThan(from.y);
+        }
+      }
+  });
+});
+
+describe("scrolling and size", () => {
+  it("scrolls no further than a card needs, and not at all when it shows", () => {
+    const view = { scroll: 100, size: 200 };
+    expect(reveal(view, 120, 180)).toBe(100);
+    expect(reveal(view, 90, 150)).toBe(66);
+    expect(reveal(view, 280, 340)).toBe(164);
+    expect(reveal(view, 5, 40)).toBe(0);
+    // The stage's heading lies over the first 50 px.
+    expect(reveal({ ...view, covered: 50 }, 120, 180)).toBe(46);
+    // What is larger than the view shows its start.
+    expect(reveal(view, 300, 900)).toBe(300);
+  });
+  it("steps from wherever a fit left the map, and ends", () => {
+    expect([zoomed(1, 1), zoomed(1, -1), zoomed(0.73, 1), zoomed(0.73, -1)]).toEqual([
+      ...[1.25, 0.8, 0.8, 0.65],
+    ]);
+    expect([zoomed(1.5, 1), zoomed(0.4, -1)]).toEqual([undefined, undefined]);
+  });
+  it("fits the whole plan, never enlarged and never too small to read", () => {
+    expect(fitted({ width: 1000, height: 500 }, 1000, 600)).toBe(1);
+    expect(fitted({ width: 2000, height: 500 }, 1000, 600)).toBe(0.5);
+    expect(fitted({ width: 1000, height: 1000 }, 1000, 600)).toBe(0.6);
+    expect(fitted({ width: 9000, height: 500 }, 1000, 600)).toBe(0.4);
+  });
+});
