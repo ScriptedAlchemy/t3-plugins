@@ -82,9 +82,23 @@ const launch = (id: string, receipt = `receipt-${id}`) => [
 const report = (id: string, evidence: string) => ({ type: "report", ...one(id), evidence });
 const question = "Which name should it have?";
 /** The chat's agent asks this in T3, as the guide says. */
-const ask = (taskId: string) => ({
-  ...{ type: "ask", taskId, text: question, options: ["Foreman", "Overseer"] },
+const ask = (taskId: string, text = question) => ({
+  ...{ type: "ask", taskId, text, options: ["Foreman", "Overseer"] },
 });
+const detailsOf = (part: Page | Locator) =>
+  part.getByRole("complementary", { name: "Details" });
+/** Where every card is on the map, wherever that is scrolled to. */
+const placesOf = (map: Locator) =>
+  map.evaluate((area) => {
+    const canvas = area.firstElementChild!.getBoundingClientRect();
+    return Object.fromEntries(
+      [...area.querySelectorAll<HTMLElement>("[data-task]")].map((card) => {
+        const { left, top, width, height } = card.getBoundingClientRect();
+        const place = [left - canvas.left, top - canvas.top, width, height];
+        return [card.dataset.task!, place.map(Math.round)];
+      }),
+    );
+  });
 /** T3's own card. Picking an answer sends it. */
 const card = (page: Page) => page.getByRole("group", { name: question });
 const choiceOf = async (thread: Thread) =>
@@ -170,7 +184,7 @@ test("the thread that runs the plan is told its role and what comes next, and no
   }));
 
 test.each(["desktop", "compact", "expanded"] as const)(
-  "a question is one line on the full page, which opens T3's own card (%s)",
+  "a question on the full page opens T3's own card (%s)",
   (layout) =>
     story(
       "foreman-" + layout,
@@ -216,12 +230,106 @@ test("a question opens from the panel beside the chat, and goes once it is answe
     const { page } = thread;
     await stage(thread, ...plan, { type: "start" }, ask("T1"));
     const panel = await beside(thread);
-    await panel.getByText(question).waitFor();
+    await detailsOf(panel).getByText(question).waitFor();
     await panel.getByText("0 of 2 done · 1 needs you").waitFor();
     await panel.getByRole("button", { name: "Open the chat" }).click();
     await card(page).getByRole("button", { name: /Foreman/ }).click();
     await expect.poll(() => choiceOf(thread), { timeout: 20_000 }).toBe("Foreman");
-    await panel.getByText(question).waitFor({ state: "detached" });
+    await detailsOf(panel).getByText(question).waitFor({ state: "detached" });
+  }));
+
+test("the map shows what belongs to a task and moves nothing, and the overview leads to each task", () =>
+  story("foreman-map", async (thread) => {
+    const { page, scope } = thread;
+    const later = { waveId: "W2" };
+    const asked = "iPhone  or\n  Android?";
+    await stage(
+      thread,
+      ...plan.slice(0, 2),
+      ...[{ type: "wave", id: "W2", title: "Ship" }, { type: "wave", id: "W3", title: "After" }],
+      ...[task("T1", "Package the remote"), task("T2", "Smoke test", ["T1"])],
+      task("T3", "Write notes"),
+      task("T4", "Publish it", ["T2", "T3"], later),
+      ...[task("T5", "Tell people", ["T4"], later), task("T6", "Clean up", ["T1"], later)],
+      ...[complete, { type: "start" }, ...launch("T1"), ask("T3", asked)],
+    );
+    await page.goto("/extensions/t3/foreman/map?" + new URLSearchParams(scope));
+    const map = page.getByRole("region", { name: "Work map" });
+    const details = detailsOf(page);
+    const card = (id: string) => map.locator(`[data-task="${id}"]`);
+    const strengths = () =>
+      map
+        .locator("[data-task]")
+        .evaluateAll((cards) =>
+          Object.fromEntries(
+            (cards as HTMLElement[]).map(({ dataset }) => [dataset.task!, dataset.strength]),
+          ),
+        );
+    await page.getByText("1 of 2 agents in use").waitFor();
+    await map.locator('[data-form="wide"]').waitFor();
+
+    // Each part says its own, with the question in full and not only on the card.
+    const part = (name: string) => details.getByRole("region", { name });
+    const shown = part("Needs you").locator("[data-asked]");
+    // As it was asked: nothing is made a capital, and its spaces and line break stay.
+    expect(await shown.innerText()).toBe(asked);
+    const drawn = (await card("T3").innerText()).replaceAll("\n", "");
+    expect(drawn).toContain("iPhone  or");
+    expect(drawn).toContain("  Android?");
+    await part("Needs you").getByRole("button", { name: /^Publish it/ }).waitFor();
+    await part("Now").getByRole("button", { name: /^Package the remote/ }).waitFor();
+    await part("Now").getByRole("button", { name: /starts here once you answer/ }).waitFor();
+    await part("Next").getByRole("button", { name: /^Smoke test/ }).waitFor();
+    expect(await part("The end").getByRole("listitem").count()).toBe(4);
+
+    const before = await placesOf(map);
+    expect(Object.keys(before)).toHaveLength(6);
+    await part("Next").getByRole("button", { name: /^Smoke test/ }).click();
+    await details.getByRole("heading", { name: "Smoke test" }).waitFor();
+    expect(await card("T2").getAttribute("aria-pressed")).toBe("true");
+    // T3 has nothing to do with it, but it needs the person.
+    const around = { T1: "lit", T2: "lit", T3: "plain", T4: "lit", T5: "plain", T6: "faded" };
+    expect(await strengths()).toEqual(around);
+    expect(await placesOf(map)).toEqual(before);
+    await details.getByRole("button", { name: /^Overview/ }).click();
+    await part("Needs you").waitFor();
+
+    await card("T6").hover();
+    await expect.poll(strengths).toMatchObject({ T1: "lit", T2: "faded", T6: "lit" });
+    expect(await placesOf(map)).toEqual(before);
+    await details.hover();
+
+    const find = page.getByRole("searchbox", { name: "Find a task or agent" });
+    await find.fill("publish");
+    await expect.poll(strengths).toMatchObject({ T1: "faded", T3: "plain", T4: "plain" });
+    expect(await placesOf(map)).toEqual(before);
+    await find.fill("");
+
+    const ship = map.getByRole("button", { name: /^Ship, 0 of 3 done/ });
+    await ship.click();
+    expect(await ship.getAttribute("aria-expanded")).toBe("false");
+    // The cards slide for a moment.
+    const width = async () => (await placesOf(map)).T4![2]!;
+    await expect.poll(width).toBeLessThan(40);
+    expect(await map.locator("[data-task]").count()).toBe(6);
+    await ship.click();
+    await expect.poll(() => placesOf(map)).toEqual(before);
+
+    // A stage without a task has its place, and folds like any other.
+    const empty = map.getByRole("button", { name: "After, 0 tasks" });
+    await empty.click();
+    expect(await empty.getAttribute("aria-expanded")).toBe("false");
+    await empty.click();
+
+    await card("T1").focus();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Enter");
+    const [chosen] = await map
+      .locator('[data-task][aria-pressed="true"]')
+      .evaluateAll((cards) => (cards as HTMLElement[]).map(({ dataset }) => dataset.task!));
+    expect(before[chosen!]![0]).toBeGreaterThan(before.T1![0]!);
+    await page.keyboard.press("Escape");
+    await part("Needs you").waitFor();
   }));
 
 test("finished work goes back with a reason, and the thread is woken for it", () =>
@@ -331,9 +439,17 @@ test("on a phone the start button is in view, and a tab shows what it names", ()
       const button = (name: string | RegExp) => panel.getByRole("button", { name });
       await button("Start the plan").waitFor();
       expect(await inView(button("Start the plan"))).toBe(true);
+      const map = panel.getByRole("region", { name: "Work map" });
+      await map.locator('[data-form="tall"]').waitFor();
       await stage(on, { type: "start" }, ...launch("T1"), ask("T3"));
       await chat.close();
       await button(/^Working/).click();
+      // The tab points out its tasks. The others stay, and what needs the person does not even fade.
+      const strength = (id: string) =>
+        map.locator(`[data-task="${id}"]`).getAttribute("data-strength");
+      await expect
+        .poll(async () => [await strength("T1"), await strength("T2"), await strength("T3")])
+        .toEqual(["plain", "faded", "plain"]);
       await button(/Package the remote/)
         .first()
         .click();
@@ -387,7 +503,7 @@ test("a phone screen and the map share one board", () =>
     expect(JSON.stringify(await show("map"))).toContain("No plan yet");
     await stage(thread, ...plan, ask("T1"));
     const panel = await beside(thread);
-    await panel.getByText(question).waitFor();
+    await detailsOf(panel).getByText(question).waitFor();
     // The line opens the question in T3. An older app follows it to the task.
     // The plan is ready once the turn that wrote it is over.
     await expect.poll(async () => JSON.stringify(await show("map"))).toContain("Start the plan");

@@ -39,12 +39,12 @@ export function heardFrom(request: string, item: string | undefined): Heard | un
   return { is: "answered", byPerson, replies };
 }
 
-/** T3 holds what is queued behind a turn that failed or was stopped. Such a turn never starts by itself. */
-const Run = S.fromJsonString(S.Struct({ queueHeld: S.optionalKey(S.Boolean) }));
+/** T3 supplies active runs, but an already-held queue entry cannot start on its own. */
+const Run = S.fromJsonString(S.Struct({ status: S.String, queueHeld: S.optionalKey(S.Boolean) }));
 const decodeRun = S.decodeUnknownOption(Run);
-export const isComing = (json: string) => {
+const coming = (json: string) => {
   const run = Option.getOrUndefined(decodeRun(json));
-  return run !== undefined && run.queueHeld !== true;
+  return run?.queueHeld === true ? undefined : run?.status;
 };
 
 const Worker = S.fromJsonString(S.Struct({ status: S.String }));
@@ -55,19 +55,19 @@ const isOver = (json: string) =>
   );
 
 /**
- * What T3 knows at the end of a run about its thread: what became of the questions that it asked, which of
- * the workers that it started are over, and whether another turn runs or is queued already. Nothing is said
- * about a question that is still open. It fails only when the thread changed during the read, and then T3
- * runs the task again.
+ * What T3 knows at the end of a run about its thread: what became of the questions it asked, which of its
+ * workers are over, and whether another turn is active or queued to start. Open questions are omitted.
+ * If the thread changed during the read, T3 runs the task again.
  */
 export function readThread(
-  evidence: FeatureEvidence["Service"],
+  evidence: Pick<FeatureEvidence["Service"], "query" | "readRecords">,
   questions: readonly string[],
   workers: readonly string[],
 ) {
   const heard = new Map<string, Heard>();
   const over = new Set<string>();
   let busy = false;
+  let queuedOnly = false;
   return Effect.gen(function* () {
     const { readRecords } = evidence;
     if (!readRecords) return;
@@ -84,7 +84,10 @@ export function readThread(
       "run",
       active.items.map(({ id }) => id),
     );
-    busy = turns.records.some(({ json }) => isComing(json));
+    // A pending or claimed worker delivery can belong to a turn that already ended.
+    const statuses = turns.records.map(({ json }) => coming(json)).filter((status) => status !== undefined);
+    busy = statuses.length > 0;
+    queuedOnly = busy && statuses.every((status) => status === "queued");
     const itemId = (id: string) => `turn-item:${id}`;
     const requests = yield* read("runtime-request", questions);
     const items = yield* read("turn-item", questions.map(itemId));
@@ -101,6 +104,6 @@ export function readThread(
       ({ reason }) => reason !== "stale",
       ({ reason }) => Effect.logWarning("Foreman could not read its thread in T3", { reason }),
     ),
-    Effect.mapBoth({ onFailure: ({ reason }) => reason, onSuccess: () => ({ heard, over, busy }) }),
+    Effect.mapBoth({ onFailure: ({ reason }) => reason, onSuccess: () => ({ heard, over, busy, queuedOnly }) }),
   );
 }

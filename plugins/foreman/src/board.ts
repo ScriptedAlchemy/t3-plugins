@@ -1,4 +1,13 @@
-import { asks, blockers, isApproved, isBlocked, isOpen, ready, stopped } from "./lists.ts";
+import {
+  asks,
+  blockersIn,
+  heldBy,
+  isApproved,
+  isBusy,
+  isOpen,
+  ready,
+  stopped,
+} from "./lists.ts";
 import type { Artifact, Board, Task, Todo } from "./model.ts";
 
 /** All a person has to tell apart. One plain line below a task says the rest. */
@@ -68,14 +77,17 @@ function nameAgents(board: Board) {
   );
 }
 
-export function ago(iso: string, now: string) {
+/** How long ago that was, such as "5m". Empty in the first minute and for what is no time. */
+export function age(iso: string, now: string) {
   const minutes = Math.round((Date.parse(now) - Date.parse(iso)) / 60_000);
-  if (Number.isNaN(minutes)) return "";
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes}m ago`;
-  return minutes < 48 * 60
-    ? `${Math.round(minutes / 60)}h ago`
-    : `${Math.round(minutes / 1440)}d ago`;
+  if (!(minutes >= 1)) return "";
+  if (minutes < 60) return `${minutes}m`;
+  return minutes < 48 * 60 ? `${Math.round(minutes / 60)}h` : `${Math.round(minutes / 1440)}d`;
+}
+export function ago(iso: string, now: string) {
+  if (Number.isNaN(Date.parse(iso))) return "";
+  const time = age(iso, now);
+  return time ? `${time} ago` : "just now";
 }
 export function clock(iso: string, now: string) {
   const date = new Date(iso);
@@ -92,8 +104,25 @@ export function clock(iso: string, now: string) {
 const cameBack = ({ sentBack }: Task) =>
   sentBack ? `came back ${sentBack.times === 1 ? "once" : `${sentBack.times} times`}` : "";
 
+/** How a line names other work and time: in full, or as briefly as a card on the map needs. */
+interface Say {
+  readonly tasks: (tasks: readonly Task[]) => string;
+  readonly stages: (titles: readonly string[]) => string;
+  readonly start: (at: string) => string;
+  readonly since: (at: string | undefined) => string;
+}
+/** The map draws a line to each task, so a number is enough there. No word here changes with the clock alone. */
+const briefly: Say = {
+  tasks: (tasks) => String(tasks.length),
+  stages: () => "for its turn",
+  start: () => "later",
+  since: () => "working",
+};
+
 /** What is true about a task beyond its state, in one short line. Empty when there is nothing to add. */
-function standingOf(board: Board, task: Task, now: string, free: boolean, time: typeof clock): string {
+function standingOf(
+  board: Board, task: Task, now: string, free: boolean, say: Say, blockedBy: ReturnType<typeof blockersIn>,
+): string {
   const { progress: at, since } = task;
   if (isOpen(task) && at.is !== "done") return "question";
   switch (at.is) {
@@ -103,28 +132,73 @@ function standingOf(board: Board, task: Task, now: string, free: boolean, time: 
       return "starting";
     case "working":
       if (at.ended) return "finished, to be checked";
-      return since ? ago(since, now) : "";
+      return say.since(since);
     case "reported": {
-      const { needs } = blockers(board, task);
-      if (needs.length) return `checked again after ${titles(needs)}`;
+      const { needs } = blockedBy(task);
+      if (needs.length) return `checked again after ${say.tasks(needs)}`;
       return isApproved(task) ? "accepted, being brought in" : "being checked";
     }
     case "todo": {
-      const { needs, earlier } = blockers(board, task);
-      if (needs.length) return `waits for ${titles(needs)}`;
+      const { needs, earlier } = blockedBy(task);
+      if (needs.length) return `waits for ${say.tasks(needs)}`;
       if (earlier.length) {
         const waves = board.waves.filter(({ id }) => earlier.some(({ waveId }) => waveId === id));
-        return `waits until ${list(waves.map(({ title }) => `“${title}”`))} is done`;
+        return `waits ${say.stages(waves.map(({ title }) => title))}`;
       }
       if (!board.going) return "";
       if (board.paused) return "new work is paused";
       if (board.planning) return "starts when the plan is complete";
       if (task.outside && !task.allowed) return "needs your permission";
       if (board.at !== null && Date.parse(board.at) > Date.parse(now))
-        return `starts ${time(board.at, now)}`;
+        return `starts ${say.start(board.at)}`;
       return free ? "starts next" : "starts when an agent is free";
     }
   }
+}
+
+/**
+ * The longest run of unfinished tasks that need one another. However many agents there are, the plan takes
+ * at least that many steps.
+ */
+function longestChain(board: Board) {
+  const open = new Map(board.tasks.flatMap((task) => (isDone(task) ? [] : [[task.id, task]])));
+  const unlocks = new Map<string, string[]>([...open.keys()].map((id) => [id, []]));
+  for (const { id, needs } of open.values()) for (const need of needs) unlocks.get(need)?.push(id);
+  const reach = (next: (id: string) => readonly string[]) => {
+    const known = new Map<string, number>();
+    return function steps(id: string): number {
+      if (!open.has(id)) return 0;
+      const had = known.get(id);
+      if (had !== undefined) return had;
+      // The rules let no task need itself. If a saved board does, this ends all the same.
+      known.set(id, 1);
+      const most = 1 + Math.max(0, ...next(id).map(steps));
+      known.set(id, most);
+      return most;
+    };
+  };
+  const before = reach((id) => open.get(id)!.needs);
+  const after = reach((id) => unlocks.get(id)!);
+  const length = Math.max(0, ...[...open.keys()].map((id) => before(id) + after(id) - 1));
+  const run: Task[] = [];
+  const starts = [...open.values()].filter(({ id }) => before(id) === 1 && after(id) === length);
+  let at = starts.find(({ progress: now }) => now.is !== "todo") ?? starts[0];
+  while (at) {
+    run.push(at);
+    const rest = after(at.id) - 1;
+    const next = unlocks.get(at.id)!.find((id) => after(id) === rest);
+    at = next === undefined ? undefined : open.get(next);
+  }
+  return {
+    /** One such run, from its first task to its last. It starts with work that is under way, if any does. */
+    tasks: run as readonly Task[],
+    /** How many tasks are in it. */
+    length,
+    /** Whether `task`, which needs `need`, comes right after it in such a run. Several can be the longest. */
+    joins: (need: string, task: string) =>
+      open.has(need) && open.get(task)?.needs.includes(need) === true &&
+      before(need) + after(task) === length,
+  };
 }
 
 export type Survey = ReturnType<typeof survey>;
@@ -149,15 +223,36 @@ export function survey(board: Board, now: string, time = clock) {
               board.coordinator && !board.coordinator.ended
               ? "planning"
               : "ready";
+  const unfinished = new Set(tasks.filter((task) => !isDone(task)).map(({ id }) => id));
   const state = (task: Task): State => {
     if (isDone(task)) return "done";
-    if (questions.includes(task)) return "asks";
-    return task.progress.is === "todo" || isBlocked(board, task) ? "todo" : "working";
+    if (isOpen(task)) return "asks";
+    const status = task.progress.is;
+    return status === "todo" || (status === "reported" && task.needs.some((id) => unfinished.has(id)))
+      ? "todo"
+      : "working";
   };
   const names = nameAgents(board);
   const name = ({ owner }: Task) => names.get(owner) ?? owner;
+  const fully: Say = {
+    tasks: titles,
+    stages: (names) => `until ${list(names.map((title) => `“${title}”`))} is done`,
+    start: (at) => time(at, now),
+    since: (at) => (at ? ago(at, now) : ""),
+  };
+  const blockedBy = blockersIn(board);
+  const standing = (task: Task, say: Say) => standingOf(board, task, now, next.includes(task), say, blockedBy);
+  const brief = (task: Task) => standing(task, briefly);
+  const scheduledBriefs: readonly string[] = ["starts later", "starts next", "starts when an agent is free"];
+  let readyAtStart: readonly Task[] | undefined;
+  const briefAlternatives = (task: Task, current: string): readonly string[] => {
+    if (board.at === null || !scheduledBriefs.includes(current)) return [];
+    readyAtStart ??= Date.parse(now) < Date.parse(board.at) ? ready(board, board.at) : next;
+    const due = readyAtStart.includes(task) ? "starts next" : "starts when an agent is free";
+    return [current === due ? "starts later" : due];
+  };
   const detail = (task: Task) =>
-    [standingOf(board, task, now, next.includes(task), time), cameBack(task)]
+    [standing(task, fully), cameBack(task)]
       .filter(Boolean)
       .join(" · ");
   return {
@@ -169,6 +264,33 @@ export function survey(board: Board, now: string, time = clock) {
     /** The same with the reason why it came back, where there is room for more than one line. */
     story: (task: Task) =>
       detail(task) + (task.sentBack ? `: “${task.sentBack.reason}”` : ""),
+    /** The same for a card on the map, which shows with lines what it waits for. */
+    brief,
+    /** What the clock can change this status line to without any change to the board. */
+    briefAlternatives,
+    /** A result waiting for work, the person, or integration is not being checked. */
+    checking: (task: Task) =>
+      task.progress.is === "reported" && !isApproved(task) && state(task) === "working",
+    /** The activity of a worker whose slot is still reserved. */
+    workerActivity: ({ progress: at }: Task): "starting" | "running" | "ended" | undefined => {
+      if (at.is === "starting") return "starting";
+      if (at.is === "working") return at.ended ? "ended" : "running";
+      return undefined;
+    },
+    /** How long an agent has been at it, such as "5m", or nothing. */
+    age: ({ progress: at, since }: Task) =>
+      at.is === "working" && !at.ended && since ? age(since, now) : "",
+    /** The unfinished work that has to be done before this task can start. */
+    waits: (task: Task): readonly Task[] => {
+      const { needs, earlier } = blockedBy(task);
+      return task.progress.is === "todo" ? [...needs, ...earlier] : needs;
+    },
+    /** The scheduler's reserved slots, including workers that ended but have not reported. */
+    busy: tasks.filter(isBusy),
+    /** The unfinished work that a question about this task holds back, near and far. */
+    held: (task: Task) => heldBy(board, task),
+    /** What decides how soon the plan can end. */
+    chain: longestChain(board),
     withState: (one: State) => tasks.filter((task) => state(task) === one),
     /** Questions for the person, the one that frees the most work first. */
     questions,

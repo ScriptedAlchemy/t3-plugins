@@ -65,8 +65,18 @@ async function begin(name: string, script: Script, ...tasks: object[]) {
         if (Date.now() - changed > 60_000) {
           const how = tasks.map(({ id, progress }) => `${id} ${progress.is}`).join(", ");
           const text = await page.getByText(/^Error: /).allInnerTexts();
+          const { board } = await (await api(thread)).read();
+          const { runs, subagents } = await rpc(thread, "orchestration.getThreadProjection", {
+            threadId: scope.threadId,
+          });
+          const turns = runs.map(
+            ({ ordinal, status, userMessageId, completedAt, queueHeld }: Record<string, unknown>) =>
+              ({ ordinal, status, userMessageId, completedAt, queueHeld }),
+          );
+          const state = { turns, subagents, tasks, woken: board.woken ?? null, coordinator: board.coordinator };
           throw new Error(
-            `Nobody went on for a minute after a ${(await runs()).at(-1)?.status} run: ${how}. ${text}`,
+            `Nobody went on for a minute after a ${turns.at(-1)?.status} run: ${how}. ${text}\n` +
+            JSON.stringify(state, null, 2),
           );
         }
         await sleep(1_000);
@@ -80,6 +90,9 @@ async function begin(name: string, script: Script, ...tasks: object[]) {
         .map((line) => JSON.parse(line)),
   };
 }
+
+const isForemanWake = (message: string) =>
+  message.startsWith('[T3 message source: plugin "t3/foreman"]');
 
 const make = (id: string, orders: Partial<Orders> = {}, needs: string[] = [], more = {}) => ({
   ...{ type: "task", id, title: `Make ${id}`, waveId: "W1", owner: "fixture", needs },
@@ -139,7 +152,7 @@ test.concurrent("a launch that is cut before the board knows its worker starts n
   const plan = await begin("launch", script, make("T1"), make("T2", {}, ["T1"]));
   await plan.say("go");
   expect((await plan.done()).map(({ attempt }) => attempt)).toEqual([1, 1]);
-  const launches = (await plan.prompts()).filter((prompt) => /^Foreman task T1,/m.test(prompt));
+  const launches = (await plan.prompts()).filter((prompt) => /^Foreman task T1,/m.test(parts(prompt)[1]));
   expect(launches).toHaveLength(1);
 });
 
@@ -182,7 +195,7 @@ test.concurrent(
     await answer(thread, "Foreman");
     await plan.done();
     expect(await waiting(thread)).toBeNull();
-    const assignment = (await plan.prompts()).find((prompt) => /^Foreman task T1,/m.test(prompt));
+    const assignment = (await plan.prompts()).find((prompt) => /^Foreman task T1,/m.test(parts(prompt)[1]));
     expect(assignment).toContain(`Decided: ${nameIt} Foreman`);
   },
 );
@@ -215,10 +228,22 @@ test.concurrent("two workers never see each other's files or the person's, and a
   const log = (await git(plan.thread, "log", "--format=%s")).split("\n");
   expect(log).toEqual(expect.arrayContaining(["Start", "T1, attempt 1", "T2, attempt 2"]));
   expect(log).not.toContain("T2, attempt 1");
-  // The checkouts whose work is in are gone. The rejected attempt is still there, with its commit.
-  const left = (await git(plan.thread, "worktree", "list", "--porcelain")).match(/^worktree /gm);
-  expect(left).toHaveLength(2);
+  // The fixture cleans up accepted worktrees after writing the board. The rejected attempt stays.
+  await expect.poll(async () =>
+    (await git(plan.thread, "worktree", "list", "--porcelain")).match(/^worktree /gm)?.length,
+  ).toBe(2);
   expect(await git(plan.thread, "log", "--all", "--format=%s")).toContain("T2, attempt 1");
+  // Once a minute, T3 settles the threads of workers whose result is in, also of the one that was sent back.
+  // The thread that runs the plan stays open.
+  const open = async () => {
+    const { threads } = await firstEvent(plan.thread, "orchestration.subscribeShell", {}, "snapshot");
+    const { projectId } = plan.thread.scope;
+    return threads
+      .filter((one: { projectId: string }) => one.projectId === projectId)
+      .filter((one: { settledOverride: string | null }) => one.settledOverride !== "settled")
+      .map(({ id }: { id: string }) => id);
+  };
+  await expect.poll(open, { timeout: 90_000, interval: 2_000 }).toEqual([plan.thread.scope.threadId]);
   // What the person had not committed is still there, and still theirs.
   expect(await git(plan.thread, "status", "--porcelain", "draft.txt")).toBe("?? draft.txt");
 });
@@ -232,8 +257,11 @@ test.concurrent("an assignment, a worker's end and the standing context all say 
   for (const [context, message] of prompts) {
     // Other plugins add standing context too. Each part names the plugin that T3 took it from.
     if (context) expect(context).toMatch(/^\[Plugin context: t3\/[a-z-]+\//);
-    if (!said.includes(message)) expect(message).toMatch(/^\[T3 message source: agent/);
+    if (!said.includes(message) && !isForemanWake(message))
+      expect(message).toMatch(/^\[T3 message source: agent/);
   }
+  // A native completion turn can race Foreman's fallback; one redundant wake is safer than waiting on a claim.
+  expect(prompts.filter(([, message]) => isForemanWake(message)).length).toBeLessThanOrEqual(1);
   const from = (text: RegExp) => prompts.filter(([, message]) => text.test(message)).length;
   expect([from(/^Foreman task T\d, attempt 1/m), from(/^go$/)]).toEqual([2, 1]);
 });
@@ -246,9 +274,10 @@ test.concurrent(
     await plan.say("go");
     await plan.done();
     const messages = (await plan.prompts()).map((prompt) => parts(prompt)[1]);
-    expect(
-      messages.filter((text) => text.startsWith('[T3 message source: plugin "t3/foreman"]')),
-    ).toHaveLength(1);
+    const wakes = messages.filter(isForemanWake);
+    expect(wakes.length).toBeGreaterThanOrEqual(1);
+    // In addition to the planned wake, the fallback may race a pending native completion.
+    expect(wakes.length).toBeLessThanOrEqual(2);
   },
 );
 
