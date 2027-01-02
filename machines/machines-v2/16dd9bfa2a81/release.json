@@ -1,0 +1,28 @@
+{
+  "slug": "machines",
+  "kind": "feature",
+  "title": "Machines",
+  "description": "Shows agents the load of this machine and every linked one, so heavy work goes where there is room.",
+  "publisher": "ScriptedAlchemy",
+  "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/machines",
+  "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iIzNCNUI4QyIgZD0iTTAgMGg0OHY0OEgweiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjggMTAuOCkgc2NhbGUoMS4xKSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHJlY3Qgd2lkdGg9IjIwIiBoZWlnaHQ9IjgiIHg9IjIiIHk9IjIiIHJ4PSIyIi8+PHJlY3Qgd2lkdGg9IjIwIiBoZWlnaHQ9IjgiIHg9IjIiIHk9IjE0IiByeD0iMiIvPjxwYXRoIGQ9Ik02IDZoLjAxTTYgMThoLjAxTTEyIDZoNk0xMiAxOGgzIi8+PC9nPjwvc3ZnPgo=",
+  "sha256": "16dd9bfa2a81d0c16d14063bb83000286982033d3f1a5669d30c104e3e725284",
+  "pluginId": "t3/machines",
+  "releaseId": "machines-v2",
+  "hostApiVersion": "1",
+  "effectVersion": "4.2.0",
+  "platforms": [
+    "darwin-arm64",
+    "linux-arm64",
+    "win32-arm64",
+    "darwin-x64",
+    "linux-x64",
+    "win32-x64"
+  ],
+  "url": "machines/machines-v2/16dd9bfa2a81/federation-artifacts.json",
+  "t3code": {
+    "ref": "v0.1.19-nightly.20270102.705",
+    "apiDigest": "f06e50e29e9af10c984a888cce92aa56ccb1550572511ce4857bf3867b565a90"
+  },
+  "publishedAt": "2027-01-02T13:12:16.470Z"
+}
