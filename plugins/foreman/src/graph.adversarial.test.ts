@@ -221,6 +221,18 @@ it("returns identical layouts after other shapes and after eviction, but never r
 });
 
 
+it("evicts measured geometry rather than retaining every previously drawn plan", () => {
+  const sample = (prefix: string) => boardOf(Array.from({ length: 48 }, (_, i) =>
+    task(`${prefix}-${i}`, i ? [`${prefix}-${i - 1}`] : [])));
+  const board = sample("first");
+  const first = draw(board, 1440);
+  expect(draw(board, 1440).lines[0]).toBe(first.lines[0]);
+  for (let i = 0; i < 8; i++) draw(sample(`evict-${i}`), 1440);
+  const rebuilt = draw(board, 1440);
+  expect(rebuilt.lines[0]).not.toBe(first.lines[0]);
+  expect(rebuilt).toEqual(first);
+});
+
 it("reserves the correct status height on both sides of a scheduled start", () => {
   const written = T.as(T.lead, initial, T.wave("one"), T.task("a"), T.task("b"), T.complete);
   const at = T.after(1);
