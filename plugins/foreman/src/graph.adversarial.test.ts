@@ -62,8 +62,10 @@ it("keeps case and punctuation distinct and draws long dependencies past an empt
     expect(graph.form).toBe(width < 640 ? "tall" : "wide");
     expect(graph.width).toBeGreaterThanOrEqual(width);
     geometry(board, graph);
-    expect(graph.bands.filter(({ id }) => id !== "empty").map(({ id }) => id))
-      .toEqual(["one", "middle", "last"]);
+    expect(graph.bands.map(({ id }) => id)).toEqual(["one", "empty", "middle", "last"]);
+    const empty = graph.bands[1]!;
+    expect(empty).toMatchObject({ id: "empty", title: "empty", total: 0, done: 0, bar: [] });
+    expect(empty.head.width > 0 && empty.head.height > 0).toBe(true);
   }
   for (const [low, high] of [[639, 640], [640, 641]] as const) {
     const before = draw(board, low);
@@ -215,5 +217,98 @@ it("returns identical layouts after other shapes and after eviction, but never r
     for (let i = 0; i < 10; i++) draw(boardOf([task(`evict-${width}-${i}`)]), width);
     expect(draw(structuredClone(board), width)).toEqual(first);
     expect(draw(alternate, width)).toEqual(different);
+  }
+});
+
+
+it("reserves the correct status height on both sides of a scheduled start", () => {
+  const written = T.as(T.lead, initial, T.wave("one"), T.task("a"), T.task("b"), T.complete);
+  const at = T.after(1);
+  const scheduled = T.as(T.you, T.ended(written), { type: "schedule", at });
+  const measure: Measure = (text, font) => [...text].length * (font === "title" ? 6.5 : 5.8);
+  const before = layoutGraph(survey(scheduled, T.noon), { width: 252, measure });
+  const due = layoutGraph(survey(scheduled, at), { width: 252, measure });
+  const status = (graph: Graph) => graph.cards[0]?.text.find(({ role }) => role === "status")?.lines;
+  expect(status(before)).toEqual(["Starts", "later"]);
+  expect(status(due)).toEqual(["Starts next"]);
+  const rectangles = ({ cards }: Graph) => cards.map(({ id, x, y, width, height }) => [id, x, y, width, height]);
+  expect(rectangles(due)).toEqual(rectangles(before));
+  expect(due.height).toBe(before.height);
+});
+
+it("packs folded marks without widening the phone or resizing another stage", () => {
+  const board = boardOf([
+    task("other"), ...Array.from({ length: 7 }, (_, i) => task(`mark-${i}`, [], "marks")),
+  ], ["one", "marks"]);
+  for (const width of [240, 641]) {
+    const open = draw(board, width);
+    const shut = draw(board, width, new Map([["marks", false]]));
+    const size = ({ cards }: Graph) => cards.filter(({ id }) => id === "other").map(({ width, height }) => [width, height]);
+    expect(shut.width).toBe(width);
+    expect(size(shut)).toEqual(size(open));
+    if (shut.form === "tall")
+      expect(new Set(shut.cards.filter(({ folded }) => folded).map(({ y }) => y)).size).toBe(2);
+  }
+});
+
+it("keeps authored question text, casing, spacing and line breaks", () => {
+  const text = "iPhone  or Android?\n`caseSensitive`";
+  const board = T.as(T.lead, initial, T.wave("one"), T.task("a"), T.ask("a", text));
+  expect(draw(board, 1440).cards[0]?.text.find(({ role }) => role === "question"))
+    .toMatchObject({ lines: ["iPhone  or Android?", "`caseSensitive`"], cut: false });
+});
+
+it("never splits a title or cut marker inside a grapheme", () => {
+  for (const cluster of ["a\u0301", "👩‍🔧", "🇨🇦", "👍🏽"]) {
+    const title = "x".repeat(10) + cluster;
+    const phone = boardOf([{ ...task("a"), title }, task("b")]);
+    const card = draw(phone, 240).cards.find(({ id }) => id === "a");
+    expect(card?.text[0]?.lines).toEqual(["x".repeat(10), cluster]);
+    const cut = breakText(`${cluster} z`, "title", measure(cluster + "…", "title"), 1, measure);
+    expect(cut).toEqual({ lines: [cluster + "…"], cut: true });
+  }
+});
+
+it("estimates unusable measurements and flags text that physically cannot fit", () => {
+  for (const invalid of [NaN, Infinity, -1])
+    expect(breakText("ABCD", "title", 40, 4, () => invalid)).toEqual({ lines: ["ABCD"], cut: false });
+  expect(breakText("no room", "title", 80, 4, () => 1e9)).toEqual({ lines: [], cut: true });
+  expect(breakText("X", "title", 5, 4, (text) => text === "…" ? 4 : 8)).toEqual({ lines: ["…"], cut: true });
+});
+
+it("separates the arrowhead bases of three or 32 dependencies into one folded mark", () => {
+  for (const width of [390, 1440]) for (const count of [3, 32]) {
+    const roots = Array.from({ length: count }, (_, i) => task(`r${i}`));
+    const board = boardOf([...roots, task("join", ids(roots), "sink")], ["one", "sink"]);
+    const graph = draw(board, width, new Map([["sink", false]]));
+    const cross = graph.form === "wide" ? 1 : 0;
+    const tips = graph.lines.map(({ tip }) => points(tip)).map(([a, , b]) => [a![cross], b![cross]] as const)
+      .sort((a, b) => a[0] - b[0]);
+    expect(tips).toHaveLength(count);
+    for (const [i, [low, high]] of tips.entries()) {
+      expect(high).toBeGreaterThan(low);
+      if (i) expect(low).toBeGreaterThan(tips[i - 1]![1]);
+    }
+  }
+});
+
+it("redraws a dense 300-task DAG without rebuilding the same-height wire paths", () => {
+  const spine = Array.from({ length: 150 }, (_, i) => task(`s${i}`, i ? [`s${i - 1}`] : []));
+  const tips = Array.from({ length: 150 }, (_, i) => task(`u${i}`, Array.from({ length: 32 }, (_, j) => `s${(i + j) % 150}`)));
+  const board = boardOf([...spine, ...tips]);
+  for (const width of [1440, 390]) {
+    const start = performance.now();
+    const first = draw(board, width);
+    expect(performance.now() - start).toBeLessThan(1200); // Headroom for busy fleet builders.
+    expect(first.lines).toHaveLength(4949);
+    const repeats = Array.from({ length: 3 }, () => {
+      const since = performance.now();
+      const again = draw(structuredClone(board), width);
+      const elapsed = performance.now() - since;
+      expect(again).toEqual(first);
+      expect(again.lines[0]).toBe(first.lines[0]);
+      return elapsed;
+    });
+    expect(Math.min(...repeats)).toBeLessThan(250);
   }
 });

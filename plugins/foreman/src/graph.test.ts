@@ -50,6 +50,19 @@ function pointOf(tip: string): Point {
   const [, x, y] = /^M[^L]*L(\S+) ([^L]+)L/.exec(tip)!;
   return [Number(x), Number(y)];
 }
+function strokes(path: string) {
+  let previous: Point = [NaN, NaN];
+  const pieces: { start: Point; end: Point; bend?: Point }[] = [];
+  for (const [, kind, raw] of path.matchAll(/([MLQ])([^MLQ]*)/g)) {
+    const [x, y, u, v] = raw!.trim().split(" ").map(Number);
+    const first = [x!, y!] as const;
+    const end = kind === "Q" ? [u!, v!] as const : first;
+    if (kind !== "M") pieces.push({ start: previous, end, ...(kind === "Q" && { bend: first }) });
+    previous = end;
+  }
+  return pieces;
+}
+
 const box = ({ a, b }: Piece) => ({
   left: Math.min(a[0], b[0]),
   right: Math.max(a[0], b[0]),
@@ -75,6 +88,8 @@ function astray(board: Board, { lines, cards, form }: Graph) {
     const [a, b] = [card.get(line.from)!, card.get(line.to)!];
     const [x, y] = corners(line.path)[0]!;
     const [u, v] = pointOf(line.tip);
+    const [tailX, tailY] = strokes(line.path).at(-1)!.end;
+    if (form === "wide" ? tailX !== u - 3 || tailY !== v : tailY !== v - 3 || tailX !== u) return true;
     return form === "wide"
       ? x !== a.x + a.width ||
           y <= a.y ||
@@ -170,7 +185,20 @@ describe("the lines", () => {
       expect([name, astray(board, graph)]).toEqual([name, []]);
   });
   it("leads none through a card", () => {
-    for (const { name, graph } of maps) expect([name, throughCards(graph)]).toEqual([name, []]);
+    for (const { name, graph } of maps) {
+      expect([name, throughCards(graph)]).toEqual([name, []]);
+      const inside = ([x, y]: Point) => graph.cards.some((c) =>
+        x > c.x && x < c.x + c.width && y > c.y && y < c.y + c.height);
+      for (const line of graph.lines) for (const { start, end, bend } of strokes(line.path)) {
+        for (const [x, y] of bend ? [start, bend, end] : [start, end])
+          if (!(x >= 0 && x <= graph.width && y >= 0 && y <= graph.height))
+            throw new Error(`${name}: ${line.id} leaves the map at ${x}, ${y}`);
+        if (bend) for (const t of [0.25, 0.5, 0.75]) {
+          const at = (i: 0 | 1) => (1 - t) ** 2 * start[i] + 2 * (1 - t) * t * bend[i] + t ** 2 * end[i];
+          if (inside([at(0), at(1)])) throw new Error(`${name}: ${line.id} curves through a card`);
+        }
+      }
+    }
   });
   it("lets no two tasks share a stretch", () => {
     for (const { name, graph } of maps) expect([name, shared(graph)]).toEqual([name, []]);
@@ -183,13 +211,31 @@ describe("the lines", () => {
     ]).toEqual(["done", "done", "asks", "chain", "chain"]);
     const waits = draw(board48, 1440).lines.filter(({ kind }) => kind === "waits");
     expect(waits.map(({ id }) => id)).toContain("integrate-5 verify-1");
+    for (const board of [board16, untouched(board16), board48]) {
+      const view = survey(board, noon);
+      const paths = (id: string): string[][] => {
+        if (get(board, id).progress.is === "done") return [];
+        const next = board.tasks.filter((one) => one.needs.includes(id)).flatMap((one) => paths(one.id));
+        return next.length ? next.map((path) => [id, ...path]) : [[id]];
+      };
+      const possible = board.tasks.flatMap(({ id }) => paths(id));
+      const longest = Math.max(...possible.map(({ length }) => length));
+      const chain = new Set(possible.filter(({ length }) => length === longest).flatMap((path) =>
+        path.slice(1).map((to, i) => `${path[i]} ${to}`)));
+      for (const line of draw(board, 1440).lines) {
+        const from = get(board, line.from), to = get(board, line.to);
+        const expected = from.progress.is === "done" || to.progress.is === "done" ? "done" :
+          view.questions.includes(from) ? "asks" : chain.has(line.id) ? "chain" : "waits";
+        expect([line.id, line.kind]).toEqual([line.id, expected]);
+      }
+    }
   });
 });
 
 describe("the cards", () => {
   it("overlap nowhere and stay inside their stage", () => {
     for (const { name, board, graph } of maps) {
-      expect(graph.cards).toHaveLength(board.tasks.length);
+      expect(graph.cards.map(({ id }) => id).sort()).toEqual(board.tasks.map(({ id }) => id).sort());
       expect([name, misplaced(graph, board)]).toEqual([name, []]);
     }
   });
@@ -197,11 +243,14 @@ describe("the cards", () => {
     for (const { name, board, graph } of maps)
       for (const { id, folded, text, width, height, state } of graph.cards) {
         if (folded) continue;
-        let needed = 0;
+        expect(text.filter(({ role }) => role === "title")).toHaveLength(1);
+        expect(text.filter(({ role }) => role === "question")).toHaveLength(state === "asks" ? 1 : 0);
+        let needed = state === "done" ? 8 : 12;
         for (const { role, lines, cut } of text) {
           const font = role === "title" ? "title" : "small";
           needed += lines.length * type[font].line;
-          const inner = width - 16 - (state === "todo" || role === "question" ? 0 : 18);
+          if (role === "question") needed += 10;
+          const inner = width - 16 - (role === "question" ? 0 : state !== "todo" ? 18 : role !== "title" ? 15 : 0);
           for (const line of lines) expect(fixed(line, font)).toBeLessThanOrEqual(inner);
           const said = lines.join("").replace(/[\s…]/g, "");
           const { title } = get(board, id);
@@ -209,7 +258,7 @@ describe("the cards", () => {
             role === "title" ? title : role === "question" ? get(board, id).asked!.text : "";
           if (!cut && all) expect(said).toBe(all.replace(/\s/g, ""));
         }
-        expect([name, id, height >= needed + 8]).toEqual([name, id, true]);
+        expect([name, id, height >= needed]).toEqual([name, id, true]);
       }
   });
   it("ask in up to five lines, and say when that is not all", () => {
@@ -238,8 +287,7 @@ describe("the cards", () => {
     expect(breakText(text, "title", 60, 2, wide(6))).toEqual({
       ...{ lines: ["Draft the", "on-call…"], cut: true },
     });
-    // A letter that is wider than the card still gets its line.
-    expect(breakText("ab", "title", 5, 9, wide(10)).lines).toEqual(["a", "b"]);
+    expect(breakText("ab", "title", 5, 9, wide(10))).toEqual({ lines: [], cut: true });
     const wider = draw(board16, 1440, { measure: (one, font) => fixed(one, font) * 1.4 });
     const heights = (graph: Graph) => graph.cards.reduce((sum, { height }) => sum + height, 0);
     expect(heights(wider)).toBeGreaterThan(heights(draw(board16, 1440)));
@@ -269,24 +317,25 @@ describe("the order", () => {
       new Set(["done"]),
     );
     for (const width of widths) {
-      const first = orderOf(draw(boards[0]!, width));
+      const firstGraph = draw(boards[0]!, width);
+      const first = orderOf(firstGraph);
+      const originalWidths = new Map(firstGraph.cards.map((card) => [card.id, card.width]));
       for (const board of boards) {
         const graph = draw(board, width);
         expect(orderOf(graph)).toEqual(first);
         expect(faults(board, graph)).toEqual([]);
         expect(graph.shapeKey).toBe(shapeKey(boards[0]!));
         // Only a folded stage changes how wide a card is.
-        const sizes = new Set(
-          graph.cards.filter(({ folded }) => !folded).map((card) => card.width),
-        );
-        if (width >= tallBelow) expect(sizes.size).toBeLessThanOrEqual(1);
+        if (width >= tallBelow) for (const { id, width, folded } of graph.cards) {
+          if (!folded) expect([id, width]).toEqual([id, originalWidths.get(id)]);
+        }
       }
     }
     for (const board of [board48, board200])
       for (const width of widths)
         expect(orderOf(draw(board, width))).toEqual(orderOf(draw(untouched(board), width)));
   });
-  it("survives every state that the rules can reach, and on a phone cards only move up and down", () => {
+  it("preserves order and lateral positions throughout the enumerated dispatch and review states", () => {
     /** Any work in any order, a question about the canary window, and one result that comes back. */
     const choices = ({ id, attempt: n }: Board["tasks"][number]): (readonly Action[])[] => [
       ...[[T.dispatch(id), T.link(id, n + 1)], [T.report(id, n)], [T.accept(id, n)]],
@@ -346,6 +395,20 @@ describe("the order", () => {
           }
       }
   });
+  it("preserves sizes outside one folded stage at adjacent and extreme widths", () => {
+    const open = new Map(board16.waves.map(({ id }) => [id, true]));
+    const owners = new Map(board16.tasks.map(({ id, waveId }) => [id, waveId]));
+    for (const width of [240, 639, 640, 641, 3840]) {
+      const expanded = draw(board16, width, { stages: open });
+      for (const { id } of board16.waves) {
+        const graph = draw(board16, width, { stages: new Map([...open, [id, false]]) });
+        const other = ({ cards }: Graph) => cards.filter((card) => owners.get(card.id) !== id)
+          .map((card) => [card.id, card.width, card.height]).sort();
+        expect(other(graph)).toEqual(other(expanded));
+        expect(orderOf(graph)).toEqual(orderOf(expanded));
+      }
+    }
+  });
   it("gives the same map for the same plan, whatever was drawn before and whatever the time is", () => {
     for (const { board, graph, name } of maps.filter(({ board }) => board !== board200)) {
       const width = Number(name.split(" ").at(-1));
@@ -353,6 +416,12 @@ describe("the order", () => {
       for (let seed = 1; seed < 10; seed += 1) draw(generated(16, seed), width);
       expect(draw(board, width)).toEqual(graph);
       expect(draw(board, width, {}, after(500))).toEqual(graph);
+      const variant = { ...board, tasks: board.tasks.map((task, i) =>
+        i ? task : { ...task, title: "Changed title" }) };
+      const renamed = draw(variant, width, { stages: new Map(board.waves.map(({ id }) => [id, true])) });
+      expect(renamed.cards.find(({ id }) => id === variant.tasks[0]!.id)?.text[0]?.lines.join(" "))
+        .toContain("Changed title");
+      expect(draw(board, width)).toEqual(graph);
     }
   });
 });
@@ -391,8 +460,13 @@ describe("odd plans", () => {
         ...task,
         needs: needs[task.id as keyof typeof needs] ?? task.needs,
       }));
-      const graph = draw({ ...board16, tasks }, width);
-      expect(graph.cards).toHaveLength(16);
+      const close = get(board16, "close");
+      // This duplicate dependency is not itself in the damaged cycle; it must survive exactly once.
+      const duplicate = { ...close, id: "duplicate", needs: ["close", "close"] };
+      const graph = draw({ ...board16, tasks: [...tasks, duplicate] }, width);
+      expect(graph.cards).toHaveLength(17);
+      expect(graph.lines.filter(({ to }) => to === "duplicate").map(({ from }) => from)).toEqual(["close"]);
+      expect(graph.lines.some(({ from, to }) => from === "gone" || from === to)).toBe(false);
       expect([...throughCards(graph), ...shared(graph)]).toEqual([]);
     }
   });
@@ -428,6 +502,14 @@ describe("the stages", () => {
       const open = graph.cards.filter(({ state }) => state !== "done").map((card) => card[start]);
       expect(graph.opensAt).toBe(Math.min(...open));
     }
+    for (const width of [390, 1440]) {
+      const allDone = { ...board16, tasks: board16.tasks.map((task) => ({ ...task,
+        progress: { is: "done" as const, receipt: task.id, evidence: "Done." } })) };
+      const graph = draw(allDone, width);
+      const axis = graph.form === "wide" ? "x" : "y";
+      expect(graph.opensAt).toBe(Math.min(...graph.cards.map((card) => card[axis])));
+      expect(draw({ ...allDone, waves: [], tasks: [] }, width).opensAt).toBe(0);
+    }
   });
 });
 
@@ -459,12 +541,20 @@ describe("focus", () => {
       expect(new Set(focus.lines.keys())).toEqual(new Set(lines.map((line) => line.id)));
       const all = [...focus.cards.values(), ...focus.lines.values()];
       if (!id || id === "gone") expect(new Set(all)).toEqual(new Set(["plain"]));
+      else {
+        expect(focus.cards.get(id)).toBe("lit");
+        for (const line of lines.filter(({ from, to }) => from === id || to === id))
+          expect(focus.lines.get(line.id)).toBe("lit");
+      }
     }
   });
   it("moves nothing: the map takes no selection, and pointing at a task leaves it as it was", () => {
     const before = draw(board16, 1440);
     const copy = structuredClone(before);
-    for (const { id } of board16.tasks) focusOn(view, id);
+    for (const { id } of board16.tasks) {
+      expect(focusOn(view, id).cards.get(id)).toBe("lit");
+      expect(draw(board16, 1440)).toEqual(copy);
+    }
     expect(before).toEqual(copy);
     expect(draw(board16, 1440)).toEqual(copy);
   });
