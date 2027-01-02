@@ -96,11 +96,11 @@ const update = implementFeatureProjectCommand(
       const result = decide(board, command.action, logicalTime, allocatedIds[0], thread);
       if (!result.ok) return yield* Result.fail(result.error);
       // An agent's own thread is running already, and T3 refuses a wake from its tool.
-      const wakes = thread
-        ? []
+      const { board: next, wakes } = thread
+        ? { board: result.board, wakes: [] }
         : afterPress(result.board, [command.action], logicalTime, revision + 1);
       return {
-        projectWrites: [yield* save(size, revision, result.board)] as const,
+        projectWrites: [yield* save(size, revision, next)] as const,
         intents: wakes,
         result: {
           revision: revision + 1,
@@ -126,9 +126,10 @@ const press = implementFeatureProjectCommand(
         if (!decision.ok) return yield* Result.fail(decision.error);
         next = decision.board;
       }
+      const after = afterPress(next, actions, logicalTime, revision + 1);
       return {
-        projectWrites: [yield* save(size, revision, next)] as const,
-        intents: afterPress(next, actions, logicalTime, revision + 1),
+        projectWrites: [yield* save(size, revision, after.board)] as const,
+        intents: after.wakes,
         result,
       };
     }).pipe(Result.mapError((message) => ({ message }))),
