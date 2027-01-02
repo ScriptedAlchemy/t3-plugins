@@ -20,13 +20,41 @@ Both send a short message, such as `$foreman:run Run the plan.` T3 gives the age
 1. Say what you want done and choose **Plan with Foreman**. The plan appears task by task. Change it by asking in the thread.
 2. Press **Start the plan** in the panel, on the page or on the phone, or choose **Run Foreman** in the thread. That is the last click a plan needs.
 3. The thread that wrote the plan runs it. It hands each task to an agent, answers that agent's questions, checks the result itself and starts what comes next, up to the number of agents you allow.
-4. You are asked only what is yours to decide, on T3's own question card. It shows in the thread list, on the phone and in push notifications, with no panel open. Foreman shows each open question in one line with a button that opens it. Only the work that needs the answer waits for it.
+4. You are asked only what is yours to decide, on T3's own question card. It shows in the thread list, on the phone and in push notifications, with no panel open. Foreman shows each open question in full, with what it holds back and a button that opens it. Only the work that needs the answer waits for it.
 5. At the end you see what was made, what was checked and what nobody tested. **Do it again** sends any result back with your reason.
+
+### Read the map
+
+Every task is a card, and a line leads from each task to the ones that need it. Work flows to the right, and on a phone or in a narrow panel it flows down. Stages are the bands behind the cards, each with its name and how far it is. Press a stage's name to fold it to check marks or to open it again. When room runs out, finished stages fold by themselves.
+
+The lines say what holds a task back:
+
+| Line | Meaning |
+| --- | --- |
+| Heavy | Part of the longest chain that is left. The plan cannot end before all of it is done |
+| Normal | The task waits for the one before it |
+| Dashed, in the colour of a warning | It waits for your answer |
+| Thin | What it needed is done |
+
+Point at a task, or press it, to light what it needs and what it unlocks. Everything that has nothing to do with it fades, and nothing moves. A task that needs you never fades. Press it again, press an empty spot or press Escape to let go. **Find a task** fades what does not match, and the three tabs on a phone do the same. The arrow keys go to the nearest card and Enter opens it. The last of the three zoom buttons shows the whole plan. **List** shows the same tasks in rows.
+
+Above the map you see how many tasks are done, how many need you, and one mark for each agent the plan may use. A dashed mark is an agent that has finished and whose result is not in yet.
+
+### Read the overview
+
+While no task is chosen, the details beside or below the map say what matters now. A part with nothing in it is left out.
+
+- **Needs you:** each open question, the task it is about and the work it holds back.
+- **Now:** one place for each agent, with what it works on, or what starts there next. Below them are the results that are being checked, which use no agent.
+- **Next:** what starts when something that runs now ends, and what it still waits for.
+- **The end:** how many steps are left, one after another, and which.
+
+Press any task there to choose it on the map. **Overview** leads back.
 
 | You see | Meaning |
 | --- | --- |
 | To do | Nobody has started it. The line below says what it waits for |
-| Working | An agent has it, or Foreman is checking the result |
+| Working | An agent has it. With an eye and a dashed border, Foreman is checking the result |
 | Needs you | It asks you something |
 | Done | Checked and accepted |
 
@@ -67,6 +95,8 @@ T3 wakes the coordinator when one of its workers finishes or asks. When a run en
 - A worker never writes to the board. Its assignment says to ask the coordinator, with its question tool or by ending its turn with the question.
 
 [lists.ts](src/lists.ts) has the two lists that everything else reads: `todo`, and `asks` for what only a person can do. What Foreman needs of T3 that no released plugin API has yet is in [host.ts](src/host.ts). Boards from earlier releases keep their saved form. [stored.ts](src/stored.ts) turns them into tasks with one kind of progress and back. A plan from an earlier release waits for its own go, even if some of its work has run.
+
+To look at the map without T3 Code, run `node plugins/foreman/preview/build.ts out/preview`. It writes one page for each example plan. Nothing in `preview` ships.
 
 The program fits in four 56,000-byte pages, including repeated wave metadata. Recent history keeps up to 200 events within 24,000 bytes. A write over budget fails atomically.
 
