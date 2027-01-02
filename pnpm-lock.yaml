@@ -301,8 +301,8 @@ importers:
   plugins/cua-driver:
     dependencies:
       pngjs:
-        specifier: 7.0.0
-        version: 7.0.0
+        specifier: 8.0.0
+        version: 8.0.0
     devDependencies:
       '@module-federation/rsbuild-plugin':
         specifier: 'catalog:'
@@ -1373,9 +1373,9 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  pngjs@7.0.0:
-    resolution: {integrity: sha512-LKWqWJRhstyYo9pGvgor/ivk2w94eSjE3RGVuzLGlr3NmD8bf7RcYGze1mNdEHRP6TRP6rMuDHk5t44hnTRyow==}
-    engines: {node: '>=14.19.0'}
+  pngjs@8.0.0:
+    resolution: {integrity: sha512-/oxoJjG8TXfSgm6wXDWLGEwhGNvi0lKZk1fQ9K/8WskrXlFyUmMy1Zv0bO+9QPLbOMaiNZBJuepgFAdAYM4s4g==}
+    engines: {node: '>=22.0.0'}
 
   react-dom@19.3.1:
     resolution: {integrity: sha512-Y0bARz53lhEC1NMCASs0/j+faB/zqt3R8hpvg1e8+61ZVJ4UL0UdC4cBbXfZMcIuhrfgeILTLe+ZeBCavQPtKQ==}
@@ -2140,7 +2140,7 @@ snapshots:
     dependencies:
       playwright-core: 1.66.1
 
-  pngjs@7.0.0: {}
+  pngjs@8.0.0: {}
 
   react-dom@19.3.1(react@19.3.1):
     dependencies:
