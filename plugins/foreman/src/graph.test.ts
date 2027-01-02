@@ -13,6 +13,7 @@ import {
   type Rect,
 } from "./graph.ts";
 import type { Action, Board } from "./model.ts";
+import { decide } from "./rules.ts";
 import * as T from "./testing.ts";
 import { after, as, get, lead, noon } from "./testing.ts";
 
@@ -233,10 +234,13 @@ describe("the cards", () => {
 });
 
 describe("the order", () => {
+  const begun = () => {
+    const ready = T.ended(as(lead, { ...untouched(board16), planning: true }, T.complete));
+    return as(T.you, ready, T.go());
+  };
   /** Every board on the way from the first go to the last result, with a question about each task. */
   function journey(): Board[] {
-    let board = T.ended(as(lead, { ...untouched(board16), planning: true }, T.complete));
-    board = as(T.you, board, T.go());
+    let board = begun();
     const steps = board16.tasks.flatMap(({ id }): Action[] => [
       ...[T.dispatch(id), T.link(id), T.ask(id), T.answered(id), T.report(id), T.accept(id)],
     ]);
@@ -267,6 +271,52 @@ describe("the order", () => {
     for (const board of [board48, board200])
       for (const width of widths)
         expect(orderOf(draw(board, width))).toEqual(orderOf(draw(untouched(board), width)));
+  });
+  it("survives every state that the rules can reach, and on a phone cards only move up and down", () => {
+    /** Any work in any order, a question about the canary window, and one result that comes back. */
+    const choices = ({ id, attempt: n }: Board["tasks"][number]): (readonly Action[])[] => [
+      ...[[T.dispatch(id), T.link(id, n + 1)], [T.report(id, n)], [T.accept(id, n)]],
+      ...(id === "window" ? [[T.ask(id)], [T.answered(id)]] : []),
+      ...(id === "queries" && n === 1 ? [[T.redo(id, n)]] : []),
+    ];
+    const after = (board: Board, actions: readonly Action[]) =>
+      actions.reduce<Board | undefined>((at, action) => {
+        const result = at && decide(at, action, noon, "key", lead);
+        return result?.ok ? { ...result.board, history: [] } : undefined;
+      }, board);
+    const keyOf = ({ tasks }: Board) =>
+      tasks.map(({ attempt, progress, asked }) => [
+        ...[attempt, progress.is, asked && (asked.choice ?? "open")],
+      ]);
+    const sideways = ({ cards }: Graph) =>
+      Object.fromEntries(cards.map(({ id, x, width }) => [id, `${x} ${width}`]));
+    const first = begun();
+    const [wide, tall] = [draw(first, 1440), draw(first, 390)];
+    const [wideOrder, tallOrder] = [wide, tall].map((graph) => JSON.stringify(orderOf(graph)));
+    const places = JSON.stringify(sideways(tall));
+    const states = new Map([[JSON.stringify(keyOf(first)), first]]);
+    // A Map visits the members added while it is being walked.
+    for (const board of states.values()) {
+      const [now, down] = [draw(board, 1440), draw(board, 390)];
+      // Plain comparisons, because there are thousands.
+      if (JSON.stringify(orderOf(now)) !== wideOrder || JSON.stringify(orderOf(down)) !== tallOrder)
+        throw new Error(`The order changed in ${JSON.stringify(keyOf(board))}`);
+      if (JSON.stringify(sideways(down)) !== places)
+        throw new Error(`A card moved sideways in ${JSON.stringify(keyOf(board))}`);
+      for (const task of board.tasks)
+        for (const actions of choices(task)) {
+          const next = after(board, actions);
+          if (next)
+            states.set(
+              JSON.stringify(keyOf(next)),
+              states.get(JSON.stringify(keyOf(next))) ?? next,
+            );
+        }
+    }
+    expect(states.size).toBeGreaterThan(1148);
+    expect(
+      [...states.values()].some(({ tasks }) => tasks.every((one) => one.progress.is === "done")),
+    ).toBe(true);
   });
   it("is the same at every width of one form, and with any stage open or closed", () => {
     for (const some of [widths.slice(0, 2), widths.slice(2)])

@@ -353,12 +353,12 @@ function putIn(mesh: Mesh, order: readonly (readonly string[])[]) {
 
 /**
  * How many random orders to begin from. One descent ends in the first good order, and the best of 24 is
- * clearly better. Above some 250 tasks there are fewer, which saves half of the time there and costs about
- * one crossing in twenty.
+ * clearly better. A plan with more than some 600 cards and passing lines, which is 200 tasks on a desktop and
+ * fewer on a phone, gets fewer. At 300 tasks that nearly halves the time and adds one crossing in a hundred.
  */
 const startsFor = (mesh: Mesh) => {
   const items = mesh.columns.reduce((sum, { length }) => sum + length, 0);
-  return Math.max(4, Math.min(24, Math.round(30000 / Math.max(1, items))));
+  return Math.max(4, Math.min(24, Math.round(15000 / Math.max(1, items))));
 };
 
 /** Few crossings, from a few fixed starts. It reads the plan's shape and nothing else. */
@@ -963,9 +963,6 @@ const narrowest = 104;
 const widest = 200;
 const sum = (sizes: readonly number[]) => sizes.reduce((total, size) => total + size, 0);
 
-/** A card as it is before anyone starts on it: what the widths are fitted to, so that no state changes them. */
-const untouched: Look = { state: "todo", checking: false };
-
 interface Fit {
   readonly widths: readonly number[];
   readonly gutters: readonly number[];
@@ -974,7 +971,10 @@ interface Fit {
 const marksIn = (mesh: Mesh, id: string) =>
   Math.max(mark, roomFor(mesh.cards.get(id)!.before.length));
 
-/** Sizes every card for these widths and puts it in its place. */
+/**
+ * Sizes every card for these widths and puts it in its place. The widths are found with the cards as planned,
+ * before anyone starts on them, so that no state changes a width.
+ */
 function stand(
   plan: Plan,
   mesh: Mesh,
