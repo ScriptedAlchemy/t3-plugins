@@ -325,6 +325,29 @@
       "url": "cua-driver/cua-driver-v2/fdf57790d600/federation-artifacts.json"
     },
     {
+      "slug": "machines",
+      "kind": "feature",
+      "title": "Machines",
+      "description": "Shows agents the load of this machine and every linked one, so heavy work goes where there is room.",
+      "publisher": "ScriptedAlchemy",
+      "homepage": "https://github.com/ScriptedAlchemy/t3-plugins/tree/main/plugins/machines",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iIzNCNUI4QyIgZD0iTTAgMGg0OHY0OEgweiIvPjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDEwLjggMTAuOCkgc2NhbGUoMS4xKSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHJlY3Qgd2lkdGg9IjIwIiBoZWlnaHQ9IjgiIHg9IjIiIHk9IjIiIHJ4PSIyIi8+PHJlY3Qgd2lkdGg9IjIwIiBoZWlnaHQ9IjgiIHg9IjIiIHk9IjE0IiByeD0iMiIvPjxwYXRoIGQ9Ik02IDZoLjAxTTYgMThoLjAxTTEyIDZoNk0xMiAxOGgzIi8+PC9nPjwvc3ZnPgo=",
+      "sha256": "a35e2dbb59095d3c3221072be7d0efc9c80055316d38edc5f29a31987c214c09",
+      "pluginId": "t3/machines",
+      "releaseId": "machines-v1",
+      "hostApiVersion": "1",
+      "effectVersion": "4.2.0",
+      "platforms": [
+        "darwin-arm64",
+        "linux-arm64",
+        "win32-arm64",
+        "darwin-x64",
+        "linux-x64",
+        "win32-x64"
+      ],
+      "url": "machines/machines-v1/a35e2dbb5909/federation-artifacts.json"
+    },
+    {
       "slug": "tla-ts",
       "kind": "feature",
       "title": "TLA-ts",
