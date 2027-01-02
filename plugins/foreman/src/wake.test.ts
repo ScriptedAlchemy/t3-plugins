@@ -69,6 +69,17 @@ describe("the end of the coordinator's run", () => {
     expect(keys(ends(moved, "next", 2))).toEqual(["next r7"]);
   });
 
+  it("asks again at the end of a later turn when T3 dropped a wake, so no plan gets stuck", () => {
+    const first = ends(going);
+    expect(keys(first)).toEqual(["lead r7"]);
+    // That turn never came. The person wrote in the thread instead, and its turn ends with work left.
+    const later = ends(first.board, lead, 2);
+    expect(keys(later)).toEqual(["lead r7"]);
+    // The same after a turn that did some of it.
+    const wrote = as(lead, first.board, T.dispatch("a"));
+    expect(keys(ends(wrote, lead, 3))).toEqual(["lead r7"]);
+  });
+
   it("wakes nobody for what only a worker or the person can do next", () => {
     expect(keys(ends(working))).toEqual([]);
     expect(keys(ends(as(lead, going, T.ask("a"), ...T.launch("b"))))).toEqual([]);
