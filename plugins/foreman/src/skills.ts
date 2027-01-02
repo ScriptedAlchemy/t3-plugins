@@ -1,8 +1,3 @@
-/*
- * UNDECIDED, like coordinator.ts. If the plugin starts the workers itself, the guide keeps how to check,
- * decide, answer and ask, and loses `dispatch`, `link`, `report` and `claimSchedule`.
- */
-
 const outside =
   "anything that cannot be undone or leaves this machine (push, merge, publish, delete data, send a message, spend money)";
 const pickModel = `Use the model the user named. Otherwise choose from \`modelGuidance\` in \`orchestrator_capabilities\` and the roles the user set up, matched to the kind of task. The guidance is advice, not a ranking`;
@@ -24,13 +19,22 @@ A second wake for the same thing is harmless. If the board says that another thr
 
 - \`dispatch\`: send \`{type:"dispatch",taskId}\`. Call \`delegate_task\` with the returned request.args and the target for request.owner. Save its taskId as receipt with \`{type:"link",taskId,attempt,receipt,threadId}\`, where threadId is the childThreadId.
 - \`link\`: a launch was not confirmed. Repeat its \`delegate_task\` call unchanged, and T3 returns the task it already started. If another thread launched it, look for the worker's thread. Use \`redo\` only if there is none.
-- \`report\`: read \`task_status\`, or the worker's thread if another thread launched it. If it ended with a question, answer it. If it still runs, send the same \`link\` again. Otherwise send \`{type:"report",taskId,attempt,evidence,made}\`. \`evidence\` is one to three plain sentences. \`made\` lists up to eight of \`{kind:"pull-request",repository:"owner/name",number,url}\`, \`{kind:"file",path}\` and \`{kind:"url",title,url}\`.
-- \`decide\`: look at the real thing. Read the diff or open what was made, and rerun the cheapest check that would fail if the work were wrong. The worker's report is a claim. For risky or large work, ask another agent to look too, and name it in \`checkedBy\`. What it says is evidence, and you decide. Then send \`{type:"accept",taskId,attempt,checked,untested}\`, with what you read and ran and what nobody tested, or \`{type:"redo",taskId,attempt,reason}\`, with what is wrong and what right looks like.
+- \`report\`: do this also when T3 wakes you for a worker that \`todo\` does not list yet. Read \`task_status\`, or the worker's thread if another thread launched it. If it ended with a question, answer it. If it still runs, send the same \`link\` again. Otherwise send \`{type:"report",taskId,attempt,evidence,made}\`. \`evidence\` is one to three plain sentences. \`made\` lists up to eight of \`{kind:"commit",sha,title}\`, \`{kind:"pull-request",repository:"owner/name",number,url}\`, \`{kind:"file",path}\` and \`{kind:"url",title,url}\`.
+- \`decide\`: look at the real thing. Read the diff or open what was made, and rerun the cheapest check that would fail if the work were wrong. The worker's report is a claim. For risky or large work, ask another agent to look too, and name it in \`checkedBy\`. What it says is evidence, and you decide. Then send \`{type:"accept",taskId,attempt,checked,untested}\`, with what you read and ran and what nobody tested, or \`{type:"redo",taskId,attempt,reason}\`, with what is wrong and what right looks like. To accept, bring its commits into this checkout first. To send it back, bring nothing in.
 - \`act\`: the user answered. Follow the answer: start the work, edit the task, \`accept\`, \`redo\` or \`{type:"drop",taskId,reason}\`.
 - \`complete-plan\`: finish the plan, then send \`{type:"planning",on:false}\`.
 - \`claimSchedule\`: send \`{type:"claimSchedule",at}\`, call \`schedule_task\` with the returned request.args, then send \`{type:"scheduled",at,receipt,key:request.args.clientRequestId}\`.
 
 When you write or rewrite a brief, put the model's prompt advice in it. When you send work back, you may move it to another model with \`owner\` if the guidance and the failure point the same way. Say so.
+
+## Checkouts
+
+A worker that changes files gets a Git checkout of its own, because the returned request says \`isolation:"worktree"\`. Neither you nor another worker sees its files until you bring its commits in.
+
+- Check the commits before you bring them in, with \`git show\` or in the worker's checkout. Then run \`git merge <commit>\` here and send \`accept\`. If a check fails only after the merge, take exactly that merge back with \`git reset --keep ORIG_HEAD\`. If a turn was cut short between the merge and \`accept\` and you now send that result back, take its merge back first.
+- If the merge conflicts, settle it when it is clear what both sides want. Otherwise run \`git merge --abort\` and send \`redo\`. The next attempt starts from the newest commit here, without the rejected ones.
+- A worker does not see what the user has not committed here. Run \`git status\` before you start work. If a task needs such files, commit exactly those, with a message that says so, and tell the user. If they look unfinished or private, \`ask\`. Never stash, discard or commit anything else of theirs.
+- If T3 cannot make a checkout because the folder has no Git or no commit, repeat the same call without \`isolation\`, and let only one worker change files at a time.
 
 ## Answer your workers
 
@@ -52,7 +56,7 @@ Turn the user's goal into tasks that other agents carry out. This thread then co
 2. Send \`{type:"planning",on:true}\` before you read any code, so the user sees that a plan is being made. Send every change with \`t3_p_t3__foreman_change\`, a unique commandId and input \`{revision, action}\`. Read again after a conflict.
 3. Read the code you need to split the goal well. Draft waves that run in order. In \`needs\`, name every task whose result a task uses, in earlier waves too: a question holds back only the tasks that need its answer.
 4. Choose who does what. ${pickModel}. Give a model work that fits its strengths. Keep the task small and its brief explicit where the guidance names a weakness, and put its prompt advice in the brief.
-5. Send \`{type:"configure",title,capacity}\`, \`{type:"wave",id,title}\` for each wave, then \`{type:"task",id,waveId,title,brief,owner,needs}\`. The brief has the scope, the limits and the evidence that proves the task done. \`owner\` is the exact target, such as \`instance/model\`. The board shows its short name.
+5. Send \`{type:"configure",title,capacity}\`, \`{type:"wave",id,title}\` for each wave, then \`{type:"task",id,waveId,title,brief,owner,needs}\`. The brief has the scope, the limits and the evidence that proves the task done. \`owner\` is the exact target, such as \`instance/model\`. The board shows its short name. Each worker changes files in a checkout of its own, so let a task \`need\` another one that changes the same files. Add \`readOnly:true\` to a task that changes no file, such as research. It works in this checkout.
 6. Make ${outside} a task of its own, with \`outside\` saying exactly what it does. The board asks the user before it starts. Add no tasks for review or approval.
 7. If the user wants to check every result themselves, send \`{type:"reviews",by:"user"}\`.
 8. Send \`{type:"planning",on:false}\` when the plan is complete. If you stop to ask the user something, leave it on.

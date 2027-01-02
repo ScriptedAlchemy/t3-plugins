@@ -1,5 +1,5 @@
 import { claimSchedule, launch, link, scheduled } from "./launch.ts";
-import { asksFor, blockers, permissionText } from "./lists.ts";
+import { asksFor, blockers, isApproved, permissionText } from "./lists.ts";
 import type { Action, Board, Decision, Task } from "./model.ts";
 import {
   acted,
@@ -96,10 +96,11 @@ function defineTask(board: Board, { type: _, ...fields }: Of<"task">, call: Call
     const task: Task = { ...fields, attempt: 0, progress: { is: "todo" }, since: call.now };
     return change(board, call, `Added ${task.id}.`, { tasks: [...board.tasks, task] }, task.id);
   }
+  // Unless this edit says so again, the task may change files.
+  const { readOnly: _r, allowed, ...kept } = acted(old);
   // Permission covers what the person read, not what the task says now.
-  const { allowed: _a, ...unasked } = acted(old);
-  const moved = fields.outside !== undefined && fields.outside !== old.outside;
-  const next = { ...(moved ? unasked : acted(old)), ...fields, since: call.now };
+  const same = fields.outside === undefined || fields.outside === old.outside;
+  const next = { ...kept, ...(same && allowed && { allowed }), ...fields, since: call.now };
   return changeTask(board, call, `Edited ${fields.id}.`, next);
 }
 
@@ -128,11 +129,12 @@ function recheckAfter(board: Board, id: string): Board {
   // A Set visits the members added while it is being walked.
   for (const one of built)
     for (const task of board.tasks) if (task.needs.includes(one)) built.add(task.id);
-  const tasks = board.tasks.map((task): Task =>
-    built.has(task.id) && task.progress.is === "done"
-      ? { ...task, progress: { ...task.progress, is: "reported" } }
-      : task,
-  );
+  const tasks = board.tasks.map((task): Task => {
+    const { progress, decision: _, ...rest } = task;
+    return built.has(task.id) && progress.is === "done"
+      ? { ...rest, progress: { ...progress, is: "reported" } }
+      : task;
+  });
   return { ...board, tasks };
 }
 
@@ -196,8 +198,13 @@ function answer(board: Board, task: Task, action: Of<"answer">, call: Call): Out
   switch (open) {
     case "result": {
       if (asked !== `result-${task.attempt}`) return late;
-      const reason = note && { reason: note };
-      if (choice === "Accept") return accept(board, task, { by: "user", ...reason }, call);
+      if (choice === "Accept") {
+        const decision = { by: "user" as const, ...(note && { reason: note }) };
+        if (task.readOnly) return accept(board, task, decision, call);
+        // Its commits are still in the worker's checkout. The coordinator brings them in and then accepts.
+        const approved = { ...decision, accepted: true, at: now };
+        return changeTask(board, call, message, { ...task, decision: approved });
+      }
       if (!note) return fail("Say what has to change.");
       // A person decides here, even if the coordinator writes it down.
       return redo(
@@ -302,7 +309,8 @@ function onTask(
       if (asksFor(board, task)) return fail(`${task.id} waits for the user.`);
       if (!action.checked) return fail("Say in checked what you looked at and ran yourself.");
       const { type: _, taskId: __, attempt: ___, ...check } = action;
-      return accept(board, task, { by: "coordinator", ...check }, call);
+      const said = isApproved(task) ? task.decision : undefined;
+      return accept(board, task, { by: "coordinator", ...said, ...check }, call);
     }
     case "redo":
       return redo(board, task, action, call);

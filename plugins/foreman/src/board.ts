@@ -1,4 +1,4 @@
-import { asks, asksFor, blockers, isBlocked, ready, stopped } from "./lists.ts";
+import { asks, asksFor, blockers, isApproved, isBlocked, ready, stopped } from "./lists.ts";
 import type { Artifact, Board, Task, Todo } from "./model.ts";
 
 /** All a person has to tell apart. One plain line below a task says the rest. */
@@ -108,7 +108,8 @@ function detail(board: Board, task: Task, now: string, free: boolean, time: type
       return since ? ago(since, now) : "";
     case "reported": {
       const { needs } = blockers(board, task);
-      return needs.length ? `checked again after ${titles(needs)}` : "being checked";
+      if (needs.length) return `checked again after ${titles(needs)}`;
+      return isApproved(task) ? "accepted, being brought in" : "being checked";
     }
     case "todo": {
       const { needs, earlier } = blockers(board, task);
@@ -257,6 +258,8 @@ export const matches = (view: Survey, task: Task, query: string) =>
     .toLowerCase()
     .includes(query.trim().toLowerCase());
 
+/** A commit's name as Git shortens it. */
+export const shortSha = ({ sha }: { readonly sha: string }) => sha.slice(0, 7);
 /** Everything that finished work left behind. */
 export const madeBy = (board: Board) =>
   board.tasks.flatMap((task): { item: Artifact; task: Task }[] =>

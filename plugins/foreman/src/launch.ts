@@ -14,10 +14,8 @@ import {
 } from "./outcome.ts";
 
 /*
- * UNDECIDED. Everything in this file assumes that the coordinator's model starts the workers with
- * `delegate_task` and tells the board what T3 answered. If the plugin starts them itself, this file goes,
- * and with it the actions dispatch, link, claimSchedule and scheduled. Nothing else knows about claims,
- * keys or receipts, apart from their place in a task's progress.
+ * The coordinator starts the workers with `delegate_task` and tells the board what T3 answered. Nothing
+ * else knows about claims, keys or receipts, apart from their place in a task's progress.
  */
 
 /** Holds a place for one launch. Only the thread that holds it may ask T3 for the worker. */

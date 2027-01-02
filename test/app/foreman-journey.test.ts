@@ -13,8 +13,8 @@ import { firstEvent, rpc } from "./rpc.ts";
  * says and nothing else, so what fails here is Foreman or T3, and not a model's judgement.
  */
 
-/** What a check needs: changes that no T3 has yet, and `own checkouts`, which Foreman can do by itself. */
-type HostChange = "thread.wake" | "ask_user" | "who answered" | "own checkouts";
+/** T3 changes that a check needs and no release has yet. */
+type HostChange = "thread.wake" | "ask_user" | "who answered";
 /**
  * A check that waits for a change in T3. It runs whole, and has to fail for exactly this reason. When T3
  * has the change, the check passes, this says so, and the mark goes.
@@ -206,31 +206,25 @@ waitsFor(
 );
 
 // 5. Workers in their own checkouts.
-waitsFor(
-  "own checkouts",
-  // Foreman asks T3 for no checkout, so both workers write into the person's.
-  /Sees T1\.txt T2\.txt draft\.txt/,
-  "two workers never see each other's files or the person's, and a rejected attempt leaves no commit",
-  async () => {
-    const plan = await begin(
-      "checkouts",
-      {},
-      make("T1", { meets: "T2" }),
-      make("T2", { meets: "T1", flawed: true }),
-    );
-    await plan.say("go");
-    const [one, two] = await plan.done();
-    // T1 looked while both files were written, and T2 once T1's work was in.
-    expect(one!.progress.evidence, `T1 said: ${one!.progress.evidence}`).toMatch(/Sees T1\.txt\.$/);
-    expect(two!.attempt).toBe(2);
-    expect(two!.progress.evidence).toMatch(/Sees (T1\.txt )?T2\.txt\.$/);
-    const log = (await git(plan.thread, "log", "--format=%s")).split("\n");
-    expect(log).toEqual(expect.arrayContaining(["Start", "T1, attempt 1", "T2, attempt 2"]));
-    expect(log).not.toContain("T2, attempt 1");
-    // What the person had not committed is still there, and still theirs.
-    expect(await git(plan.thread, "status", "--porcelain", "draft.txt")).toBe("?? draft.txt");
-  },
-);
+test.concurrent("two workers never see each other's files or the person's, and a rejected attempt leaves no commit", async () => {
+  const plan = await begin(
+    "checkouts",
+    {},
+    make("T1", { meets: "T2" }),
+    make("T2", { meets: "T1", flawed: true }),
+  );
+  await plan.say("go");
+  const [one, two] = await plan.done();
+  // T1 looked while both files were written, and T2 once T1's work was in.
+  expect(one!.progress.evidence, `T1 said: ${one!.progress.evidence}`).toMatch(/Sees T1\.txt\.$/);
+  expect(two!.attempt).toBe(2);
+  expect(two!.progress.evidence).toMatch(/Sees (T1\.txt )?T2\.txt\.$/);
+  const log = (await git(plan.thread, "log", "--format=%s")).split("\n");
+  expect(log).toEqual(expect.arrayContaining(["Start", "T1, attempt 1", "T2, attempt 2"]));
+  expect(log).not.toContain("T2, attempt 1");
+  // What the person had not committed is still there, and still theirs.
+  expect(await git(plan.thread, "status", "--porcelain", "draft.txt")).toBe("?? draft.txt");
+});
 
 // 6. Every text an agent reads from Foreman has a source that T3 wrote.
 const said = ["go", "carry on"];

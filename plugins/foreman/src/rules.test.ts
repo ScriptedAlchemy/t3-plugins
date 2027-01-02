@@ -1,11 +1,24 @@
 import { describe, expect, it } from "@rstest/core";
 import * as S from "effect/Schema";
 import { stopReason } from "./board.ts";
-import { refusal as cannotStart } from "./lists.ts";
+import { refusal as cannotStart, todo } from "./lists.ts";
 import { Board, type Action } from "./model.ts";
 import { initial, runEnded } from "./rules.ts";
 import * as T from "./testing.ts";
-import { after, as, at, get, going, is, lead, noon, plan, refusal, worker, you } from "./testing.ts";
+import {
+  after,
+  as,
+  at,
+  get,
+  going,
+  is,
+  lead,
+  noon,
+  plan,
+  refusal,
+  worker,
+  you,
+} from "./testing.ts";
 
 const reported = as(lead, going, ...T.launch("a"), T.report("a"));
 const can = (board: Board, id: string, now = noon) =>
@@ -108,10 +121,19 @@ describe("who writes", () => {
       expect(refusal(mine, lead, action)).toMatch(/user/);
     const say = (choice: string, more = {}) =>
       ({ type: "answer", taskId: "a", asked: "result-1", choice, ...more }) as const;
-    expect(get(as(you, mine, say("Accept")), "a")).toMatchObject({
+    const yes = { decision: { by: "user", accepted: true } };
+    // The worker's commits are not in yet, so its work is not done and nothing starts from it.
+    const said = as(you, mine, say("Accept"));
+    expect(get(said, "a")).toMatchObject({ ...yes, progress: { is: "reported" } });
+    expect(refusal(said, you, say("Accept"))).toMatch(/no longer open/);
+    expect(todo(said, noon)[0]).toEqual({ do: "decide", taskId: "a", attempt: 1 });
+    expect(get(as(lead, said, T.accept("a")), "a")).toMatchObject({
       progress: { is: "done", evidence: "Did a." },
-      decision: { by: "user", accepted: true },
+      decision: { by: "user", checked: expect.any(String) },
     });
+    // The coordinator may still find that it does not fit, and then the person is asked anew.
+    const again = as(lead, said, T.redo("a"), ...T.launch("a", 2), T.report("a", 2));
+    expect(refusal(again, lead, T.accept("a", 2))).toMatch(/waits for the user/);
     expect(refusal(mine, you, say("Send back"))).toMatch(/what has to change/);
     const back = as(you, mine, say("Send back", { note: "Too long." }));
     expect(get(back, "a")).toMatchObject({
@@ -196,6 +218,18 @@ describe("questions", () => {
 });
 
 describe("doing work again", () => {
+  it("asks the person anew about what was built on it, if they decide on results", () => {
+    const own = as(lead, going, { type: "reviews", by: "user" });
+    const yes = (board: Board, id: string, n = 1) =>
+      as(you, board, { type: "answer", taskId: id, asked: `result-${n}`, choice: "Accept" });
+    let board = own;
+    for (const id of ["a", "b", "z"])
+      board = as(lead, yes(as(lead, board, ...T.launch(id), T.report(id)), id), T.accept(id));
+    board = as(lead, as(you, board, T.redo("a")), ...T.launch("a", 2), T.report("a", 2));
+    board = as(lead, yes(board, "a", 2), T.accept("a", 2));
+    expect(refusal(board, lead, T.accept("z"))).toMatch(/waits for the user/);
+  });
+
   it("decides once more on what was built on it, after it is done", () => {
     const built = as(
       lead,

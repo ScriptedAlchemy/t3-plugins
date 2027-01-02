@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@rstest/core";
 import * as Result from "effect/Result";
 import * as S from "effect/Schema";
-import type { Board } from "./model.ts";
+import { Board } from "./model.ts";
 import { screen } from "./operations.ts";
 import { screens } from "./release.ts";
 import { initial, runEnded } from "./rules.ts";
@@ -73,7 +73,7 @@ describe("phone screens", () => {
     const review = as(lead, own, ...T.launch("a"), T.report("a"));
     const form = button(review, screens.task, at, "Confirm");
     expect(outcome(review, { ...form, answer: "2" })).toBe("What has to change first.");
-    const done = press(review, { ...form, answer: "1" });
+    const done = as(lead, press(review, { ...form, answer: "1" }), T.accept("a"));
     expect(get(done, "a").decision).toMatchObject({ by: "user", accepted: true });
     const redo = button(done, screens.task, at, "Do it again");
     expect(outcome(done, redo)).toBe("Write what has to change first.");
@@ -86,7 +86,12 @@ describe("phone screens", () => {
   it("ends with what was made and what nobody tested", () => {
     const last = { ...T.accept("y"), untested: "Windows." } as ReturnType<typeof T.accept>;
     const most = ["a", "b", "z"].flatMap((id) => T.finish(id));
-    const all = as(lead, going, ...most, ...T.launch("y"), T.report("y"), last);
+    const made = [{ kind: "commit", sha: "08a1e3933b979c7ee58bca68", title: "Fix the build" }];
+    const report = { ...T.report("y"), made } as ReturnType<typeof T.report>;
+    const all = as(lead, going, ...most, ...T.launch("y"), report, last);
+    expect(S.decodeUnknownSync(Board)(all).tasks.at(-1)?.progress).toMatchObject({ made });
+    expect(said(all, screens.home)).toContain("Fix the build");
+    expect(said(all, screens.home)).toContain("08a1e39");
     expect(titles(all)).toEqual(["Stages", "What was made"]);
     expect(said(all, screens.task, { task: "y" })).toContain("Windows.");
   });

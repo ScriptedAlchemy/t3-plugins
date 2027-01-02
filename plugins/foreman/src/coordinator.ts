@@ -1,11 +1,8 @@
-import { asks, todo } from "./lists.ts";
+import { asks, isApproved, todo } from "./lists.ts";
 import type { Action, Board, Task, Todo } from "./model.ts";
 import { release } from "./release.ts";
 
 /*
- * UNDECIDED. These texts assume that the coordinator's model runs the plan and calls `delegate_task`. What a
- * worker is told holds either way. What the coordinator is told becomes shorter if the plugin does that.
- *
  * Every text that Foreman puts before an agent. They hold facts and the next step. T3 itself says who a
  * message is from and what it may authorize, so none of that is repeated here.
  */
@@ -36,7 +33,9 @@ function step(board: Board, item: Todo): string {
     case "report":
       return `Report ${named(task)}, attempt ${item.attempt}. Its worker's run is over.`;
     case "decide":
-      return `Check the result of ${named(task)}, attempt ${item.attempt}, and decide. The worker's report is not verified.`;
+      if (isApproved(task))
+        return `The user accepted ${named(task)}, attempt ${item.attempt}. Bring its commits in, then accept it.`;
+      return `Check the result of ${named(task)}, attempt ${item.attempt}, and decide. The worker's report is not verified.${task.readOnly ? "" : " Bring its commits in only to accept it."}`;
     case "dispatch":
       return `Start ${named(task)}.`;
   }
@@ -90,6 +89,9 @@ const assignment = (task: Task) =>
     `Foreman task ${task.id}, attempt ${task.attempt}: ${task.title}`,
     task.brief,
     ...background(task),
+    task.readOnly
+      ? "Change no file. You work in the user's own checkout."
+      : "You work in a Git checkout of your own. It starts from the last commit, without files that the user has not committed. Commit your work here, do not merge it, and name each commit in your answer. If something you need is missing, say so.",
     "If you are unsure or blocked, do not guess and do not ask the user. Ask the thread that gave you this: use your question tool, or end your turn with one clear question. The answer comes back here.",
     "Do nothing that cannot be undone or that leaves this machine, such as a push, a publish or a message, unless it is allowed above.",
     "End with what you changed, what you checked, what you did not test and links to what you made. The thread that gave you this checks it before it counts as done.",
@@ -119,6 +121,7 @@ export function requestFor(board: Board, action: Action) {
           clientRequestId: task.progress.claim.key,
           title: task.title,
           task: assignment(task),
+          ...(!task.readOnly && { isolation: "worktree" as const }),
         },
       };
   }

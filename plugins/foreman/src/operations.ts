@@ -36,7 +36,12 @@ export const change = defineFeatureCommand({
           tool: S.Literal("delegate_task"),
           owner: S.String,
           attempt: number,
-          args: S.Struct({ clientRequestId: S.String, title: S.String, task: S.String }),
+          args: S.Struct({
+            clientRequestId: S.String,
+            title: S.String,
+            task: S.String,
+            isolation: S.optionalKey(S.Literal("worktree")),
+          }),
         }),
         S.Struct({
           tool: S.Literal("schedule_task"),

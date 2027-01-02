@@ -122,13 +122,16 @@ async function step({ board, call, edit }: Agent, item: Step, script: Script) {
     case "report": {
       const { receipt, threadId } = task.progress;
       const { status, summary } = await call("task_status", { taskId: receipt });
-      if (status === "completed") return edit({ type: "report", ...now, evidence: summary });
+      if (status === "completed") {
+        const made = [{ kind: "commit", sha: named(summary), title: task.title }];
+        return edit({ type: "report", ...now, evidence: summary, made });
+      }
       if (status === "cancelled" || status === "interrupted" || status === "failed")
         return edit({ type: "redo", ...now, reason: `Its run was ${status}.` });
       return edit({ type: "link", ...now, receipt, threadId });
     }
     case "decide": {
-      const sha = named(task.progress.evidence);
+      const { sha } = task.progress.made[0];
       if (git("show", "--format=", sha).includes("+wrong"))
         return edit({ type: "redo", ...now, reason: "The file says wrong." });
       git("merge", "-q", "--no-edit", sha);

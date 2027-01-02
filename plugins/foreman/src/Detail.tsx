@@ -9,6 +9,7 @@ import {
   findWave,
   looks,
   madeBy,
+  shortSha,
   stopReason,
   type Survey,
 } from "./board.ts";
@@ -20,10 +21,12 @@ import { Icon, type IconName } from "./icons.tsx";
 import type { Artifact, Task } from "./model.ts";
 import type { Going } from "./run.ts";
 
+/** T3 has no view of a single commit. */
+type Openable = Exclude<Artifact, { readonly kind: "commit" }>;
 /** What T3 can open from here. A page outside a thread can open only web links. */
 export type Target =
   | { readonly kind: "thread"; readonly threadId: string }
-  | { readonly kind: "artifact"; readonly item: Artifact; readonly threadId: string | undefined };
+  | { readonly kind: "artifact"; readonly item: Openable; readonly threadId: string | undefined };
 export interface Opener {
   readonly can: (target: Target) => boolean;
   readonly open: (target: Target) => void;
@@ -166,6 +169,8 @@ const artifactLook = (item: Artifact): { icon: IconName; label: string; hint: st
         label: `${item.repository.split("/").at(-1)} #${item.number}`,
         hint: item.url,
       };
+    case "commit":
+      return { icon: "commit", label: `${item.title} · ${shortSha(item)}`, hint: item.sha };
     case "file":
       return { icon: "file", label: item.path.split(/[\\/]/).at(-1) || item.path, hint: item.path };
     case "url":
@@ -182,20 +187,21 @@ function MadeLink(props: {
   const { icon, label, hint } = artifactLook(item);
   const { progress } = props.task;
   const threadId = "threadId" in progress ? progress.threadId : undefined;
-  const target = { kind: "artifact", item, threadId } as const;
+  const target =
+    item.kind === "commit" ? undefined : ({ kind: "artifact", item, threadId } as const);
   const body = (
     <>
       <Icon name={icon} />
       <span>{label}</span>
     </>
   );
-  if (opener?.can(target))
+  if (target && opener?.can(target))
     return (
       <button type="button" className={css.link} title={hint} onClick={() => opener.open(target)}>
         {body}
       </button>
     );
-  // Outside a thread, T3 has nowhere to open it beside.
+  // Outside a thread, T3 has nowhere to open anything beside.
   return (
     <span className={css.link} title={hint}>
       {body}

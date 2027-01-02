@@ -45,6 +45,10 @@ export const isBlocked = (board: Board, task: Task) => {
   return needs.length + (task.progress.is === "todo" ? earlier.length : 0) > 0;
 };
 
+/** The person accepted this result. Until its commits are in, it is not done. */
+export const isApproved = ({ progress, decision }: Task) =>
+  progress.is === "reported" && decision?.accepted === true;
+
 /** What a task asks the person now: a stored question, a permission, or whether to accept its result. */
 export function asksFor(
   board: Board,
@@ -57,7 +61,8 @@ export function asksFor(
   const { outside, question } = task;
   const refused = outside && question?.text === permissionText(outside) && !question.answer?.acted;
   if (isForbidden(task) && !refused) return "permission";
-  return task.progress.is === "reported" && board.reviews === "user" ? "result" : undefined;
+  const undecided = task.progress.is === "reported" && !isApproved(task);
+  return undecided && board.reviews === "user" ? "result" : undefined;
 }
 
 /** Why a task cannot start now, or null when it can. */

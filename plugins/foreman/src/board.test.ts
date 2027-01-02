@@ -88,7 +88,9 @@ describe("the one card", () => {
     } as const);
     const [accept, back] = cardFor(mine, get(mine, "a"))!.choices;
     expect(accept!.leads).toBe("Unlocks “Do z” and “Do y”.");
-    expect(get(as(you, mine, accept!.act("")), "a").progress.is).toBe("done");
+    const yes = as(you, mine, accept!.act(""));
+    expect(seen(yes)).toMatchObject({ a: "working: accepted, being brought in" });
+    expect(get(as(lead, yes, T.accept("a")), "a").progress.is).toBe("done");
     expect(get(as(you, mine, back!.act("Too long.")), "a").decision?.reason).toBe("Too long.");
   });
 

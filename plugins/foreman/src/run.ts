@@ -5,9 +5,8 @@ import { dueWake } from "./lists.ts";
 import type { Action, Board } from "./model.ts";
 
 /*
- * UNDECIDED. Who gets the coordinator going again is part of the open question about the engine. Today
- * only this panel can, in its own chat and after something the person did. Once T3 or the plugin does it,
- * this file shrinks to sending the person's action. The screens see only `Going`.
+ * Until T3 can wake a thread for a plugin, only this panel can get the coordinator going again, in its own
+ * chat and after something the person did. Then this file goes. The screens see only `Going`.
  */
 
 export type Send = (action: Action) => Promise<boolean>;

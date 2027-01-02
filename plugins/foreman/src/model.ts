@@ -18,6 +18,8 @@ const plan = {
   brief: text,
   owner: name,
   needs: S.Array(id).check(S.isMaxLength(32)),
+  /** It changes no file, so its worker needs no checkout of its own. */
+  readOnly: S.optionalKey(S.Literal(true)),
   /** What it does that cannot be undone or leaves this machine, such as "Pushes main to GitHub". */
   outside: S.optionalKey(line),
   /** The person's words that allow it. Without them it never starts. */
@@ -32,6 +34,11 @@ export const Artifact = S.Union([
     repository: S.String.check(S.isPattern(/^[\w.-]+(\/[\w.-]+)+$/), S.isMaxLength(200)),
     number: S.Int.check(S.isGreaterThan(0)),
     url: webUrl,
+  }),
+  S.Struct({
+    kind: S.Literal("commit"),
+    sha: S.String.check(S.isPattern(/^[0-9a-f]{7,64}$/)),
+    title: name,
   }),
   S.Struct({ kind: S.Literal("file"), path: receipt }),
   S.Struct({ kind: S.Literal("url"), title: name, url: webUrl }),

@@ -16,6 +16,7 @@ import {
   looks,
   madeBy,
   redoEffect,
+  shortSha,
   statusLine,
   stopReason,
   survey,
@@ -231,9 +232,11 @@ function made(view: Survey, item: Artifact, task: Task): PluginScreenItem {
   const [title, detail] =
     item.kind === "pull-request"
       ? [`Pull request #${item.number}`, item.url]
-      : item.kind === "file"
-        ? [item.path.split(/[\\/]/).at(-1) || item.path, item.path]
-        : [item.title, item.url];
+      : item.kind === "commit"
+        ? [item.title, shortSha(item)]
+        : item.kind === "file"
+          ? [item.path.split(/[\\/]/).at(-1) || item.path, item.path]
+          : [item.title, item.url];
   return say(clip(title, 200), {
     icon: item.kind === "file" ? "group" : "branch",
     status: "neutral",

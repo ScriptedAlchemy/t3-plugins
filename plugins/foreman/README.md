@@ -41,7 +41,9 @@ Work stops for you only in these cases:
 
 **Options** pauses new work, sets how many agents run at once, sets a start time and says who checks the results.
 
-Sending a result back does not undo what its agent did to the checkout. When you redo finished work, what was built on it keeps its result and is checked again afterwards. Work that is still running goes on.
+Each agent that changes files works in a Git checkout of its own, made from your last commit. It sees neither your uncommitted files nor another agent's. The thread that runs the plan brings its commits into your checkout only when the result is accepted, so a result that is sent back leaves nothing behind. In a folder without Git, agents work in the folder itself, one at a time.
+
+When you redo finished work, its commits stay, and the next attempt starts from them. What was built on it keeps its result and is checked again afterwards. Work that is still running goes on.
 
 ## One thread runs the plan
 
@@ -58,6 +60,7 @@ T3 wakes the coordinator when a worker finishes or asks. After you answer, the p
 - Call `t3_p_t3__foreman_board` with `input: {}`. Append subsequent pages of tasks using `input: { page: next, revision }`. Start over on a revision conflict.
 - Call `t3_p_t3__foreman_change` with a unique `commandId` and `input: { revision, action }`. Reuse both for an uncertain reply. See [the actions](src/model.ts).
 - Every reply lists `todo`, what the coordinator can do without waiting for anyone. It does that and reads the next list until nothing is left. Doing it twice is harmless.
+- `dispatch` asks T3 for a checkout of its own (`isolation: "worktree"`), unless the task is `readOnly`. The coordinator merges the commits that `made` lists, then sends `accept`. If the user accepts results themselves, the task is done once the coordinator has done the same.
 - `dispatch` and `claimSchedule` return a T3 request. Send it unchanged, and record T3's answer with `link` or `scheduled`. T3 returns the same task for the same request, so repeat a launch that was not confirmed in the thread that made it.
 - A worker never writes to the board. Its assignment says to ask the coordinator, with its question tool or by ending its turn with the question.
 
@@ -78,3 +81,5 @@ pnpm exec rstest run --config rstest.app.config.ts test/app/foreman.test.ts
 ```
 
 The app test uses a temporary T3 home and an ACP fixture. Through the real T3 MCP bridge, the fixture plans, delegates to children, checks their results and finishes the plan, while each child tries to approve its own work. The tests also cover the panel and page at three sizes and the phone screens' data.
+
+`test/app/foreman-journey.test.ts` says what a plan that runs by itself has to do, one check at a time. A check that still needs a change in T3 is marked `waits for`. It has to fail for the reason beside it, and the test says so once it passes.

@@ -35,6 +35,53 @@ describe("what a worker is told", () => {
   });
 });
 
+describe("where a worker works", () => {
+  const readOnly = T.task("a", "one", [], { readOnly: true });
+
+  it("is a checkout of its own, whose commits it names", () => {
+    const { args } = launched();
+    expect(args.isolation).toBe("worktree");
+    expect(args.task).toMatch(/checkout of your own.*Commit/s);
+    expect(args.task).toMatch(/name each commit/);
+  });
+
+  it("is the user's checkout only for a task that changes no file, until the plan says otherwise", () => {
+    const { args } = launched(readOnly, T.complete);
+    expect(args).not.toHaveProperty("isolation");
+    expect(args.task).toMatch(/Change no file/);
+    expect(launched(readOnly, T.task("a"), T.complete).args.isolation).toBe("worktree");
+  });
+
+  it("is what every turn says about a result, because a compaction takes the guide", () => {
+    const told = (...actions: Parameters<typeof as>[2][]) =>
+      standing(as(lead, going, ...actions, ...T.launch("a"), T.report("a")), noon);
+    expect(told()).toMatch(/Bring its commits in only to accept it/);
+    expect(told(readOnly, T.complete)).not.toMatch(/commits/);
+  });
+
+  it("is left to the coordinator when the person accepted the result", () => {
+    const mine = as(lead, going, { type: "reviews", by: "user" }, ...T.launch("a"), T.report("a"));
+    const yes = { type: "answer", taskId: "a", asked: "result-1", choice: "Accept" } as const;
+    expect(standing(as(you, mine, yes), noon)).toMatch(
+      /- The user accepted a “Do a”, attempt 1. Bring its commits in, then accept it/,
+    );
+  });
+
+  it("is in the guide, with what to do about files that the user has not committed", () => {
+    for (const rule of [
+      /To accept, bring its commits into this checkout first/,
+      /To send it back, bring nothing in/,
+      /cut short between the merge and `accept`.*take its merge back first/,
+      /does not see.*not committed/,
+      /commit exactly those/,
+      /Never stash, discard or commit anything else/,
+      /kind:"commit",sha,title/,
+    ])
+      expect(guide).toMatch(rule);
+    expect(skills.plan).toMatch(/readOnly/);
+  });
+});
+
 describe("what the coordinator is told each turn", () => {
   const reported = runEnded(
     as(lead, going, ...T.launch("a"), T.report("a"), ...T.launch("b")),
