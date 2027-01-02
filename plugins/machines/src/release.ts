@@ -17,7 +17,8 @@ export const machineLoad = {
 export const instructions = {
   localId: "instructions",
   version: 1,
-  order: 0,
+  // General advice goes after what another plugin says about the thread's own work.
+  order: 300,
   policy: "optional",
   maxTokens: 96,
   phases: ["start"],
