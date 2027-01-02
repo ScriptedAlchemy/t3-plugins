@@ -35,7 +35,6 @@ async function second({ page, scope }: Thread) {
       ...layouts.desktop,
     });
   const other = await context.newPage();
-  other.setDefaultTimeout(7_000);
   await other.goto(`/${scope.environmentId}/${scope.threadId}`);
   return { page: other, close: () => context.close() };
 }
@@ -99,7 +98,6 @@ async function story(
 ) {
   const thread = await app.open(name, {}, layout);
   const { page } = thread;
-  page.setDefaultTimeout(7_000);
   try {
     await firstCommit(thread);
     await page

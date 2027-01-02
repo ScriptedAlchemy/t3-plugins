@@ -43,9 +43,20 @@ export async function connect(servers: StdioServer[]) {
       return reply.result;
     }
   }
+  class BoardChanged extends Error {}
+  const write = "t3_p_t3__foreman_change";
   async function call(name: string, args: object) {
     const response = await request("tools/call", { name, arguments: args });
-    if (response.isError) throw new Error(name + ": " + response.content[0].text.slice(0, 400));
+    if (response.isError) {
+      const text = response.content[0].text;
+      const error = new Error(name + ": " + text.slice(0, 400));
+      if (name === write && text.startsWith("{")) {
+        const failure = JSON.parse(text);
+        if (failure.code === "refused" && failure.pluginError === "Foreman changed. Refresh and review the current plan.")
+          throw new BoardChanged(error.message);
+      }
+      throw error;
+    }
     return response.structuredContent ?? JSON.parse(response.content[0].text);
   }
   await request("initialize", {
@@ -64,11 +75,19 @@ export async function connect(servers: StdioServer[]) {
     });
     return edit({ type: "ask", taskId, requestId, text: question });
   }
-  /** Each action names its own task and attempt, so it needs no revision. */
-  const edit = async (action: object): Promise<Reply> =>
-    (await call(write, { commandId: crypto.randomUUID(), input: { action } })).value;
-  const write = "t3_p_t3__foreman_change";
   const read = "t3_p_t3__foreman_board";
+  const board = async (input = {}) => (await call(read, { input })).value;
+  // A run-end task may change the board between reads. Only a definite refusal permits a new command.
+  async function edit(action: object, revision?: number): Promise<Reply> {
+    for (let tries = 0; ; tries++) {
+      try {
+        return (await call(write, { commandId: crypto.randomUUID(), input: { action, revision } })).value;
+      } catch (error) {
+        if (tries >= 2 || !(error instanceof BoardChanged)) throw error;
+        revision = (await board()).revision;
+      }
+    }
+  }
   const listed = await request("tools/list", {});
   const tools = listed.tools.some((t: { name: string }) => t.name === "tool_search")
     ? (await call("tool_search", { query: "foreman" })).tools
@@ -77,7 +96,7 @@ export async function connect(servers: StdioServer[]) {
     if (!tools.some((t: { name: string }) => t.name === name)) throw new Error("Missing " + name);
   return {
     call,
-    board: async (input = {}) => (await call(read, { input })).value,
+    board,
     edit,
     ask,
     close: () => bridge.kill(),

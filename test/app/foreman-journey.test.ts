@@ -287,7 +287,12 @@ for (const [choice, left] of [
   ["Do not allow", ["T2"]],
 ] as const)
   test.concurrent(`work that leaves this machine follows the person's answer on T3's card: ${choice}`, async () => {
-    const plan = await begin("permission-" + choice.replaceAll(" ", "-"), {}, push, make("T2"));
+    const plan = await begin(
+      "permission-" + choice.replaceAll(" ", "-"),
+      { staleStart: choice === "Do not allow" },
+      push,
+      make("T2"),
+    );
     await plan.say("go");
     await plan.done("T2");
     expect((await plan.tasks())[0]!.progress.is).toBe("todo");

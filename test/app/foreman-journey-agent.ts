@@ -24,6 +24,8 @@ export interface Script {
   };
   /** The task that only a person's answer can start. */
   readonly asks?: string;
+  /** The first start uses the revision from before the plan was written. */
+  readonly staleStart?: boolean;
 }
 
 const git = (...args: string[]) =>
@@ -176,7 +178,8 @@ async function coordinate(servers: StdioServer[], prompt: string, script: Script
   if (!knows) return "I know of no plan.";
   const agent = await connect(servers);
   try {
-    if (said.includes(parts(prompt)[1])) await agent.edit({ type: "start" });
+    if (said.includes(parts(prompt)[1]))
+      await agent.edit({ type: "start" }, script.staleStart ? 0 : undefined);
     let first = await agent.board();
     // The person's answer arrives as a message, with the question above it.
     const answer = parts(prompt)[1].split(`${name}\n`)[1];
