@@ -1,10 +1,12 @@
 import * as S from "effect/Schema";
 import { defineFeatureOperation, defineFeatureScreenOperation } from "t3_api/feature";
 import { defineFeatureCommand, defineFeatureScreenCommand } from "t3_api/feature-domain";
-import { Change, Snapshot } from "./model.ts";
+import { Change, Snapshot, Todo } from "./model.ts";
 import { act, edit, read, show } from "./release.ts";
 
 const number = Snapshot.fields.revision;
+/** What the coordinator can do now. The rest is listed once some of it is done. */
+const todo = S.Array(Todo);
 export const board = defineFeatureOperation({
   ...read,
   input: S.Struct({
@@ -14,7 +16,9 @@ export const board = defineFeatureOperation({
   }),
   output: S.Struct({
     ...Snapshot.fields,
+    /** Every page names the next one. Only the first lists what to do. */
     next: S.NullOr(number),
+    todo: S.optionalKey(todo),
     guide: S.optionalKey(S.String),
   }),
   error: S.String,
@@ -25,6 +29,7 @@ export const change = defineFeatureCommand({
   input: Change,
   output: S.Struct({
     revision: number,
+    todo,
     request: S.NullOr(
       S.Union([
         S.Struct({
