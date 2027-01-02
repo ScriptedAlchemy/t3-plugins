@@ -150,6 +150,10 @@ function shapeOf({ tasks, waves }: Board): Shape {
     column.ids.push(id);
     columns.set(key, column);
   }
+  const usedStages = new Set([...columns.values()].map(({ stage }) => stage));
+  waves.forEach((_, stage) => {
+    if (!usedStages.has(stage)) columns.set(`${stage} 0`, { stage, depth: 0, ids: [] });
+  });
   const order = [...columns.values()].sort((a, b) => a.stage - b.stage || a.depth - b.depth);
   return { needs, unlocks, columns: order };
 }
@@ -177,6 +181,7 @@ interface Item {
   readonly before: Item[];
   readonly after: Item[];
   order: number;
+  want: number;
   size: number;
   at: number;
 }
@@ -197,7 +202,7 @@ interface Mesh {
 
 function weave(ids: readonly (readonly string[])[], { unlocks }: Shape): Mesh {
   const item = (id: string, net: string, pass: boolean): Item => ({
-    ...{ id, net, pass, before: [], after: [], order: 0, size: 0, at: 0 },
+    ...{ id, net, pass, before: [], after: [], order: 0, want: 0, size: 0, at: 0 },
   });
   const columns = ids.map((column) => column.map((id) => item(id, id, false)));
   const column = new Map(ids.flatMap((some, index) => some.map((id) => [id, index] as const)));
@@ -207,11 +212,19 @@ function weave(ids: readonly (readonly string[])[], { unlocks }: Shape): Mesh {
   for (const card of cards.values()) {
     const ends = unlocks.get(card.id)!;
     const first = column.get(card.id)!;
-    const end = Math.max(first, ...ends.map((id) => column.get(id)!));
+    const byColumn = new Map<number, Item[]>();
+    let end = first;
+    for (const id of ends) {
+      const c = column.get(id)!;
+      const group = byColumn.get(c) ?? [];
+      group.push(cards.get(id)!);
+      byColumn.set(c, group);
+      end = Math.max(end, c);
+    }
     const own: Item[] = [];
     let from = card;
     for (let c = first + 1; c <= end; c += 1) {
-      const to = ends.filter((id) => column.get(id) === c).map((id) => cards.get(id)!);
+      const to = byColumn.get(c) ?? [];
       if (c < end) {
         const pass = item(`${card.id} ${c}`, card.id, true);
         columns[c]!.push(pass);
@@ -292,14 +305,13 @@ function sweep({ columns }: Mesh, forward: boolean) {
     const column = columns[c]!;
     const side = forward ? "before" : "after";
     const other = columns[forward ? c - 1 : c + 1]!.length;
-    const want = new Map(
-      column.map((item) => {
-        const near = item[side];
-        const sum = near.reduce((total, { order }) => total + (order + 0.5) / other, 0);
-        return [item, near.length ? sum / near.length : (item.order + 0.5) / column.length];
-      }),
-    );
-    column.sort((a, b) => want.get(a)! - want.get(b)!);
+    for (const item of column) {
+      const near = item[side];
+      let total = 0;
+      for (const { order } of near) total += (order + 0.5) / other;
+      item.want = near.length ? total / near.length : (item.order + 0.5) / column.length;
+    }
+    column.sort((a, b) => a.want - b.want);
     index(column);
   }
 }
@@ -318,6 +330,8 @@ function untangle(mesh: Mesh) {
 }
 /** Lets every item that may move try every place in its column. */
 function settleOrder(mesh: Mesh, mayMove: (item: Item, column: number) => boolean) {
+  const work = mesh.columns.reduce((sum, column) => sum + column.length ** 2, 0);
+  if (work > 20_000) return;
   for (let again = true, round = 0; again && round < 6; round += 1) {
     again = false;
     mesh.columns.forEach((column, c) => {
@@ -369,6 +383,13 @@ function untangled(mesh: Mesh) {
   const initial = idsOf(mesh);
   const found: { cost: number; order: string[][] }[] = [];
   const starts = startsFor(mesh);
+  // Count actual mesh work, including pass items and pairwise crossing comparisons.
+  const pairs = mesh.gaps.reduce((sum, gap) => sum + gap.reduce((n, link) => n + link.to.length, 0) ** 2, 0);
+  const moves = mesh.columns.reduce((sum, column) => sum + column.length ** 2, 0);
+  if (pairs > 90_000 || moves > 25_000) {
+    for (let round = 0; round < 6; round += 1) sweep(mesh, round % 2 === 0);
+    return idsOf(mesh);
+  }
   for (let start = 0; start < starts; start += 1) {
     putIn(mesh, initial);
     if (start)
@@ -419,31 +440,86 @@ export function breakText(
   most: number,
   measure: Measure,
 ): Broken {
-  const fits = (line: string) => measure(line, font) <= width;
+  const fits = (line: string) => textWidth(measure, line, font) <= width;
   const lines: string[] = [];
   let line = "";
-  for (const [, space, word] of text.trim().matchAll(/(\s*)([^\s-]*-+|[^\s-]+)/g)) {
-    const glue = space && line ? " " : "";
-    if (fits(line + glue + word)) {
-      line += glue + word;
+  const cut = (): Broken => {
+    if (!most) return { lines: [], cut: true };
+    if (lines.length < most) lines.push(line);
+    if (!fits("…")) return { lines: lines.filter(Boolean), cut: true };
+    const end = clusters(lines.pop() ?? "");
+    while (end.length && !fits(`${end.join("").trimEnd()}…`)) end.pop();
+    return { lines: [...lines, `${end.join("").trimEnd()}…`], cut: true };
+  };
+  if (!text.trim()) return { lines, cut: false };
+  const paragraphs = text.split(/\r\n|\r|\n/);
+  for (const paragraph of paragraphs) {
+    if (lines.length >= most) return cut();
+    if (fits(paragraph)) {
+      lines.push(paragraph);
       continue;
     }
-    if (line) lines.push(line);
     line = "";
-    for (const letter of word!) {
-      if (line && !fits(line + letter)) {
-        lines.push(line);
-        line = "";
+    for (const [space, word] of wordsIn(paragraph)) {
+      if (fits(line + space + word)) {
+        line += space + word;
+        continue;
       }
-      line += letter;
+      if (line) lines.push(line);
+      line = "";
+      if (lines.length >= most) return cut();
+      if (fits(word)) {
+        line = word;
+        continue;
+      }
+      for (const { segment: letter } of segmenter.segment(word)) {
+        if (line && !fits(line + letter)) {
+          lines.push(line);
+          line = "";
+          if (lines.length >= most) return cut();
+        }
+        if (!line && !fits(letter)) return cut();
+        line += letter;
+      }
     }
+    lines.push(line);
+    line = "";
   }
-  if (line) lines.push(line);
-  if (lines.length <= most) return { lines, cut: false };
-  const shown = lines.slice(0, most);
-  let end = [...shown.pop()!];
-  while (end.length && !fits(`${end.join("").trimEnd()}…`)) end = end.slice(0, -1);
-  return { lines: [...shown, `${end.join("").trimEnd()}…`], cut: true };
+  return { lines, cut: false };
+}
+
+function textWidth(measure: Measure, text: string, font: Font) {
+  const width = measure(text, font);
+  return Number.isFinite(width) && width >= 0 ? width : [...text].length * (font === "title" ? 6.5 : 5.8);
+}
+
+const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const clusters = (text: string) => [...segmenter.segment(text)].map(({ segment }) => segment);
+
+/** Break at spaces and after hyphens, but only where two graphemes actually meet. */
+function* wordsIn(text: string): Iterable<readonly [string, string]> {
+  if (!/[-\s]/u.test(text)) {
+    if (text) yield ["", text];
+    return;
+  }
+  if (/^[\t\x20-\x7e]*$/.test(text)) {
+    for (const [, space, word] of text.matchAll(/(\s*)([^\s-]*-+|[^\s-]+)/g)) yield [space!, word!];
+    return;
+  }
+  let space = "";
+  let word = "";
+  for (const { segment: letter } of segmenter.segment(text)) {
+    if (/^\s+$/u.test(letter) || (word.endsWith("-") && letter !== "-")) {
+      if (word) {
+        yield [space, word];
+        space = "";
+        word = "";
+      }
+    }
+    if (/^\s+$/u.test(letter)) space += letter;
+    else word += letter;
+  }
+  if (word) yield [space, word];
 }
 
 /** What is inside a card besides its text: borders, padding and the icon beside the title. */
@@ -458,11 +534,11 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** What a card says. Nothing in it changes with the clock, so the clock moves nothing. */
 function wordsFor(view: Survey, task: Task, { state }: Look) {
-  const words: { role: Words["role"]; text: string; most: number }[] = [
+  const words: { role: Words["role"]; text: string; most: number; reserve?: readonly string[] }[] = [
     { role: "title", text: task.title, most: titleLines },
   ];
   const add = (role: Words["role"], text: string, most: number) => {
-    if (text) words.push({ role, text: capital(text), most });
+    if (text) words.push({ role, text: role === "question" ? text : capital(text), most });
   };
   if (state === "done") return words;
   if (state !== "todo") add("agent", view.who(task), 2);
@@ -471,7 +547,8 @@ function wordsFor(view: Survey, task: Task, { state }: Look) {
     return words;
   }
   const brief = view.brief(task);
-  add("status", brief, 3);
+  if (brief) words.push({ role: "status", text: capital(brief), most: 3,
+    reserve: view.briefAlternatives(task, brief).map(capital) });
   if (isForbidden(task) && (!brief || isBlocked(view.board, task)))
     add("status", "needs your permission", 2);
   const { sentBack } = task;
@@ -497,14 +574,17 @@ function sizeCard(view: Survey, task: Task, look: Look, width: number, measure: 
   const plain = look.state === "todo";
   const inner = width - frame - padding - (plain ? 0 : iconWidth);
   let height = frame + (look.state === "done" ? 6 : 10);
-  const text = wordsFor(view, task, look).map(({ role, text: words, most }): Words => {
+  const text = wordsFor(view, task, look).map(({ role, text: words, most, reserve }): Words => {
     const font = role === "title" ? "title" : "small";
     const room =
       role === "question"
         ? width - frame - padding
         : inner - (plain && role !== "title" ? smallIcon : 0);
     const broken = breakText(words, font, room, most, measure);
-    height += broken.lines.length * type[font].line + (role === "question" ? questionPadding : 0);
+    let lineCount = broken.lines.length;
+    for (const other of reserve ?? [])
+      lineCount = Math.max(lineCount, breakText(other, font, room, most, measure).lines.length);
+    height += lineCount * type[font].line + (role === "question" ? questionPadding : 0);
     return { role, ...broken };
   });
   return { height, text };
@@ -580,12 +660,15 @@ function placeAcross(mesh: Mesh, extent: number) {
     const places = settle(wishes, (at) => gapBetween(column[at - 1]!, column[at]!), 0, extent);
     column.forEach((item, order) => (item.at = places[order]!));
   };
-  for (let round = 0; round < 24; round += 1) {
-    const sides =
-      round > 15 ? (["before", "after"] as const) : ([round % 2 ? "after" : "before"] as const);
+  const items = columns.reduce((sum, column) => sum + column.length, 0);
+  const rounds = Math.max(2, Math.min(24, Math.floor(28_000 / Math.max(1, items))));
+  for (let round = 0; round < rounds; round += 1) {
+    const sides = round >= Math.ceil(rounds * 2 / 3) ? (["before", "after"] as const)
+      : ([round % 2 ? "after" : "before"] as const);
     for (const column of round % 2 ? columns.toReversed() : columns) pull(column, sides);
   }
-  straighten(mesh, extent);
+  const candidates = [...mesh.passes.values()].reduce((sum, own) => sum + own.length ** 2, 0);
+  if (candidates <= 35_000) straighten(mesh, extent);
   // Sizes and gaps are whole numbers, so this keeps every distance.
   for (const column of columns) for (const item of column) item.at = Math.round(item.at);
 }
@@ -680,6 +763,7 @@ interface Run {
 }
 interface Routes {
   readonly entries: ReadonlyMap<string, number>;
+  readonly wings: ReadonlyMap<string, number>;
   /** How each net crosses a gutter: in one run, or in two where one would cover another line. */
   readonly gaps: readonly { readonly lanes: number; readonly nets: ReadonlyMap<string, Run[]> }[];
 }
@@ -688,16 +772,22 @@ const lineId = (from: string, to: string) => `${from} ${to}`;
 /** Each line gets an entry of its own into a card, in the order in which the lines arrive. */
 function enterCards({ cards }: Mesh) {
   const entries = new Map<string, number>();
+  const wings = new Map<string, number>();
   for (const card of cards.values()) {
     const from = [...card.before].sort((a, b) => middle(a) - middle(b));
     if (!from.length) continue;
     const side = inset(card.size);
     const gap = Math.min(entryPitch, (card.size - side * 2) / Math.max(1, from.length - 1));
     const wishes = from.map((item) => ({ size: 0, want: middle(item), weight: 1 }));
-    const places = settle(wishes, () => gap, card.at + side, card.at + card.size - side);
-    from.forEach(({ net }, at) => entries.set(lineId(net, card.id), round(places[at]!)));
+    const places = settle(wishes, () => gap, card.at + side, card.at + card.size - side).map(round);
+    from.forEach(({ net }, at) => {
+      const id = lineId(net, card.id), cross = places[at]!;
+      const spacing = Math.min(cross - (places[at - 1] ?? -Infinity), (places[at + 1] ?? Infinity) - cross);
+      entries.set(id, cross);
+      wings.set(id, Math.min(3, Math.floor(spacing * 5) / 10 - 0.1));
+    });
   }
-  return entries;
+  return { entries, wings };
 }
 
 const runOf = (net: string, start: number, ends: readonly number[]): Run => ({
@@ -719,19 +809,43 @@ function sequence(runs: readonly Run[], taken: readonly number[]) {
   const heights = [...taken];
   const order: Run[] = [];
   while (rest.length) {
-    const free = rest.findIndex((run) =>
-      rest.every((other) => !mustPrecede(other, run) && halves.get(other) !== run),
-    );
-    if (free >= 0) {
-      order.push(...rest.splice(free, 1));
-      continue;
+    const starts = [...rest].sort((a, b) => a.start - b.start);
+    const incoming = new Map(rest.map((run) => [run, new Set<Run>()]));
+    const outgoing = new Map(rest.map((run) => [run, new Set<Run>()]));
+    const before = (a: Run, b: Run) => {
+      incoming.get(b)!.add(a);
+      outgoing.get(a)!.add(b);
+    };
+    for (const run of rest) {
+      const other = halves.get(run);
+      if (other && incoming.has(other)) before(run, other);
+      for (const end of run.ends) {
+        let low = 0, high = starts.length;
+        while (low < high) {
+          const mid = (low + high) >>> 1;
+          if (starts[mid]!.start <= end - apart) low = mid + 1;
+          else high = mid;
+        }
+        for (let i = low; i < starts.length && starts[i]!.start < end + apart; i += 1) {
+          const from = starts[i]!;
+          if (from.net !== run.net) before(from, run);
+        }
+      }
     }
+    while (rest.length) {
+      const free = rest.findIndex((run) => !incoming.get(run)!.size);
+      if (free < 0) break;
+      const [run] = rest.splice(free, 1);
+      order.push(run!);
+      for (const other of outgoing.get(run!)!) incoming.get(other)!.delete(run!);
+    }
+    if (!rest.length) break;
     // Every run left waits for another one, so going back from any of them leads into a circle.
     const seen = new Set<Run>();
     let run = rest[0]!;
     while (!seen.has(run)) {
       seen.add(run);
-      run = rest.find((other) => mustPrecede(other, run) || halves.get(other) === run)!;
+      run = incoming.get(run)!.values().next().value!;
     }
     const wish = Math.round((run.start + run.ends[0]!) / 2);
     let between = wish;
@@ -764,10 +878,11 @@ function laneGap(gap: readonly Stretch[], entries: ReadonlyMap<string, number>) 
   const price = (a: Run, b: Run) =>
     a.ends.filter((end) => inside(b, end)).length + Number(inside(a, b.start));
   const bound = (a: Run, b: Run) => mustPrecede(a, b) || halves.get(a) === b;
-  const gain = new Map(
+  const pairs = order.length * order.reduce((sum, run) => sum + run.ends.length, 0);
+  const gain = pairs <= 2_000 ? new Map(
     order.map((a) => [a, new Map(order.map((b) => [b, price(a, b) - price(b, a)]))]),
-  );
-  for (let again = true, round = 0; again && round < 12; round += 1) {
+  ) : undefined;
+  for (let again = true, round = 0; gain && again && round < 12; round += 1) {
     again = false;
     for (const run of [...order]) {
       const start = order.indexOf(run);
@@ -789,9 +904,12 @@ function laneGap(gap: readonly Stretch[], entries: ReadonlyMap<string, number>) 
   }
   let lanes = 0;
   order.forEach((run, at) => {
-    for (const other of order.slice(0, at))
-      if ((run.low <= other.high + 5 && run.high >= other.low - 5) || bound(other, run))
+    for (let i = 0; i < at; i += 1) {
+      const other = order[i]!;
+      // A required ordering always has touching ranges (or ends less than `apart` away).
+      if (run.low <= other.high + 5 && run.high >= other.low - 5)
         run.lane = Math.max(run.lane, other.lane + 1);
+    }
     lanes = Math.max(lanes, run.lane + 1);
   });
   const nets = new Map<string, Run[]>();
@@ -800,32 +918,48 @@ function laneGap(gap: readonly Stretch[], entries: ReadonlyMap<string, number>) 
 }
 
 function routesOf(mesh: Mesh): Routes {
-  const entries = enterCards(mesh);
-  return { entries, gaps: mesh.gaps.map((gap) => laneGap(gap, entries)) };
+  const { entries, wings } = enterCards(mesh);
+  return { entries, wings, gaps: mesh.gaps.map((gap) => laneGap(gap, entries)) };
+}
+/** A cycle-breaking turn in a gutter may need cross-axis room beyond the cards. */
+function routeOverhang(routes: Routes, extent: number) {
+  let lower = 0, upper = extent;
+  for (const { nets } of routes.gaps) for (const runs of nets.values()) for (const run of runs) {
+    lower = Math.min(lower, run.low);
+    upper = Math.max(upper, run.high);
+  }
+  return { before: Math.ceil(-lower), after: Math.ceil(upper - extent) };
 }
 const gutterFor = (lanes: number, pitch: number) =>
   Math.max(leastGutter, turn * 2 + Math.ceil(Math.max(0, lanes - 1) * pitch));
 
 type Point = readonly [main: number, cross: number];
-/** A line through these points with rounded corners. */
-function elbows(points: readonly Point[], say: (point: Point) => string) {
-  const turns = points.filter(([main, cross], at) => {
-    const before = points[at - 1];
-    return !before || Math.abs(main - before[0]) + Math.abs(cross - before[1]) > 0.01;
-  });
-  let path = `M${say(turns[0]!)}`;
-  for (let at = 1; at < turns.length - 1; at += 1) {
-    const [a, b, c] = [turns[at - 1]!, turns[at]!, turns[at + 1]!];
-    const before = Math.hypot(a[0] - b[0], a[1] - b[1]);
-    const after = Math.hypot(c[0] - b[0], c[1] - b[1]);
-    const radius = Math.min(corner, before / 2, after / 2);
-    const toward = (to: Point, length: number): Point => [
-      b[0] + ((to[0] - b[0]) * radius) / length,
-      b[1] + ((to[1] - b[1]) * radius) / length,
-    ];
-    path += `L${say(toward(a, before))}Q${say(b)} ${say(toward(c, after))}`;
+/** A common path prefix with the last corner still undecided. */
+interface Pen {
+  path: string;
+  before: Point | undefined;
+  at: Point;
+}
+function stroke(pen: Pen, next: Point, say: (point: Point) => string) {
+  const { before, at } = pen;
+  if (Math.abs(at[0] - next[0]) + Math.abs(at[1] - next[1]) <= 0.01) return;
+  pen.at = next;
+  if (!before) {
+    pen.before = at;
+    return;
   }
-  return `${path}L${say(last(turns))}`;
+  // A long straight stretch needs one command, not a corner at every column it passes.
+  if ((before[0] === at[0] && at[0] === next[0] && (at[1] - before[1]) * (next[1] - at[1]) > 0) ||
+      (before[1] === at[1] && at[1] === next[1] && (at[0] - before[0]) * (next[0] - at[0]) > 0)) return;
+  pen.before = at;
+  const incoming = Math.abs(before[0] - at[0]) + Math.abs(before[1] - at[1]);
+  const outgoing = Math.abs(next[0] - at[0]) + Math.abs(next[1] - at[1]);
+  const radius = Math.min(corner, incoming / 2, outgoing / 2);
+  const toward = (to: Point, length: number): Point => [
+    at[0] + ((to[0] - at[0]) * radius) / length,
+    at[1] + ((to[1] - at[1]) * radius) / length,
+  ];
+  pen.path += `L${say(toward(before, incoming))}Q${say(at)} ${say(toward(next, outgoing))}`;
 }
 
 /** Where a column starts and ends along the flow, and where one of its cards ends. */
@@ -836,7 +970,7 @@ interface Along {
   readonly shift: number;
   readonly flip: boolean;
 }
-function drawLines(view: Survey, shape: Shape, mesh: Mesh, routes: Routes, along: Along): Line[] {
+function drawLines({ view, shape, looks }: Plan, mesh: Mesh, routes: Routes, along: Along): Line[] {
   const { start, end, shift, flip } = along;
   const say = ([main, cross]: Point) => {
     const [m, c] = [round(main), round(cross + shift)];
@@ -848,38 +982,58 @@ function drawLines(view: Survey, shape: Shape, mesh: Mesh, routes: Routes, along
     const pitch = Math.min(lanePitch, room / Math.max(1, lanes - 1));
     return end(gap) + turn + (room - pitch * (lanes - 1)) / 2 + lane * pitch;
   };
-  const line = (from: string, to: string): Line => {
-    const [first, final] = [mesh.column.get(from)!, mesh.column.get(to)!];
-    const points: Point[] = [[end(first, from), middle(mesh.cards.get(from)!)]];
-    for (let gap = first; gap < final; gap += 1) {
-      const next =
-        gap + 1 === final
-          ? routes.entries.get(lineId(from, to))!
-          : middle(mesh.passes.get(from)![gap - first]!);
-      const runs = routes.gaps[gap]!.nets.get(from) ?? [];
-      runs.forEach((run, at) => {
-        const main = laneAt(gap, run.lane);
-        points.push([main, run.start], [main, at + 1 < runs.length ? run.ends[0]! : next]);
-      });
-      points.push([gap + 1 === final ? start(final) : end(gap + 1), next]);
+  const drawn = new Map<string, Line>();
+  for (const [from, targets] of shape.unlocks) {
+    if (!targets.length) continue;
+    const first = mesh.column.get(from)!;
+    const origin: Point = [end(first, from), middle(mesh.cards.get(from)!)];
+    const trunk: Pen = { path: `M${say(origin)}`, before: undefined, at: origin };
+    const ends = new Map<number, string[]>();
+    for (const to of targets) {
+      const c = mesh.column.get(to)!;
+      const own = ends.get(c) ?? [];
+      own.push(to);
+      ends.set(c, own);
     }
-    const [main, cross] = points.pop()!;
-    // The line ends inside its arrowhead, so that its blunt end does not show.
-    points.push([main - 3, cross]);
-    const tip = [say([main - 5, cross - 3]), say([main, cross]), say([main - 5, cross + 3])];
-    return {
-      ...{ id: lineId(from, to), from, to, kind: kindOf(view, from, to) },
-      path: elbows(points, say),
-      tip: `M${tip.join("L")}Z`,
-    };
-  };
-  return [...shape.needs].flatMap(([to, needs]) => needs.map((from) => line(from, to)));
+    const passes = mesh.passes.get(from)!;
+    for (let step = 0; step <= passes.length; step += 1) {
+      const gap = first + step;
+      const runs = routes.gaps[gap]!.nets.get(from) ?? [];
+      const across = (pen: Pen, next: number) => {
+        for (let i = 0; i < runs.length; i += 1) {
+          const run = runs[i]!;
+          const at = laneAt(gap, run.lane);
+          stroke(pen, [at, run.start], say);
+          stroke(pen, [at, i + 1 < runs.length ? run.ends[0]! : next], say);
+        }
+      };
+      for (const to of ends.get(gap + 1) ?? []) {
+        const id = lineId(from, to);
+        const pen = { ...trunk };
+        const cross = routes.entries.get(id)!;
+        const main = start(gap + 1);
+        across(pen, cross);
+        // The line ends inside its arrowhead, so that its blunt end does not show.
+        stroke(pen, [main - 3, cross], say);
+        const wing = routes.wings.get(id)!;
+        const tip = [say([main - 5, cross - wing]), say([main, cross]), say([main - 5, cross + wing])];
+        drawn.set(id, { id, from, to, kind: kindOf(view, looks, from, to),
+          path: `${pen.path}L${say(pen.at)}`, tip: `M${tip.join("L")}Z` });
+      }
+      const pass = passes[step];
+      if (pass) {
+        const next = middle(pass);
+        across(trunk, next);
+        stroke(trunk, [end(gap + 1), next], say);
+      }
+    }
+  }
+  return [...shape.needs].flatMap(([to, needs]) => needs.map((from) => drawn.get(lineId(from, to))!));
 }
 
-function kindOf(view: Survey, from: string, to: string): LineKind {
-  const [need, task] = [from, to].map((id) => view.board.tasks.find((one) => one.id === id)!);
-  const state = view.state(need!);
-  if (state === "done" || view.state(task!) === "done") return "done";
+function kindOf(view: Survey, looks: Plan["looks"], from: string, to: string): LineKind {
+  const state = looks.get(from)!.state;
+  if (state === "done" || looks.get(to)!.state === "done") return "done";
   if (state === "asks") return "asks";
   return view.chain.joins(from, to) ? "chain" : "waits";
 }
@@ -892,6 +1046,8 @@ interface Plan {
   readonly shape: Shape;
   readonly looks: ReadonlyMap<string, Look>;
   readonly tasks: ReadonlyMap<string, Task>;
+  readonly key: string;
+  readonly sizes: Map<string, { width: number; sized: Sized }>;
   /** Stages without unfinished work. */
   readonly finished: ReadonlySet<number>;
 }
@@ -912,9 +1068,19 @@ function planOf(view: Survey, options: Options): Plan {
   return {
     ...{ view, options, shape, looks },
     tasks: new Map(board.tasks.map((task) => [task.id, task])),
-    finished: new Set(shape.columns.flatMap(({ stage }) => (open.has(stage) ? [] : [stage]))),
+    key: shapeKey(board, options.stages),
+    sizes: new Map(),
+    finished: new Set(shape.columns.flatMap(({ stage, ids }) => (ids.length && !open.has(stage) ? [stage] : []))),
   };
 }
+function sizeOf({ view, looks, options, tasks, sizes }: Plan, id: string, width: number) {
+  const cached = sizes.get(id);
+  if (cached?.width === width) return cached.sized;
+  const sized = sizeCard(view, tasks.get(id)!, looks.get(id)!, width, options.measure);
+  sizes.set(id, { width, sized });
+  return sized;
+}
+
 /** What the person did with a stage by hand. */
 const byHand = ({ view, options }: Plan, stage: number) =>
   options.stages?.get(view.board.waves[stage]?.id ?? "");
@@ -927,26 +1093,23 @@ const mayFold = (plan: Plan) =>
   [...plan.finished].filter((stage) => byHand(plan, stage) === undefined);
 
 function bandsOf(
-  { view, looks, shape }: Plan,
+  plan: Plan,
   folds: ReadonlySet<number>,
   box: (columns: readonly number[]) => { rect: Rect; head: Rect },
 ): Band[] {
-  return view.board.waves.flatMap(({ id, title }, stage) => {
-    const own = shape.columns.flatMap((column, at) => (column.stage === stage ? [at] : []));
-    // A stage without a task has no column yet.
-    if (!own.length) return [];
-    const bar = tasksIn(view.board, id).map((task) => looks.get(task.id)!);
-    bar.sort(
-      (a, b) =>
-        progress.indexOf(a.state) - progress.indexOf(b.state) ||
-        Number(b.checking) - Number(a.checking),
-    );
-    const { rect, head } = box(own);
-    const done = bar.filter(({ state }) => state === "done").length;
-    return [
-      { ...{ id, title, done, total: bar.length, bar, folded: folds.has(stage) }, ...rect, head },
-    ];
+  const { view, shape } = plan;
+  const columns = view.board.waves.map((): number[] => []);
+  shape.columns.forEach(({ stage }, at) => columns[stage]?.push(at));
+  return view.board.waves.map(({ id, title }, stage) => {
+    const { rect, head } = box(columns[stage]!);
+    return { id, title, ...bandProgress(plan, id), folded: folds.has(stage), ...rect, head };
   });
+}
+
+function bandProgress({ view, looks }: Plan, id: string) {
+  const bar = tasksIn(view.board, id).map((task) => looks.get(task.id)!);
+  bar.sort((a, b) => progress.indexOf(a.state) - progress.indexOf(b.state) || Number(b.checking) - Number(a.checking));
+  return { done: bar.filter(({ state }) => state === "done").length, total: bar.length, bar };
 }
 
 /** These cards and the lines between them, in the order with the fewest crossings. */
@@ -954,7 +1117,7 @@ function ordered({ view, shape }: Plan, name: string, ids: readonly (readonly st
   const mesh = weave(ids, shape);
   putIn(
     mesh,
-    remembered(`${name} ${orderKey(view.board)}`, () => untangled(weave(ids, shape))),
+    remembered(`${name} ${orderKey(view.board)}`, () => untangled(mesh)),
   );
   return mesh;
 }
@@ -982,7 +1145,7 @@ function stand(
   folds: ReadonlySet<number>,
   asPlanned: boolean,
 ) {
-  const { view, options, shape, looks, tasks } = plan;
+  const { options, shape, tasks } = plan;
   const text = new Map<string, readonly Words[]>();
   for (const [id, item] of mesh.cards) {
     const column = mesh.column.get(id)!;
@@ -994,7 +1157,7 @@ function stand(
     const task = tasks.get(id)!;
     const sized = asPlanned
       ? sizeTitle(task, widths[column]!, options.measure)
-      : sizeCard(view, task, looks.get(id)!, widths[column]!, options.measure);
+      : sizeOf(plan, id, widths[column]!);
     item.size = even(Math.max(sized.height, roomFor(item.before.length)));
     text.set(id, sized.text);
   }
@@ -1013,35 +1176,36 @@ function sizeTitle(task: Task, width: number, measure: Measure): Sized {
 
 const reserveFor = (gutters: number) => gutters * 2;
 /** Finds the widest cards with which the whole plan still fits, or else the narrowest that can be read. */
-function fitWidths(plan: Plan, mesh: Mesh, folds: ReadonlySet<number>): Fit & { fits: boolean } {
+function fitWidths(plan: Plan, mesh: Mesh): Fit {
   const { columns } = plan.shape;
-  const folded = columns.map(({ stage }) => folds.has(stage));
   const ends = edge * 2;
-  const least = sum(columns.map((_, c) => (folded[c] ? mark : narrowest)));
-  const open = folded.filter((fold) => !fold).length;
+  const least = columns.length * narrowest;
   const { width } = plan.options;
   let gutters = columns.slice(1).map(() => leastGutter);
   let best: Fit | undefined;
   // A state can make a gutter a little wider than planned. That room comes from here, not from a scrollbar.
   const wanted = width - reserveFor(gutters.length);
+  const minimum = least + ends + sum(gutters);
+  if (minimum >= wanted) return { widths: columns.map(() => narrowest), gutters, total: minimum };
+  const open = new Set<number>();
   const passes = 8;
   for (let pass = 0; pass < passes; pass += 1) {
-    const spare = (wanted - ends - sum(gutters) - least) / Math.max(1, open);
+    const spare = (wanted - ends - sum(gutters) - least) / Math.max(1, columns.length);
     // Later passes give some of it back, so that lanes and widths settle instead of trading room.
     const grow = Math.max(0, Math.min(widest - narrowest, spare)) * (1 - pass / passes);
-    const widths = columns.map((_, c) => (folded[c] ? mark : narrowest + Math.floor(grow / 2) * 2));
-    const { routes } = stand(plan, mesh, widths, folds, true);
+    const widths = columns.map(() => narrowest + Math.floor(grow / 2) * 2);
+    const { routes } = stand(plan, mesh, widths, open, true);
     gutters = routes.gaps.map(({ lanes }) => gutterFor(lanes, lanePitch));
     const total = sum(widths) + sum(gutters) + ends;
     if (!best || total < best.total) best = { widths, gutters, total };
     if (best.total <= wanted || grow === 0) break;
   }
-  return { ...best!, fits: best!.total <= width };
+  return best!;
 }
 
 /** On a desktop the columns stand from left to right. */
 function layoutWide(plan: Plan): Graph {
-  const { view, options, shape, looks } = plan;
+  const { options, shape, looks } = plan;
   const mesh = ordered(
     plan,
     "columns",
@@ -1049,18 +1213,20 @@ function layoutWide(plan: Plan): Graph {
   );
   const folds = closedStages(plan);
   const foldable = mayFold(plan);
-  const leastOf = () =>
-    edge * 2 +
-    sum(shape.columns.map(({ stage }) => (folds.has(stage) ? mark : narrowest))) +
-    Math.max(0, shape.columns.length - 1) * leastGutter;
-  // Short of room, finished stages fold to check marks, the earliest first. No need to try what cannot fit.
-  let fit: ReturnType<typeof fitWidths> | undefined;
-  for (;;) {
-    fit = foldable.length && leastOf() > options.width ? undefined : fitWidths(plan, mesh, folds);
-    if (fit?.fits || !foldable.length) break;
+  // Fit the open plan once. A fold replaces its own columns with marks, never resizes another card.
+  const fit = fitWidths(plan, mesh);
+  const widthsFor = () => fit.widths.map((width, c) => {
+    const { ids, stage } = shape.columns[c]!;
+    return ids.length && folds.has(stage) ? mark : width;
+  });
+  const gutters = fit.gutters;
+  let widths = widthsFor();
+  let total = sum(widths) + sum(gutters) + edge * 2;
+  while (total > options.width && foldable.length) {
     folds.add(foldable.shift()!);
+    widths = widthsFor();
+    total = sum(widths) + sum(gutters) + edge * 2;
   }
-  const { widths, gutters, total } = fit!;
   const { text, extent, routes } = stand(plan, mesh, widths, folds, false);
   const needed = gutters.map((gutter, g) =>
     Math.max(gutter, gutterFor(routes.gaps[g]!.lanes, tightPitch)),
@@ -1072,17 +1238,18 @@ function layoutWide(plan: Plan): Graph {
     left.push(c ? left[c - 1]! + widths[c - 1]! + needed[c - 1]! + extra : edge),
   );
   const right = (c: number) => left[c]! + widths[c]!;
-  const top = headHeight + 14;
+  const overhang = routeOverhang(routes, extent);
+  const top = headHeight + 14 + overhang.before;
   const width = Math.max(options.width, widths.length ? right(widths.length - 1) + edge : 0);
-  const height = top + extent + 12;
+  const height = top + extent + overhang.after + 12;
   const unfinished = shape.columns.findIndex(({ ids }) =>
     ids.some((id) => looks.get(id)!.state !== "done"),
   );
   return {
     ...{ form: "wide", width, height, frames: [] },
-    shapeKey: shapeKey(view.board, options.stages),
+    shapeKey: plan.key,
     opensAt: left[Math.max(0, unfinished)] ?? 0,
-    lines: drawLines(view, shape, mesh, routes, {
+    lines: drawLines(plan, mesh, routes, {
       ...{ start: (c) => left[c]!, end: right, shift: top, flip: false },
     }),
     cards: mesh.columns.flatMap((column, c) =>
@@ -1117,19 +1284,16 @@ const widestOnPhone = 220;
  * folded, more marks fit in a row, and they keep the order in which they were read before.
  */
 function layoutTall(plan: Plan): Graph {
-  const { view, options, shape, looks, tasks } = plan;
-  const { board } = view;
+  const { options, shape, looks, tasks } = plan;
+  const { board } = plan.view;
   const folds = closedStages(plan);
   if (tasks.size > long) for (const stage of mayFold(plan)) folds.add(stage);
   const space = options.width - railWidth - edge * 2;
-  const cut = (ids: readonly string[], most: number) => {
-    const amount = Math.ceil(ids.length / most);
-    const per = Math.ceil(ids.length / amount);
-    return Array.from({ length: amount }, (_, row) => ids.slice(row * per, (row + 1) * per));
-  };
-  const spread = shape.columns.flatMap(({ stage, ids }, column) =>
-    cut(ids, 2).map((some) => ({ stage, column, ids: some })),
-  );
+  const spread = shape.columns.flatMap(({ stage, ids }, column) => {
+    const rows = Array.from({ length: Math.ceil(ids.length / 2) || 1 }, (_, row) =>
+      ids.slice(row * 2, row * 2 + 2));
+    return rows.map((some) => ({ stage, column, ids: some }));
+  });
   const open = ordered(
     plan,
     "rows",
@@ -1137,10 +1301,29 @@ function layoutTall(plan: Plan): Graph {
   );
   const inOrder = open.columns.map((row) => row.flatMap(({ id, pass }) => (pass ? [] : [id])));
   const rows = shape.columns.flatMap(({ stage }, column) => {
-    const own = inOrder.filter((_, r) => spread[r]!.column === column);
-    const some = folds.has(stage) ? cut(own.flat(), 8) : own;
-    const at = spread.findIndex((row) => row.column === column);
-    return some.map((ids, row) => ({ stage, column, ids, like: open.columns[at + row]! }));
+    const start = spread.findIndex((row) => row.column === column);
+    const end = start + Math.max(1, Math.ceil(shape.columns[column]!.ids.length / 2));
+    const own = inOrder.slice(start, end);
+    const pack = () => {
+      // These nets may also need room alongside the marks. Reserve their gaps before packing.
+      const passes = new Set(open.columns.slice(start, end).flatMap((row) =>
+        row.flatMap((item) => item.pass ? [item.net] : [])));
+      const available = space - 9 * passes.size;
+      const packed: string[][] = [[]];
+      let used = 0;
+      for (const id of own.flat()) {
+        const width = marksIn(open, id);
+        if (used && used + 10 + width > available) {
+          packed.push([]);
+          used = 0;
+        }
+        last(packed).push(id);
+        used += (used ? 10 : 0) + width;
+      }
+      return packed;
+    };
+    const some = folds.has(stage) ? pack() : own;
+    return some.map((ids, row) => ({ stage, column, ids, like: open.columns[start + row]! }));
   });
   const isFolded = (row: number) => folds.has(rows[row]!.stage);
   const mesh = folds.size
@@ -1160,31 +1343,24 @@ function layoutTall(plan: Plan): Graph {
   }
   const gapsIn = (row: readonly Item[]) =>
     sum(row.map((item, at) => (at ? gapBetween(row[at - 1]!, item) : 0)));
-  // Many lines beside the cards can need more than the screen. The map scrolls before a title gets unreadable.
-  const extent = Math.max(
-    space,
-    ...mesh.columns.map((row, r) => {
-      const { ids } = rows[r]!;
-      const cards = isFolded(r)
-        ? ids.map((id) => marksIn(mesh, id))
-        : ids.map(() => narrowestOnPhone);
-      return gapsIn(row) + sum(cards);
-    }),
-  );
   const sizes = new Map<string, Sized>();
   const heights = mesh.columns.map((row, r) => {
-    const share = Math.floor((extent - gapsIn(row)) / rows[r]!.ids.length / 2) * 2;
+    const { ids, stage } = rows[r]!;
+    if (!ids.length) return Math.max(56, Math.min(240,
+      Math.ceil(textWidth(options.measure, board.waves[stage]?.title ?? "", "title")) + 48));
+    const share = Math.max(narrowestOnPhone, Math.floor((space - gapsIn(row)) / ids.length / 2) * 2);
     for (const item of row) {
       if (item.pass) continue;
-      const task = tasks.get(item.id)!;
       item.size = isFolded(r) ? marksIn(mesh, item.id) : Math.min(widestOnPhone, share);
       const sized = isFolded(r)
         ? { height: mark, text: [] }
-        : sizeCard(view, task, looks.get(item.id)!, item.size, options.measure);
+        : sizeOf(plan, item.id, item.size);
       sizes.set(item.id, sized);
     }
-    return Math.max(...rows[r]!.ids.map((id) => sizes.get(id)!.height));
+    return Math.max(...ids.map((id) => sizes.get(id)!.height));
   });
+  // A line-heavy row can scroll rather than shrink unreadably. Its extra width does not size other rows.
+  const extent = Math.max(space, ...mesh.columns.map(spanOf));
   placeAcross(mesh, extent);
   const routes = routesOf(mesh);
   const tops: number[] = [];
@@ -1194,16 +1370,17 @@ function layoutTall(plan: Plan): Graph {
     ),
   );
   const bottom = (row: number) => tops[row]! + heights[row]!;
-  const shift = railWidth + edge;
-  const width = Math.max(options.width, shift + extent + edge);
+  const overhang = routeOverhang(routes, extent);
+  const shift = railWidth + edge + overhang.before;
+  const width = Math.max(options.width, shift + extent + overhang.after + edge);
   const height = rows.length ? bottom(rows.length - 1) + 12 : 0;
   const unfinished = rows.findIndex(({ ids }) => ids.some((id) => looks.get(id)!.state !== "done"));
   const rowsOf = (column: number) => rows.flatMap((row, r) => (row.column === column ? [r] : []));
   return {
     ...{ form: "tall", width, height },
-    shapeKey: shapeKey(board, options.stages),
+    shapeKey: plan.key,
     opensAt: tops[Math.max(0, unfinished)] ?? 0,
-    lines: drawLines(view, shape, mesh, routes, {
+    lines: drawLines(plan, mesh, routes, {
       start: (r) => tops[r]!,
       end: (r, id) => (id === undefined ? bottom(r) : tops[r]! + sizes.get(id)!.height),
       ...{ shift, flip: true },
@@ -1238,9 +1415,59 @@ function layoutTall(plan: Plan): Graph {
   };
 }
 
+interface LayoutReceipt {
+  readonly key: string;
+  readonly measure: Measure;
+  readonly graph: Graph;
+}
+/** Large maps may redraw many times with new states or copy but the same measured geometry. */
+const recent: LayoutReceipt[] = [];
+const maxLayouts = 4;
+function refresh(plan: Plan, { graph }: LayoutReceipt): Graph | undefined {
+  const resized = graph.cards.some(({ id, width, height, folded }) => {
+    if (folded) return false;
+    const measured = sizeOf(plan, id, width).height;
+    const needed = graph.form === "wide" ? even(Math.max(measured, roomFor(plan.shape.needs.get(id)!.length))) : measured;
+    return needed !== height;
+  });
+  if (resized) return undefined;
+  const cards = graph.cards.map((card) => ({ ...card, ...plan.looks.get(card.id)!,
+    text: card.folded ? [] : sizeOf(plan, card.id, card.width).text }));
+  const bands = graph.bands.map((band) => ({ ...band, ...bandProgress(plan, band.id) }));
+  const lines = graph.lines.map((line) => {
+    const kind = kindOf(plan.view, plan.looks, line.from, line.to);
+    return kind === line.kind ? line : { ...line, kind };
+  });
+  const working = cards.filter(({ state }) => state === "working");
+  const frames = graph.frames.map((box) => ({ ...box,
+    live: working.some(({ y }) => y >= box.y && y < box.y + box.height) }));
+  const unfinished = cards.filter(({ state }) => state !== "done");
+  const opensAt = unfinished.length ? Math.min(...unfinished.map((card) => graph.form === "wide" ? card.x : card.y))
+    : graph.form === "wide" ? (bands[0]?.head.x ?? (cards.length ? edge : 0)) : (bands.length || cards.length ? 10 : 0);
+  return { ...graph, cards, lines, bands, frames, opensAt };
+}
+
 /** Everything that the map draws, in CSS pixels. The same plan, width and stages always give the same map. */
-export const layoutGraph = (view: Survey, options: Options): Graph =>
-  (options.width < tallBelow ? layoutTall : layoutWide)(planOf(view, options));
+export function layoutGraph(view: Survey, options: Options): Graph {
+  const plan = planOf(view, options);
+  const draw = options.width < tallBelow ? layoutTall : layoutWide;
+  if (view.board.tasks.length < 48) return draw(plan);
+  const key = JSON.stringify([plan.key, options.width, [...plan.finished],
+    view.board.tasks.map(({ title }) => title), view.board.waves.map(({ title }) => title)]);
+  const at = recent.findIndex((entry) => entry.key === key && entry.measure === options.measure);
+  if (at !== -1) {
+    const [entry] = recent.splice(at, 1);
+    const updated = refresh(plan, entry!);
+    if (updated) {
+      recent.push(entry!);
+      return updated;
+    }
+  }
+  const graph = draw(plan);
+  recent.push({ key, measure: options.measure, graph });
+  if (recent.length > maxLayouts) recent.shift();
+  return graph;
+}
 
 /* ---------- focus ---------- */
 

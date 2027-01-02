@@ -1,6 +1,6 @@
 import {
   asks,
-  blockers,
+  blockersIn,
   heldBy,
   isApproved,
   isBusy,
@@ -120,7 +120,9 @@ const briefly: Say = {
 };
 
 /** What is true about a task beyond its state, in one short line. Empty when there is nothing to add. */
-function standingOf(board: Board, task: Task, now: string, free: boolean, say: Say): string {
+function standingOf(
+  board: Board, task: Task, now: string, free: boolean, say: Say, blockedBy: ReturnType<typeof blockersIn>,
+): string {
   const { progress: at, since } = task;
   if (isOpen(task) && at.is !== "done") return "question";
   switch (at.is) {
@@ -132,12 +134,12 @@ function standingOf(board: Board, task: Task, now: string, free: boolean, say: S
       if (at.ended) return "finished, to be checked";
       return say.since(since);
     case "reported": {
-      const { needs } = blockers(board, task);
+      const { needs } = blockedBy(task);
       if (needs.length) return `checked again after ${say.tasks(needs)}`;
       return isApproved(task) ? "accepted, being brought in" : "being checked";
     }
     case "todo": {
-      const { needs, earlier } = blockers(board, task);
+      const { needs, earlier } = blockedBy(task);
       if (needs.length) return `waits for ${say.tasks(needs)}`;
       if (earlier.length) {
         const waves = board.waves.filter(({ id }) => earlier.some(({ waveId }) => waveId === id));
@@ -238,7 +240,8 @@ export function survey(board: Board, now: string, time = clock) {
     start: (at) => time(at, now),
     since: (at) => (at ? ago(at, now) : ""),
   };
-  const standing = (task: Task, say: Say) => standingOf(board, task, now, next.includes(task), say);
+  const blockedBy = blockersIn(board);
+  const standing = (task: Task, say: Say) => standingOf(board, task, now, next.includes(task), say, blockedBy);
   const brief = (task: Task) => standing(task, briefly);
   const scheduledBriefs: readonly string[] = ["starts later", "starts next", "starts when an agent is free"];
   let readyAtStart: readonly Task[] | undefined;
@@ -279,7 +282,7 @@ export function survey(board: Board, now: string, time = clock) {
       at.is === "working" && !at.ended && since ? age(since, now) : "",
     /** The unfinished work that has to be done before this task can start. */
     waits: (task: Task): readonly Task[] => {
-      const { needs, earlier } = blockers(board, task);
+      const { needs, earlier } = blockedBy(task);
       return task.progress.is === "todo" ? [...needs, ...earlier] : needs;
     },
     /** The scheduler's reserved slots, including workers that ended but have not reported. */

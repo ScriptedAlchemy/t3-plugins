@@ -25,10 +25,7 @@ const resultText = ({ title, attempt }: Task) =>
 export const isOfficial = (task: Task, text: string) =>
   text === (task.outside && permissionText(task.outside)) || text === resultText(task);
 
-const unfinishedLinks = new WeakMap<Board, ReadonlyMap<string, readonly Task[]>>();
-function waitingOn(board: Board) {
-  const known = unfinishedLinks.get(board);
-  if (known) return known;
+function waitingOn(board: Board): ReadonlyMap<string, readonly Task[]> {
   const links = new Map<string, Task[]>();
   for (const task of board.tasks) if (!isDone(task)) {
     for (const id of new Set(task.needs)) {
@@ -37,15 +34,11 @@ function waitingOn(board: Board) {
       links.set(id, next);
     }
   }
-  unfinishedLinks.set(board, links);
   return links;
 }
 
-const personHolds = new WeakMap<Board, ReadonlySet<string>>();
 /** What the person holds back: those tasks and everything that needs them. Nothing else has to wait. */
 function heldByPerson(board: Board): ReadonlySet<string> {
-  const known = personHolds.get(board);
-  if (known) return known;
   const open = board.tasks.filter((task) => !isDone(task) && (isOpen(task) || isForbidden(task)));
   const held = new Set(open.map(({ id }) => id));
   if (held.size) {
@@ -53,7 +46,6 @@ function heldByPerson(board: Board): ReadonlySet<string> {
     // A Set visits the members added while it is being walked.
     for (const id of held) for (const task of links.get(id) ?? []) held.add(task.id);
   }
-  personHolds.set(board, held);
   return held;
 }
 
@@ -61,24 +53,31 @@ function heldByPerson(board: Board): ReadonlySet<string> {
  * The unfinished work a task waits for: what it needs, and everything in earlier stages. A later stage
  * does not wait for work that a question holds back, unless it needs that work.
  */
-export function blockers(board: Board, task: Task) {
+export function blockersIn(board: Board) {
   const order = new Map(board.waves.map(({ id }, index) => [id, index]));
   const place = ({ waveId }: Task) => order.get(waveId) ?? 0;
-  const ownNeeds = new Set(task.needs);
-  const needs: Task[] = [], before: Task[] = [];
-  const stage = place(task);
-  for (const other of board.tasks) {
-    if (other.id === task.id || isDone(other)) continue;
-    if (ownNeeds.has(other.id)) needs.push(other);
-    else if (place(other) < stage) before.push(other);
-  }
-  const held = before.length ? heldByPerson(board) : undefined;
-  return { needs, earlier: before.filter(({ id }) => !held?.has(id)) };
+  const open = board.tasks.filter((task) => !isDone(task));
+  let held: ReadonlySet<string> | undefined;
+  return (task: Task) => {
+    const ownNeeds = new Set(task.needs);
+    const needs: Task[] = [], before: Task[] = [];
+    const stage = place(task);
+    for (const other of open) {
+      if (other.id === task.id) continue;
+      if (ownNeeds.has(other.id)) needs.push(other);
+      else if (place(other) < stage) before.push(other);
+    }
+    if (before.length) held ??= heldByPerson(board);
+    return { needs, earlier: before.filter(({ id }) => !held?.has(id)) };
+  };
 }
-export const isBlocked = (board: Board, task: Task) => {
-  const { needs, earlier } = blockers(board, task);
+type Blockers = ReturnType<typeof blockersIn>;
+export const blockers = (board: Board, task: Task) => blockersIn(board)(task);
+const blocked = (task: Task, get: Blockers) => {
+  const { needs, earlier } = get(task);
   return needs.length + (task.progress.is === "todo" ? earlier.length : 0) > 0;
 };
+export const isBlocked = (board: Board, task: Task) => blocked(task, blockersIn(board));
 
 /** The person accepted this result. Until its commits are in, it is not done. */
 export const isApproved = ({ progress, decision }: Task) =>
@@ -86,7 +85,10 @@ export const isApproved = ({ progress, decision }: Task) =>
 
 /** What the person has to say before this task can go on, if anything. */
 export function officialQuestion(board: Board, task: Task): string | undefined {
-  if (isDone(task) || isBlocked(board, task)) return undefined;
+  return questionFor(board, task, blockersIn(board));
+}
+function questionFor(board: Board, task: Task, get: Blockers): string | undefined {
+  if (isDone(task) || blocked(task, get)) return undefined;
   if (isForbidden(task)) return permissionText(task.outside!);
   const undecided = task.progress.is === "reported" && !isApproved(task);
   return undecided && board.reviews === "user" ? resultText(task) : undefined;
@@ -98,19 +100,22 @@ export const waitsForPerson = (board: Board, task: Task) =>
 
 /** Why a task cannot start now, or null when it can. */
 export function refusal(board: Board, task: Task, now: string): string | null {
+  return refusalFor(board, task, now, blockersIn(board), board.tasks.filter(isBusy).length);
+}
+function refusalFor(board: Board, task: Task, now: string, get: Blockers, busy: number): string | null {
   const { id, attempt, progress } = task;
   if (progress.is === "starting")
     return `Thread ${progress.claim.threadId} asked T3 for attempt ${attempt} of ${id} and never confirmed it. Link its worker, or redo it if there is none.`;
   if (progress.is !== "todo") return `${id} is ${progress.is}.`;
   if (board.paused) return "The user paused new work.";
   if (board.at !== null && isLater(board.at, now)) return `Work starts at ${board.at}.`;
-  const { needs, earlier } = blockers(board, task);
+  const { needs, earlier } = get(task);
   const [first] = [...needs, ...earlier];
   if (first) return `${id} waits for ${first.id} to be accepted.`;
   if (isOpen(task)) return `${id} waits for the user's answer.`;
   if (isForbidden(task))
     return `${id} waits for the user's permission: ${task.outside}. Only T3's record of their answer gives it, and Foreman reads that when your turn ends.`;
-  return board.tasks.filter(isBusy).length < board.capacity
+  return busy < board.capacity
     ? null
     : `All ${board.capacity} agents are busy.`;
 }
@@ -118,11 +123,12 @@ export function refusal(board: Board, task: Task, now: string): string | null {
 /** What could start now, in the order of the stages, as many as there are free agents. */
 export function ready(board: Board, now: string): readonly Task[] {
   const order = board.waves.map(({ id }) => id);
-  const free = board.capacity - board.tasks.filter(isBusy).length;
+  const busy = board.tasks.filter(isBusy).length;
+  const get = blockersIn(board);
   return board.tasks
-    .filter((task) => refusal(board, task, now) === null)
+    .filter((task) => refusalFor(board, task, now, get, busy) === null)
     .sort((a, b) => order.indexOf(a.waveId) - order.indexOf(b.waveId))
-    .slice(0, Math.max(0, free));
+    .slice(0, Math.max(0, board.capacity - busy));
 }
 
 /** What the coordinator can do now without waiting for anyone, most urgent first. */
@@ -132,8 +138,9 @@ export function todo(board: Board, now: string): readonly Todo[] {
     for (const { id, attempt } of tasks) list.push({ do: what, taskId: id, attempt });
   };
   const { tasks } = board;
+  const get = blockersIn(board);
   const official = tasks.flatMap((task) => {
-    const question = isOpen(task) ? undefined : officialQuestion(board, task);
+    const question = isOpen(task) ? undefined : questionFor(board, task, get);
     return question === undefined ? [] : [{ task, question }];
   });
   const isAnswered = ({ task, question }: (typeof official)[number]) =>
@@ -152,8 +159,8 @@ export function todo(board: Board, now: string): readonly Todo[] {
     tasks.filter(
       (task) =>
         task.progress.is === "reported" &&
-        !isBlocked(board, task) &&
-        !waitsForPerson(board, task),
+        !blocked(task, get) &&
+        !isOpen(task) && questionFor(board, task, get) === undefined,
     ),
   );
   // T3 took this launch or never saw it. Sent again, it is the same one.
@@ -198,7 +205,9 @@ export type Ask =
 
 /** The unfinished work that cannot start until this task is done. */
 export function heldBy(board: Board, task: Task): readonly Task[] {
-  const links = waitingOn(board);
+  return heldThrough(task, waitingOn(board));
+}
+function heldThrough(task: Task, links: ReadonlyMap<string, readonly Task[]>): readonly Task[] {
   const seen = new Set([task.id]);
   const held: Task[] = [];
   for (const id of seen) for (const other of links.get(id) ?? []) {
@@ -211,8 +220,12 @@ export function heldBy(board: Board, task: Task): readonly Task[] {
 
 /** What only the person can do. The answer that frees the most work comes first. */
 export function asks(board: Board, now: string): readonly Ask[] {
-  const questions = board.tasks.flatMap((task) => isOpen(task) && !isDone(task)
-    ? [{ is: "question" as const, task, weight: heldBy(board, task).length }] : []);
+  let links: ReadonlyMap<string, readonly Task[]> | undefined;
+  const questions = board.tasks.flatMap((task) => {
+    if (!isOpen(task) || isDone(task)) return [];
+    links ??= waitingOn(board);
+    return [{ is: "question" as const, task, weight: heldThrough(task, links).length }];
+  });
   questions.sort((a, b) => b.weight - a.weight);
   const ordered: Ask[] = questions.map(({ is, task }) => ({ is, task }));
   const rest = stopped(board, now);
