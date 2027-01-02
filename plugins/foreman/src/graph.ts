@@ -1203,6 +1203,22 @@ function fitWidths(plan: Plan, mesh: Mesh): Fit {
   return best!;
 }
 
+/**
+ * Takes what is missing from the gutters, each in proportion to what it can spare, so that the map does not
+ * scroll for a few pixels. Where they cannot spare that much, it scrolls and they stay as they are.
+ */
+function squeeze(gutters: readonly number[], lanes: readonly number[], missing: number) {
+  const spare = gutters.map((gutter, g) => gutter - turn * 2 - Math.max(0, lanes[g]! - 1) * apart);
+  const all = sum(spare);
+  if (missing <= 0 || missing > all) return gutters;
+  let left = missing;
+  return gutters.map((gutter, g) => {
+    const share = Math.min(left, spare[g]!, Math.ceil((missing * spare[g]!) / all));
+    left -= share;
+    return gutter - share;
+  });
+}
+
 /** On a desktop the columns stand from left to right. */
 function layoutWide(plan: Plan): Graph {
   const { options, shape, looks } = plan;
@@ -1227,12 +1243,26 @@ function layoutWide(plan: Plan): Graph {
     widths = widthsFor();
     total = sum(widths) + sum(gutters) + edge * 2;
   }
-  const { text, extent, routes } = stand(plan, mesh, widths, folds, false);
-  const needed = gutters.map((gutter, g) =>
-    Math.max(gutter, gutterFor(routes.gaps[g]!.lanes, tightPitch)),
-  );
-  const spare = Math.max(0, options.width - total - reserveFor(needed.length));
-  const extra = needed.length ? Math.floor(Math.min(40, spare / needed.length)) : 0;
+  // Only the cards as they are now say how many lanes each gutter needs.
+  const standing = () => {
+    const stood = stand(plan, mesh, widths, folds, false);
+    const lanes = stood.routes.gaps.map((gap) => gap.lanes);
+    const wished = gutters.map((gutter, g) => Math.max(gutter, gutterFor(lanes[g]!, tightPitch)));
+    const missing = sum(widths) + sum(wished) + edge * 2 - options.width;
+    const needed = squeeze(wished, lanes, missing);
+    return { ...stood, needed, missing, over: needed === wished && missing > 0 };
+  };
+  let now = standing();
+  while (now.over && foldable.length) {
+    folds.add(foldable.shift()!);
+    widths = widthsFor();
+    total = sum(widths) + sum(gutters) + edge * 2;
+    now = standing();
+  }
+  const { text, extent, routes, needed, missing } = now;
+  // What the plan leaves free, and no more than is free now.
+  const spare = Math.min(options.width - total - reserveFor(needed.length), -missing);
+  const extra = needed.length ? Math.floor(Math.max(0, Math.min(40, spare / needed.length))) : 0;
   const left: number[] = [];
   widths.forEach((_, c) =>
     left.push(c ? left[c - 1]! + widths[c - 1]! + needed[c - 1]! + extra : edge),

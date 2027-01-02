@@ -426,6 +426,16 @@ describe("the order", () => {
   });
 });
 
+it("never scrolls sideways for a few pixels", () => {
+  for (const board of [board16, board48, untouched(board16), untouched(board48)])
+    for (let width = 860; width <= 1900; width += 20) {
+      const graph = draw(board, width);
+      const over = graph.width - width;
+      expect([width, over, over === 0 || over > 40]).toEqual([width, over, true]);
+      expect([width, faults(board, graph)]).toEqual([width, []]);
+    }
+});
+
 describe("odd plans", () => {
   it("keep every promise", () => {
     const pick = numbers(5);
