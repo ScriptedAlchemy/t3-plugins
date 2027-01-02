@@ -38,6 +38,11 @@ it("keeps where a worker runs, and reads boards that never had machines", () => 
   const sent = as(lead, going, needs, T.complete, T.dispatchTo("a", rows), T.linkTo("big", "a"));
   expect(read(decode(write(sent)))).toEqual(sent);
   expect(get(sent, "a").place?.machine?.label).toBe("big");
+  const mac = T.task("a", "one", [], { system: "macos" });
+  const full = [T.machine("studio", "overloaded", "darwin"), T.machine(T.here, "free")];
+  const waits = as(lead, going, mac, T.complete, T.dispatchTo("a", full, {}));
+  const looks = as(lead, waits, { type: "scheduled", at: T.after(3), receipt: "s" });
+  for (const board of [waits, looks]) expect(read(decode(write(board)))).toEqual(board);
   const before = read(decode(saved(old("runs", "running", { receipt: "r" }))));
   expect(get(before, "runs")).not.toHaveProperty("place");
 });

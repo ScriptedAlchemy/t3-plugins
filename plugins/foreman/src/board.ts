@@ -6,11 +6,12 @@ import {
   isBusy,
   isBusyHere,
   isOpen,
+  lacksMachine,
   ready,
   stopped,
 } from "./lists.ts";
 import type { Artifact, Board, Task, Todo } from "./model.ts";
-import { elsewhere } from "./place.ts";
+import { elsewhere, systemName } from "./place.ts";
 
 /** All a person has to tell apart. One plain line below a task says the rest. */
 export const looks = {
@@ -150,6 +151,8 @@ function standingOf(
       if (!board.going) return "";
       if (board.paused) return "new work is paused";
       if (board.planning) return "starts when the plan is complete";
+      if (task.system && lacksMachine(task))
+        return `${task.place?.missing ? "needs a" : "waits for a free"} ${systemName(task.system)} machine`;
       if (task.outside && !task.allowed) return "needs your permission";
       if (board.at !== null && Date.parse(board.at) > Date.parse(now))
         return `starts ${say.start(board.at)}`;
@@ -210,7 +213,7 @@ export function survey(board: Board, now: string, time = clock) {
   const waiting = asks(board, now);
   const questions = waiting.flatMap((ask) => (ask.is === "stopped" ? [] : [ask.task]));
   const left: readonly Todo[] = stopped(board, now);
-  const next = ready(board, now);
+  const next = ready(board, now).filter((task) => !lacksMachine(task));
   const phase = left.length
     ? "stopped"
     : board.planning && !board.going

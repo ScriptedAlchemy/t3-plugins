@@ -33,10 +33,12 @@ function step(board: Board, item: Todo): string {
   if (!("taskId" in item))
     return item.do === "complete-plan"
       ? "Finish writing the plan, then say that it is complete."
-      : `Ask T3 to wake this thread at ${board.at}, and record it.`;
+      : `Ask T3 to wake this thread at ${item.do === "look-again" ? `${item.at}, to look for a machine again` : board.at}, and record it.`;
   const task = board.tasks.find(({ id }) => id === item.taskId)!;
   switch (item.do) {
     case "act":
+      if (task.place?.missing)
+        return `The user answered that ${named(task)} has no machine: ${task.asked?.choice}. If there may be one now, start it again. Otherwise drop it, or change what it needs as they said.`;
       return task.progress.is === "reported"
         ? `The user did not accept ${named(task)}, attempt ${item.attempt}: ${task.asked?.choice}. Send it back with what they want.`
         : `The user did not allow ${named(task)}: ${task.asked?.choice}. Drop it, or change the plan so that it is not needed.`;

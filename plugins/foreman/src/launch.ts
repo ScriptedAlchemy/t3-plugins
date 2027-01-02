@@ -1,4 +1,4 @@
-import { isFullHere, isPicky, refusal } from "./lists.ts";
+import { isFullHere, isPicky, lacksMachine, refusal } from "./lists.ts";
 import type { Board, Place, Task } from "./model.ts";
 import {
   change,
@@ -11,12 +11,25 @@ import {
   type Of,
   type Outcome,
 } from "./outcome.ts";
-import { choose, elsewhere, planBranch, resultBranch, sharedName } from "./place.ts";
+import { choose, elsewhere, planBranch, resultBranch, sharedName, systemsOf } from "./place.ts";
 
 /*
  * The coordinator starts the workers with `delegate_task` and tells the board what T3 answered. Nothing
  * else knows about claims, keys or receipts, apart from their place in a task's progress.
  */
+
+const minute = 60_000;
+/**
+ * When to look for a machine again: soon at first, and less often the longer it takes. Tasks that wait look
+ * in the same turn, and that is the one which T3 was asked for.
+ */
+function waitFrom({ look }: Board, { place }: Task, now: string): NonNullable<Place["waits"]> {
+  const since = place?.waits?.since ?? now;
+  const at = Date.parse(now);
+  const next = at + Math.min(30 * minute, Math.max(3 * minute, at - Date.parse(since)));
+  const coming = look ? Date.parse(look.at) : 0;
+  return { since, again: new Date(coming > at && coming < next ? coming : next).toISOString() };
+}
 
 /** Where the next attempt runs, or what the coordinator has to do before that can be said. */
 function placeFor(
@@ -24,24 +37,29 @@ function placeFor(
   task: Task,
   { machines, pushed, unshared }: Of<"dispatch">,
   thread: string,
-  here: string | undefined,
+  { here, now }: Call,
 ): { readonly place?: Place; readonly shared?: string } | string {
   if (!isPicky(task)) return {};
   if (!machines)
     return `${task.id} needs a machine. Call the T3 tool ending in machine_load, and dispatch again with its rows as machines, or with [] if there is no such tool.`;
-  if (!machines.length)
-    return { place: { reason: "The Machines plugin is not there, so no other machine was looked at." } };
-  const { machine, reason } = choose(board, task, machines, here);
-  if (!machine) return { place: { reason } };
+  const { machine, reason, waits, missing } = choose(board, task, machines, here);
+  if (waits) return { place: { reason, waits: waitFrom(board, task, now) } };
+  if (!machine) return { place: { reason, ...(missing && { missing }) } };
   const { environmentId, label } = machine;
-  if (unshared)
-    return { place: { reason: `${reason} ${label} cannot get the code: ${unshared}` } };
+  if (unshared) {
+    const why = `${label} cannot get the code: ${unshared}`;
+    const systems = systemsOf(board, machines);
+    // What only that machine can do does not run here instead.
+    return task.system && systems[here ?? ""] !== systems[environmentId]
+      ? { place: { reason: `${why} Give this project a remote that both can use, or change what this task needs.`, missing: true } }
+      : { place: { reason: `${reason} ${why}` } };
+  }
   const shared = sharedName(board, thread, pushed?.branch);
   const branch = planBranch(shared);
   if (pushed?.branch !== branch)
     return [
       `${task.id} goes to ${label} (${environmentId}). ${reason}`,
-      `If that machine has no project for this repository or not the model of ${task.owner}, dispatch again without its row.`,
+      `If that machine has no project for this repository or not the model of ${task.owner}, dispatch again with unfit on its row, saying why.`,
       `Otherwise run git push origin HEAD:refs/heads/${branch} and dispatch again with the same machines and pushed: {branch: "${branch}", commit}, where commit is the full git rev-parse HEAD.`,
       "If there is no shared remote or the push fails, say why in unshared instead.",
     ].join(" ");
@@ -60,7 +78,7 @@ function placeFor(
  * that it already started, so a turn cut short between the two loses nothing.
  */
 export function launch(board: Board, task: Task, action: Of<"dispatch">, call: Call): Outcome {
-  const { now, key, thread, here } = call;
+  const { now, key, thread } = call;
   const { progress } = task;
   if (progress.is === "starting" && progress.claim.threadId === thread) return keep(board);
   const reason = refusal(board, task, now);
@@ -69,19 +87,31 @@ export function launch(board: Board, task: Task, action: Of<"dispatch">, call: C
   if (board.coordinator?.stopped)
     return fail("The user stopped this plan. If they asked you to go on, send start first.");
   if (!key || !thread) return fail("Missing launch key.");
-  const chosen = placeFor(board, task, action, thread, here);
+  const chosen = placeFor(board, task, action, thread, call);
   if (typeof chosen === "string") return fail(chosen);
   const { place, shared } = chosen;
+  const systems = action.machines?.length && systemsOf(board, action.machines);
+  if (systems && JSON.stringify(systems) !== JSON.stringify(board.systems)) board = { ...board, systems };
+  // An answer about a missing machine has done its work.
+  const { asked: _, ...unasked } = task;
+  const own = place && lacksMachine(task) && task.place?.missing ? unasked : task;
+  if (place?.waits || place?.missing) {
+    const next = { ...own, place };
+    // Looking in vain again is no news.
+    return task.place?.reason === place.reason && place.waits
+      ? keep({ ...board, tasks: board.tasks.map((one) => (one.id === task.id ? next : one)) })
+      : changeTask(board, call, `${task.id} has not started. ${place.reason}`, next);
+  }
   if (place && !place.machine && isFullHere(board)) {
     const reason = `${place.reason} It waits for a free agent here.`;
-    return changeTask(board, call, `${task.id} waits. ${reason}`, { ...task, place: { reason } });
+    return changeTask(board, call, `${task.id} waits. ${reason}`, { ...own, place: { reason } });
   }
   const attempt = task.attempt + 1;
   const where = place?.machine ? ` on ${place.machine.label}` : "";
   const message = `Launched attempt ${attempt} of ${task.id}${where}.${place ? ` ${place.reason}` : ""}`;
   const next = { ...without(board, "planning"), ...(shared && { shared }) };
   return changeTask(next, call, message, {
-    ...task,
+    ...own,
     ...(place && { place }),
     attempt,
     progress: { is: "starting", claim: { threadId: thread, key } },
@@ -133,6 +163,8 @@ export function link(board: Board, task: Task, action: Of<"link">, call: Call): 
 
 export function scheduled(board: Board, action: Of<"scheduled">, call: Call): Outcome {
   const { at, receipt } = action;
+  if (at !== board.at && board.tasks.some(({ place }) => place?.waits?.again === at))
+    return keep({ ...board, look: { at, receipt } });
   if (at !== board.at) return fail(`The program is not scheduled for ${at}.`);
   if (receipt === board.scheduleReceipt) return keep(board);
   if (board.scheduleReceipt !== null)

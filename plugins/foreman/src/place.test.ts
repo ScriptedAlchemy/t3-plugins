@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@rstest/core";
+import { hear } from "./answers.ts";
 import { survey } from "./board.ts";
 import { requestFor, standing } from "./coordinator.ts";
 import { board16, fixed } from "./examples.ts";
@@ -39,10 +40,11 @@ describe("the machine for a task", () => {
   });
   it("is never an overloaded one or one that does not answer", () => {
     for (const verdict of ["overloaded", "unknown", "anything else"])
-      for (const needs of [heavy, mac])
-        expect(chosen(needs, machine("big", verdict, "darwin"), own("overloaded"))).toMatch(
-          /^here: .*No other machine can take it now\.$/,
-        );
+      for (const [needs, why] of [
+        [heavy, /^here: .*No other machine can take it now\.$/],
+        [mac, /^here: Waits for a free macOS machine\.$/],
+      ] as const)
+        expect(chosen(needs, machine("big", verdict, "darwin"), own("overloaded"))).toMatch(why);
   });
   it("is one with the system that it needs, and this one if it has it", () => {
     const studio = machine("studio", "busy", "darwin");
@@ -53,7 +55,9 @@ describe("the machine for a task", () => {
     expect(chosen({ ...mac, ...heavy }, machine("big", "free"), own("busy", "darwin"))).toMatch(
       /^here: The task is heavy.*No other machine/,
     );
-    expect(chosen({ system: "windows" }, studio, own("free"))).toMatch(/^here: The task needs Windows/);
+    expect(chosen({ system: "windows" }, studio, own("free"))).toMatch(
+      /^here: No Windows machine is linked\. Link one, or change what this task needs\.$/,
+    );
     // A machine that did not say what it is may not have it.
     expect(chosen(mac, { environmentId: "x", label: "x", verdict: "free" }, own("free"))).toMatch(
       /^here/,
@@ -86,7 +90,9 @@ describe("the machine for a task", () => {
     const sent = as(lead, full, dispatchTo("h", [machine("studio", "free", "darwin"), own("busy")], pushed));
     expect(get(sent, "h").place?.machine?.label).toBe("studio");
     // Nobody has room: it waits, and nothing is offered again and again.
-    const waits = as(lead, full, dispatchTo("h", [own("busy")], {}));
+    const hard = as(lead, going, T.task("a"), T.task("b"), T.task("h", "one", [], heavy), T.complete);
+    const packed = as(lead, hard, ...T.launch("a"), ...T.launch("b"));
+    const waits = as(lead, packed, dispatchTo("h", [own("busy")], {}));
     expect(get(waits, "h")).toMatchObject({ attempt: 0, progress: { is: "todo" } });
     expect(get(waits, "h").place?.reason).toMatch(/It waits for a free agent here\.$/);
     expect(requestFor(waits, T.dispatch("h"))).toBeNull();
@@ -138,6 +144,130 @@ describe("a start that needs a machine", () => {
     expect(T.refusal(light, lead, T.dispatch("a"))).toBeUndefined();
     const running = as(lead, light, ...T.launch("a"));
     expect(T.refusal(running, lead, T.task("a", "one", [], heavy))).toMatch(/Only work that has not/);
+  });
+});
+
+describe("a task that needs a system", () => {
+  const full = [machine("studio", "overloaded", "darwin"), own("free")];
+  const room = [machine("studio", "free", "darwin"), own("free")];
+  const pushed = { pushed: { branch: "foreman/release-lead/plan", commit: T.sha } };
+  const offers = (board: Board, now = noon) => todo(board, now).map((item) => JSON.stringify(item));
+  const start = JSON.stringify({ do: "dispatch", taskId: "a", attempt: 0 });
+  const looked = (board: Board, minutes: number, rows: Machine[], more = {}) =>
+    T.at(after(minutes))(lead, board, dispatchTo("a", rows, more));
+
+  it("waits while the machines that have it are full, holds no agent and lets the rest go on", () => {
+    const waits = as(lead, needing(mac, {}), dispatchTo("a", full, {}));
+    const view = survey(waits, noon);
+    expect(get(waits, "a")).toMatchObject({ attempt: 0, progress: { is: "todo" } });
+    expect([view.state(get(waits, "a")), view.brief(get(waits, "a"))]).toEqual([
+      "todo",
+      "waits for a free macOS machine",
+    ]);
+    expect(view.busy).toEqual([]);
+    expect(offers(waits)).not.toContain(start);
+    // b starts, and so does the next stage's y. Only z needs a.
+    const on = as(lead, waits, ...T.finish("b"));
+    expect(ready(on, noon).map(({ id }) => id)).toContain("y");
+    expect(ready(on, noon).map(({ id }) => id)).not.toContain("z");
+    const phone = screenView({ screenId: "task", parameters: { task: "a" } }, waits, noon);
+    expect(JSON.stringify(phone)).toContain("Waits for a free macOS machine.");
+  });
+  it("asks T3 for one turn to look again, and starts when a machine has room", () => {
+    const waits = as(lead, needing(mac, {}), dispatchTo("a", full, {}));
+    const look = { do: "look-again", at: after(3) } as const;
+    expect(todo(waits, noon)).toContainEqual(look);
+    const asked = as(lead, waits, { type: "scheduled", at: look.at, receipt: "s1" });
+    expect(todo(asked, noon)).not.toContainEqual(look);
+    expect(offers(asked, after(2))).not.toContain(start);
+    expect(offers(asked, after(3))).toContain(start);
+    const going = looked(asked, 3, room, pushed);
+    expect(get(going, "a")).toMatchObject({ attempt: 1, place: { machine: { label: "studio" } } });
+    expect(get(going, "a").place).not.toHaveProperty("waits");
+  });
+  it("looks less often the longer it takes, and writes that down once", () => {
+    let board = as(lead, needing(mac, {}), dispatchTo("a", full, {}));
+    const { length } = board.history;
+    const gaps: number[] = [];
+    for (let minutes = 0; minutes < 200; ) {
+      const next = (Date.parse(get(board, "a").place!.waits!.again) - Date.parse(noon)) / 60_000;
+      gaps.push(next - minutes);
+      board = looked(board, next, full);
+      minutes = next;
+    }
+    expect(gaps.slice(0, 6)).toEqual([3, 3, 6, 12, 24, 30]);
+    expect(Math.max(...gaps)).toBe(30);
+    expect(board.history).toHaveLength(length);
+  });
+  it("looks in one turn for all that wait, and at once when a worker ends", () => {
+    const both = as(lead, needing(mac), dispatchTo("a", full, {}));
+    const asked = as(lead, both, { type: "scheduled", at: after(3), receipt: "s1" });
+    const two = T.at(after(1))(lead, asked, dispatchTo("b", full, {}));
+    expect(get(two, "b").place?.waits?.again).toBe(after(3));
+    const other = T.at(after(1))(lead, two, T.task("x"), T.complete, ...T.launch("x"), T.report("x"));
+    expect(offers(other, after(1))).toContain(start);
+  });
+  it("asks for a turn of its own after the plan moved to another thread", () => {
+    const waits = as(lead, needing(mac, {}), dispatchTo("a", full, {}));
+    const asked = as(lead, waits, { type: "scheduled", at: after(3), receipt: "s1" });
+    expect(todo(as(undefined, T.ended(asked), T.go("next")), noon)).toContainEqual({
+      ...{ do: "look-again", at: after(3) },
+    });
+  });
+  it("knows a machine that fell silent by what it said before", () => {
+    const silent = { environmentId: "studio", label: "studio", verdict: "unknown" };
+    const known = as(lead, needing(mac, {}), dispatchTo("a", full, {}));
+    expect(get(looked(known, 3, [own("free"), silent]), "a").place?.waits).toBeDefined();
+    const never = as(lead, needing(mac, {}), dispatchTo("a", [own("free"), silent], {}));
+    expect(get(never, "a").place?.reason).toMatch(/studio did not answer, so its system is not known/);
+  });
+
+  const none = "No macOS machine is linked. Link one, or change what this task needs.";
+  it("needs the person when no machine has it, and the rest goes on", () => {
+    const lost = as(lead, needing(mac, {}), dispatchTo("a", [own("free")], {}));
+    expect(todo(lost, noon)).toContainEqual({ do: "ask", taskId: "a", attempt: 0, question: none });
+    expect(T.refusal(lost, lead, dispatchTo("a", room, pushed))).toMatch(/waits for the user/);
+    const asked = as(lead, lost, T.ask("a", none));
+    expect(survey(asked, noon).state(get(asked, "a"))).toBe("asks");
+    expect(ready(as(lead, asked, ...T.finish("b")), noon).map(({ id }) => id)).toEqual(["y"]);
+    // They linked one. The worker reads nothing of this.
+    const back = as(lead, asked, T.answered("a", "Look again"));
+    expect(todo(back, noon)).toContainEqual({ do: "act", taskId: "a", attempt: 0 });
+    const sent = as(lead, back, dispatchTo("a", room, pushed));
+    expect(get(sent, "a").place?.machine?.label).toBe("studio");
+    expect(requestFor(sent, T.dispatch("a"))!.args.task).not.toContain("Look again");
+    // Still none: it asks again.
+    expect(todo(as(lead, back, dispatchTo("a", [own("free")], {})), noon)).toContainEqual({
+      ...{ do: "ask", taskId: "a", attempt: 0, question: none },
+    });
+    // They chose another way, or closed the question.
+    const changed = as(lead, back, T.task("a"), T.complete);
+    expect(get(changed, "a")).not.toHaveProperty("asked");
+    expect(offers(changed)).toContain(start);
+    const closed = hear(asked, lead, new Map([["q-a", { is: "dismissed", byPerson: true }]]), noon)!;
+    expect(todo(closed, noon)).toContainEqual({ do: "act", taskId: "a", attempt: 0 });
+  });
+  it("needs the person without the plugin, without a shared remote, and when its machine cannot do it", () => {
+    const reason = (rows: Machine[], more = {}) =>
+      get(as(lead, needing(mac, {}), dispatchTo("a", rows, more)), "a").place;
+    expect(reason([])).toMatchObject({ missing: true, reason: expect.stringMatching(/plugin is not installed/) });
+    expect(reason(room, { unshared: "There is no remote." })).toMatchObject({
+      ...{ missing: true, reason: expect.stringMatching(/^studio cannot get the code: There is no remote\./) },
+    });
+    const unfit = { ...machine("studio", "free", "darwin"), unfit: "It has no project for this" };
+    expect(reason([unfit, own("free")])).toMatchObject({
+      ...{ missing: true, reason: expect.stringMatching(/^studio cannot do this task: It has no project for this\. Fix/) },
+    });
+  });
+  it("never starts on another system, whatever the machines say", () => {
+    for (const verdict of ["free", "busy", "overloaded", "unknown"])
+      for (const os of ["linux", "win32", "darwin"])
+        for (const mine of ["linux", "darwin"]) {
+          const rows = [machine("big", verdict, os), own("free", mine)];
+          const a = get(as(lead, needing({ ...mac, ...heavy }, {}), dispatchTo("a", rows, pushed)), "a");
+          const on = a.progress.is === "todo" ? undefined : a.place?.machine ? os : mine;
+          expect([undefined, "darwin"], `${verdict} ${os} ${mine}`).toContain(on);
+        }
   });
 });
 

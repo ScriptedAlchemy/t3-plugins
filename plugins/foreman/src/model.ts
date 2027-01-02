@@ -35,6 +35,8 @@ const Machine = S.Struct({
   /** Only "free" and "busy" machines get work. */
   verdict: S.String.check(S.isMaxLength(64)),
   os: S.optionalKey(S.String.check(S.isMaxLength(300))),
+  /** Why it cannot do this task, such as a missing model or project. */
+  unfit: S.optionalKey(line),
 });
 export type Machine = typeof Machine.Type;
 const commit = S.String.check(S.isPattern(/^([0-9a-f]{40}|[0-9a-f]{64})$/));
@@ -42,7 +44,7 @@ const commit = S.String.check(S.isPattern(/^([0-9a-f]{40}|[0-9a-f]{64})$/));
 const pushed = S.Struct({ branch: line, commit });
 /**
  * Where the worker of the current attempt runs, and why. Tasks that need nothing special have none. On a task
- * that has not started, it says that no machine could take it and that it waits for an agent here.
+ * that has not started, it says why it could not: it waits for an agent here, for a machine or for the person.
  */
 const Place = S.Struct({
   reason: text,
@@ -56,6 +58,10 @@ const Place = S.Struct({
       branch: line,
     }),
   ),
+  /** A machine with the system that it needs has no room. Since when it waits, and when to look again. */
+  waits: S.optionalKey(S.Struct({ since: name, again: name })),
+  /** No machine with that system can do it. Only the person can change that. */
+  missing: S.optionalKey(S.Literal(true)),
 });
 export type Place = typeof Place.Type;
 
@@ -171,6 +177,10 @@ export const Board = S.Struct({
   planning: S.optionalKey(S.Literal(true)),
   /** How the names of this plan's branches on the shared remote start, once it has any. */
   shared: S.optionalKey(line),
+  /** The system of each machine that ever said so. One that is silent or full is still known by it. */
+  systems: S.optionalKey(S.Record(S.String, S.String)),
+  /** The next turn that T3 was asked for, to look for a machine again. */
+  look: S.optionalKey(S.Struct({ at: name, receipt })),
   /** The last attempt of each dropped task that had one. A new task with its name counts on from there. */
   dropped: S.optionalKey(S.Record(S.String, count)),
   /** The person decides on every result. */
@@ -249,5 +259,7 @@ export const Todo = S.Union([
   /** The person's answer counts only to this very question. */
   S.Struct({ do: S.Literal("ask"), taskId: id, attempt: count, question: text }),
   S.Struct({ do: S.Literals(["complete-plan", "schedule"]) }),
+  /** A task waits for a machine, and nothing else may give the thread a turn by then. */
+  S.Struct({ do: S.Literal("look-again"), at: name }),
 ]);
 export type Todo = typeof Todo.Type;

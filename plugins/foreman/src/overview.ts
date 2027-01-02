@@ -1,4 +1,5 @@
 import type { Survey } from "./board.ts";
+import { lacksMachine } from "./lists.ts";
 import type { Task } from "./model.ts";
 
 /** What one agent does now, or what it does next. */
@@ -18,7 +19,7 @@ export function slots(view: Survey): readonly Slot[] {
     .sort((a, b) => Number(ended(a)) - Number(ended(b)))
     .map((task): Slot => ({ is: ended(task) ? "ended" : "working", task }));
   const answers = questions.filter(
-    (task) => task.progress.is === "todo" && !view.waits(task).length,
+    (task) => task.progress.is === "todo" && !view.waits(task).length && !lacksMachine(task),
   );
   // The person may allow fewer agents than are at work.
   const free = Math.max(0, view.most - used.length);
@@ -46,7 +47,7 @@ export function upNext(view: Survey): readonly Coming[] {
   const running = new Set([...busy, ...results(view)]);
   return board.tasks
     .filter((task) => task.progress.is === "todo" && view.state(task) === "todo")
-    .filter((task) => !next.includes(task))
+    .filter((task) => !next.includes(task) && !lacksMachine(task))
     .map((task) => ({ task, waits: view.waits(task) }))
     .filter(({ task, waits }) =>
       // Work that the person has to allow first does not start when an agent is free.

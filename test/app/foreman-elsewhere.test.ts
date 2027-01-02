@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { api, git } from "./foreman-board.ts";
 import { names, parts, type Script } from "./foreman-journey-agent.ts";
-import { make, planner } from "./foreman-plan.ts";
+import { answer, make, planner, waiting } from "./foreman-plan.ts";
 import { start } from "./host.ts";
 
 /*
@@ -78,14 +78,19 @@ async function beginOnBoth(name: string, seen: { here: object; there: object }, 
       seen: { [ids.here]: seen.here, [ids.there]: seen.there },
     },
   };
-  await writeFile(join(thread.workspaceRoot, ".git", names.script), JSON.stringify(script));
+  const write = (more: Script) =>
+    writeFile(join(thread.workspaceRoot, ".git", names.script), JSON.stringify({ ...script, ...more }));
+  await write({});
+  /** From now on the coordinator sees the other machine like this. */
+  const turnsInto = (there: object) =>
+    write({ machines: { ...script.machines!, seen: { [ids.here]: seen.here, [ids.there]: there } } });
   await writeFile(join(other.workspaceRoot, ".git", names.script), "{}");
   const branches = async () =>
     (await git(thread, "ls-remote", "--heads", "origin"))
       .split("\n")
       .map((line) => line.replace(/^.*refs\/heads\//, ""))
       .toSorted();
-  return { ...plan, other, ids, branches };
+  return { ...plan, other, ids, branches, turnsInto };
 }
 const heavy = { heavy: true };
 const busy = { here: { verdict: "busy" }, there: { verdict: "free" } };
@@ -169,6 +174,45 @@ test.concurrent("a full machine keeps no task from one with room", async () => {
   await writeFile(release, "");
   const three = (await plan.done())[2]!;
   expect(three.place!.machine!.environmentId).toBe(plan.ids.there);
+});
+
+const onlyMac = { system: "macos" };
+const mac = (verdict: string) => ({ verdict, os: "darwin" });
+test.concurrent("a task waits for a machine with its system, and starts when that one has room", async () => {
+  const seen = { here: { verdict: "free", os: "linux" }, there: mac("overloaded") };
+  const plan = await beginOnBoth("waits", seen, make("T1", {}, [], onlyMac), make("T2"), make("T3", {}, ["T1"]));
+  await plan.say("go");
+  await plan.done("T2");
+  const first = async () => (await plan.tasks())[0]!;
+  expect(await first()).toMatchObject({ attempt: 0, progress: { is: "todo" } });
+  expect((await first()).place!.reason).toBe("Waits for a free macOS machine.");
+  const view = JSON.stringify(await (await api(plan.thread)).show("task", { task: "T1" }));
+  expect(view).toContain("waits for a free macOS machine");
+  // Nothing runs, and nobody is asked. T3 itself gives the thread its next turn, three minutes after the last look.
+  await expect.poll(async () => (await plan.runs()).at(-1)?.status, { timeout: 30_000 }).toBe("completed");
+  expect(await waiting(plan.thread)).toBeNull();
+  const turns = (await plan.runs()).length;
+  await plan.turnsInto(mac("free"));
+  await expect
+    .poll(async () => (await first()).progress.is, { timeout: 240_000, interval: 2_000 })
+    .not.toBe("todo");
+  expect((await plan.runs()).length).toBe(turns + 1);
+  const [one] = await plan.done();
+  expect(one).toMatchObject({ attempt: 1, place: { machine: { environmentId: plan.ids.there } } });
+}, 420_000);
+
+test.concurrent("a task whose system no machine has asks the person, and the rest goes on", async () => {
+  const seen = { here: { verdict: "free", os: "linux" }, there: { verdict: "free", os: "linux" } };
+  const plan = await beginOnBoth("missing", seen, make("T1", {}, [], onlyMac), make("T2"));
+  await plan.say("go");
+  await plan.done("T2");
+  await expect.poll(() => waiting(plan.thread), { timeout: 30_000 }).toMatchObject({ kind: "user_input" });
+  const [one] = await plan.tasks();
+  expect(one).toMatchObject({ attempt: 0, progress: { is: "todo" } });
+  expect(one!.place!.reason).toBe("No macOS machine is linked. Link one, or change what this task needs.");
+  await plan.turnsInto(mac("free"));
+  await answer(plan.thread, "Look again");
+  expect((await plan.done())[0]!.place!.machine!.environmentId).toBe(plan.ids.there);
 });
 
 // This one ends the other server, so it runs alone, after the others.

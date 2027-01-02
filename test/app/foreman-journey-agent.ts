@@ -159,6 +159,26 @@ function slipsAfter(step: string, { slip }: Script) {
   return slip.how;
 }
 
+/** Starts a task and links its worker, unless no machine can take it now. */
+async function dispatched(agent: Agent, task: { id: string }, script: Script) {
+  const { call, edit } = agent;
+  const taskId = task.id;
+  const reply = await dispatch(agent, task, script);
+  const { request } = reply;
+  // No machine has room, so it waits.
+  if (!request) return reply;
+  await call("orchestrator_capabilities", {});
+  const child = await call(request.tool, {
+    ...request.args,
+    target: { ...request.args.target, providerInstanceId: request.owner, model: "default" },
+  });
+  // T3 has started the worker, and the board does not know it yet.
+  slipsAfter(`delegate ${taskId}`, script);
+  const started = { taskId, attempt: request.attempt, receipt: child.taskId };
+  const { threadId, environmentId } = child.remoteChild ?? { threadId: child.childThreadId };
+  return edit({ type: "link", ...started, threadId, environmentId });
+}
+
 /** Does one thing that `todo` asks for, the way the guide says, and returns what is left. */
 async function step(agent: Agent, item: Step, script: Script) {
   const { board, call, edit, ask } = agent;
@@ -171,20 +191,7 @@ async function step(agent: Agent, item: Step, script: Script) {
         writeFileSync(join(shared(), "asked"), "");
         return ask(taskId!, name, ["Foreman", "Overseer"]);
       }
-      const reply = await dispatch(agent, task, script);
-      const { request } = reply;
-      // No machine has room, so it waits.
-      if (!request) return reply;
-      await call("orchestrator_capabilities", {});
-      const child = await call(request.tool, {
-        ...request.args,
-        target: { ...request.args.target, providerInstanceId: request.owner, model: "default" },
-      });
-      // T3 has started the worker, and the board does not know it yet.
-      slipsAfter(`delegate ${taskId}`, script);
-      const started = { taskId, attempt: request.attempt, receipt: child.taskId };
-      const { threadId, environmentId } = child.remoteChild ?? { threadId: child.childThreadId };
-      return edit({ type: "link", ...started, threadId, environmentId });
+      return dispatched(agent, task, script);
     }
     case "report": {
       const { receipt, threadId } = task.progress;
@@ -227,9 +234,21 @@ async function step(agent: Agent, item: Step, script: Script) {
       if (away) git("push", "-q", "origin", "--delete", away.branch);
       return done;
     }
+    case "look-again": {
+      const { scheduledTaskId: receipt } = await call("schedule_task", {
+        clientRequestId: `foreman-look-${item.at}`,
+        schedule: { type: "once", runAt: item.at },
+        bindToCurrentThread: true,
+        prompt: "Look for a machine again. Read the Foreman board and go on.",
+      });
+      return edit({ type: "scheduled", at: item.at, receipt });
+    }
     case "ask":
+      if (task.place?.missing)
+        return ask(taskId!, item.question!, ["Look again", "Leave it out"], `machine-${(await board()).revision}`);
       return ask(taskId!, item.question!, ["Allow", "Do not allow"]);
     case "act":
+      if (task.asked.choice.includes("Look again")) return dispatched(agent, task, script);
       return edit({ type: "drop", taskId, reason: "The user said no." });
     default:
       throw new Error(`Unexpected step ${what}`);

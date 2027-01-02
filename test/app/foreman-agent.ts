@@ -9,7 +9,7 @@ export type StdioServer = {
   args: string[];
   env: { name: string; value: string }[];
 };
-export type Step = { do: string; taskId?: string; attempt?: number; question?: string };
+export type Step = { do: string; at?: string; taskId?: string; attempt?: number; question?: string };
 type Reply = {
   revision: number;
   todo: Step[];
@@ -73,9 +73,9 @@ export async function openBridge(servers: StdioServer[]) {
 export async function connect(servers: StdioServer[]) {
   const { request, call, close } = await openBridge(servers);
   /** Asks the person in T3 without waiting, and writes down what was asked. */
-  async function ask(taskId: string, question: string, labels: readonly string[]) {
+  async function ask(taskId: string, question: string, labels: readonly string[], once = question) {
     const options = labels.map((label) => ({ label, description: `${label}.` }));
-    const clientRequestId = `${taskId}-${question}`.slice(0, 100);
+    const clientRequestId = `${taskId}-${once}`.slice(0, 100);
     const { requestId } = await call("ask_user", {
       clientRequestId,
       questions: [{ header: "Question", question, options }],

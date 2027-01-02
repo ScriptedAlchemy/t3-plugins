@@ -77,12 +77,14 @@ If T3 Code is [linked](https://github.com/ScriptedAlchemy/t3code/blob/main/docs/
 
 - **Here** is the default, and everything that needs nothing special runs here.
 - **Elsewhere** only if this machine has not got the system, or the task is heavy, this machine is busy and another one has more room. A machine that is overloaded or does not answer never gets work.
-- The [Machines](../machines/README.md) plugin says how busy each one is. Without it, or when no machine has room, the task runs here.
+- **A system is a must.** If the machines that have it have no room, the task waits and its card says so. Foreman looks again after three minutes, then less often, up to every half hour, and whenever one of its workers ends. Each look is a short turn of the thread. If no linked machine has the system, or none that can do the task, Foreman asks you. Everything that does not need that task goes on.
+- **Heavy is a wish.** If no machine has more room, the task runs here.
+- The [Machines](../machines/README.md) plugin says how busy each one is and which system it has. Without it, heavy tasks run here, and Foreman asks you about tasks that need a system.
 - The number of agents that you allow counts for this machine. Each other one takes at most two more, also when no agent is free here.
 
 The card names the machine behind the agent, and **Machine** in the details says why the task went there or stayed. **Open thread** opens its thread beside the chat that runs the plan. On a phone, or if your T3 Code cannot do that yet, the details say on which machine to open it.
 
-The worker gets the code through the repository's shared remote, `origin`. Foreman pushes your last commit to a branch of the plan, `foreman/<plan>/plan`, and only when a task goes elsewhere. The worker pushes its commits to `foreman/<plan>/<task>-<attempt>`. They are fetched and checked here like any other result. Nothing is forced, and no branch of yours is pushed. If you have workflows that run on every push, these branches start them too. Branches of accepted work are deleted at the end. Without a shared remote, everything runs here.
+The worker gets the code through the repository's shared remote, `origin`. Foreman pushes your last commit to a branch of the plan, `foreman/<plan>/plan`, and only when a task goes elsewhere. The worker pushes its commits to `foreman/<plan>/<task>-<attempt>`. They are fetched and checked here like any other result. Nothing is forced, and no branch of yours is pushed. If you have workflows that run on every push, these branches start them too. Branches of accepted work are deleted at the end. Without a shared remote, everything runs here, except what needs another system: about that, Foreman asks you.
 
 If a machine stops answering or its link expires, its work counts as lost and is done again, here or on another machine. The thread that runs the plan looks for that in each of its turns. If nothing else gives it one, T3 Code wakes it once the machine has been silent for five minutes. An older T3 Code does not do that: there, **a plan with nothing else running waits until the machine is back**, or until you write to the thread.
 

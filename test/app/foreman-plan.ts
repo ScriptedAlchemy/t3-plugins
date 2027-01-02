@@ -1,10 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { api, firstCommit, say, stage } from "./foreman-board.ts";
 import { names, type Orders, type Script } from "./foreman-journey-agent.ts";
-import type { start } from "./host.ts";
-import { rpc } from "./rpc.ts";
+import type { start, Thread } from "./host.ts";
+import { firstEvent, rpc } from "./rpc.ts";
 
 /** What the journeys share: a project whose chat runs a plan, and a way to wait for its end. */
 
@@ -13,6 +14,22 @@ export const make = (id: string, orders: Partial<Orders> = {}, needs: string[] =
   brief: `Orders: ${JSON.stringify({ file: `${id}.txt`, ...orders })}`,
   ...more,
 });
+
+/** What the thread list, the phone's list and push say that a chat waits for. */
+export async function waiting(thread: Thread) {
+  const list = await firstEvent(thread, "orchestration.subscribeShell", {}, "snapshot");
+  const row = list.threads.find(({ id }: { id: string }) => id === thread.scope.threadId);
+  return row.pendingRuntimeRequest;
+}
+/** Answers it there, as a signed-in person, with no panel open. */
+export async function answer(thread: Thread, choice: string) {
+  const { threadId } = thread.scope;
+  const { id: requestId } = await waiting(thread);
+  await rpc(thread, "orchestration.dispatchCommand", {
+    ...{ type: "runtime-request.respond", commandId: randomUUID(), threadId, requestId },
+    answers: { "0": choice },
+  });
+}
 
 type Progress = { is: string; threadId?: string; evidence?: string };
 export type Task = { id: string; attempt: number; allowed?: string; progress: Progress; place?: { reason: string; machine?: { environmentId: string; label: string; branch: string } } };

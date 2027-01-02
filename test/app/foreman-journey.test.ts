@@ -1,11 +1,10 @@
 import { afterAll, beforeAll, expect, test } from "@rstest/core";
-import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { attempt, git } from "./foreman-board.ts";
 import { name as nameIt, parts, said, type Script } from "./foreman-journey-agent.ts";
-import { make, planner } from "./foreman-plan.ts";
-import { start, type Thread } from "./host.ts";
-import { firstEvent, rpc } from "./rpc.ts";
+import { answer, make, planner, waiting } from "./foreman-plan.ts";
+import { start } from "./host.ts";
+import { firstEvent } from "./rpc.ts";
 
 /*
  * What "a plan runs by itself" means, one check at a time. The agents are fixtures that do what the guide
@@ -24,22 +23,6 @@ const begin = planner(() => app);
 
 const isForemanWake = (message: string) =>
   message.startsWith('[T3 message source: plugin "t3/foreman"]');
-
-/** What the thread list, the phone's list and push say that a chat waits for. */
-async function waiting(thread: Thread) {
-  const list = await firstEvent(thread, "orchestration.subscribeShell", {}, "snapshot");
-  const row = list.threads.find(({ id }: { id: string }) => id === thread.scope.threadId);
-  return row.pendingRuntimeRequest;
-}
-/** Answers it there, as a signed-in person, with no panel open. */
-async function answer(thread: Thread, choice: string) {
-  const { threadId } = thread.scope;
-  const { id: requestId } = await waiting(thread);
-  await rpc(thread, "orchestration.dispatchCommand", {
-    ...{ type: "runtime-request.respond", commandId: randomUUID(), threadId, requestId },
-    answers: { "0": choice },
-  });
-}
 
 // 1. Between go and done, the person does nothing.
 test.concurrent(

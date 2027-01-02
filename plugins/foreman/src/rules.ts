@@ -110,7 +110,8 @@ function defineTask(board: Board, { type: _, ...fields }: Of<"task">, call: Call
   const { readOnly: _r, system: _s, heavy: _h, place: _p, allowed, asked, ...kept } = old;
   // Permission covers what the person read, not what the task says now. After a no, the changed task asks anew.
   const same = fields.outside === undefined || fields.outside === old.outside;
-  const stale = asked && (isOfficial(old, asked.text) ? !same || asked.choice : false);
+  const stale =
+    asked && (isOfficial(old, asked.text) ? !same || asked.choice : old.place?.missing === true);
   const next = {
     ...kept,
     ...(same && allowed && { allowed }),
@@ -245,8 +246,11 @@ function start(board: Board, action: Of<"start">, call: Call): Outcome {
   if (call.thread && planning) return fail("Say that the plan is complete first.");
   if (coordinator?.threadId !== threadId && worksFor(board, threadId))
     return fail("That thread did work for this plan, so it cannot judge the results.");
+  // T3 gives the turns that the other thread asked for to that one.
+  const { look: _, ...rest } = board;
+  const moved = coordinator && coordinator.threadId !== threadId ? rest : board;
   // Whatever its last run is doing, the person wants it to go on from here.
-  return change(board, call, `The user said go in ${threadId}.`, {
+  return change(moved, call, `The user said go in ${threadId}.`, {
     ...(!planning && { going: true as const }),
     coordinator: { threadId, idle: 0, ended: call.now },
   });
@@ -371,11 +375,12 @@ function carryOut(board: Board, action: Action, call: Call): Outcome {
 
 const workers = ({ tasks }: Board) => tasks.filter(isBusy).length;
 /** A worker ended, so another machine may have room for what found none before. */
-function retry(before: Board, board: Board): Board {
+function retry(before: Board, board: Board, now: string): Board {
   if (workers(board) >= workers(before)) return board;
   const tasks = board.tasks.map((task): Task => {
     const { place, ...rest } = task;
-    return place && task.progress.is === "todo" ? rest : task;
+    if (!place || place.missing || task.progress.is !== "todo") return task;
+    return place.waits ? { ...rest, place: { ...place, waits: { ...place.waits, again: now } } } : rest;
   });
   return { ...board, tasks };
 }
@@ -399,7 +404,7 @@ export function decide(
   if (refused) return fail(refused);
   const outcome = carryOut(board, action, call);
   if (!outcome.ok) return outcome;
-  let next = retry(board, outcome.board);
+  let next = retry(board, outcome.board, now);
   // Whatever the thread changes shows that it is at work. To repeat something changes nothing. The person's
   // Stop holds until the thread says that they want it to go on.
   if (thread && next !== board) {
