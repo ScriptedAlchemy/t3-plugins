@@ -80,7 +80,7 @@ If T3 Code is [linked](https://github.com/ScriptedAlchemy/t3code/blob/main/docs/
 - The [Machines](../machines/README.md) plugin says how busy each one is. Without it, or when no machine has room, the task runs here.
 - The number of agents that you allow counts for this machine. Each other one takes at most two more, also when no agent is free here.
 
-The card names the machine behind the agent, and **Machine** in the details says why the task went there or stayed. T3 Code cannot open a thread of another machine beside a chat, so open it in T3 Code there.
+The card names the machine behind the agent, and **Machine** in the details says why the task went there or stayed. **Open thread** opens its thread beside the chat that runs the plan. On a phone, or if your T3 Code cannot do that yet, the details say on which machine to open it.
 
 The worker gets the code through the repository's shared remote, `origin`. Foreman pushes your last commit to a branch of the plan, `foreman/<plan>/plan`, and only when a task goes elsewhere. The worker pushes its commits to `foreman/<plan>/<task>-<attempt>`. They are fetched and checked here like any other result. Nothing is forced, and no branch of yours is pushed. If you have workflows that run on every push, these branches start them too. Branches of accepted work are deleted at the end. Without a shared remote, everything runs here.
 

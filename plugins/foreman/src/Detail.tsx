@@ -25,7 +25,12 @@ import { worksFor } from "./rules.ts";
 type Openable = Exclude<Artifact, { readonly kind: "commit" }>;
 /** What T3 can open from here. A page outside a thread can open only web links. */
 export type Target =
-  | { readonly kind: "thread"; readonly threadId: string }
+  | {
+      readonly kind: "thread";
+      readonly threadId: string;
+      /** The other machine that has the thread. */
+      readonly environmentId?: string | undefined;
+    }
   /** A question that T3 holds, with the controls to answer it. */
   | { readonly kind: "question"; readonly threadId: string; readonly requestId: string }
   | { readonly kind: "artifact"; readonly item: Openable; readonly threadId: string | undefined };
@@ -497,9 +502,10 @@ function ThreadLink({
   const threadId = "threadId" in progress ? progress.threadId : undefined;
   if (!threadId) return <span className={css.dim}>No thread yet</span>;
   const machine = elsewhere(task);
-  // T3 opens only threads of its own machine beside a chat.
-  if (machine) return <span className={css.dim}>Open it in T3 Code on {machine.label}</span>;
-  const target = { kind: "thread", threadId } as const;
+  const target = { kind: "thread", threadId, environmentId: machine?.environmentId } as const;
+  // T3 opens the thread of another machine only beside the chat that started it, and older ones never do.
+  if (machine && !opener?.can(target))
+    return <span className={css.dim}>Open it in T3 Code on {machine.label}</span>;
   return opener?.can(target) ? (
     <button type="button" className={css.link} onClick={() => opener.open(target)}>
       <Icon name="chat" />
