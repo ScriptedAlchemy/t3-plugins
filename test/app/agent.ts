@@ -1,7 +1,7 @@
-import { judgeOwnWork, runPlan, stageBoard, type StdioServer } from "./foreman-agent.ts";
+import { judgeOwnWork, openBridge, runPlan, stageBoard, type StdioServer } from "./foreman-agent.ts";
 import { journey, learn, parts, takeTurn } from "./foreman-journey-agent.ts";
 import { spawnSync } from "node:child_process";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 let servers: StdioServer[] = [];
 const send = (data: object) => console.log(JSON.stringify({ jsonrpc: "2.0", ...data }));
@@ -131,6 +131,16 @@ for await (const line of createInterface({ input: process.stdin })) {
     }
     // T3 expands the skill mention, so the agent gets a path to read instead of the whole text.
     const prompt: string = params.prompt.map((part: { text?: string }) => part.text ?? "").join("\n");
+    const threads = /check the machines (\[.*\])/.exec(prompt)?.[1];
+    if (threads) {
+      const agent = await openBridge(servers);
+      const started = Date.now();
+      const reply = await agent
+        .call("t3_p_t3__machines_machine_load", { input: { threads: JSON.parse(threads) } })
+        .catch((error) => ({ error: String(error) }));
+      agent.close();
+      writeFileSync("machines.json", JSON.stringify({ prompt, took: Date.now() - started, ...reply }));
+    }
     const script = parts(prompt)[1].includes("stage the board") ? undefined : journey();
     if (!script) learn();
     const turn = script && (await takeTurn(servers, prompt, script));

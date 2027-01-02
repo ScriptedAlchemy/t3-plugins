@@ -16,8 +16,11 @@ type Reply = {
   request: { tool: string; owner: string; attempt: number; args: object };
 };
 
+const write = "t3_p_t3__foreman_change";
+class BoardChanged extends Error {}
+
 /** An agent's own line to T3, with the credential T3 gave its thread. */
-export async function connect(servers: StdioServer[]) {
+export async function openBridge(servers: StdioServer[]) {
   const server = servers.find((entry) => entry.name === "t3-code");
   if (!server?.command) throw new Error("Missing T3 agent bridge");
   const bridge = spawn(server.command, server.args, {
@@ -43,8 +46,6 @@ export async function connect(servers: StdioServer[]) {
       return reply.result;
     }
   }
-  class BoardChanged extends Error {}
-  const write = "t3_p_t3__foreman_change";
   async function call(name: string, args: object) {
     const response = await request("tools/call", { name, arguments: args });
     if (response.isError) {
@@ -65,6 +66,12 @@ export async function connect(servers: StdioServer[]) {
     clientInfo: { name: "foreman-test", version: "1" },
   });
   send({ method: "notifications/initialized" });
+  return { request, call, close: () => bridge.kill() };
+}
+
+/** The line to T3, with Foreman's tools. */
+export async function connect(servers: StdioServer[]) {
+  const { request, call, close } = await openBridge(servers);
   /** Asks the person in T3 without waiting, and writes down what was asked. */
   async function ask(taskId: string, question: string, labels: readonly string[]) {
     const options = labels.map((label) => ({ label, description: `${label}.` }));
@@ -99,7 +106,7 @@ export async function connect(servers: StdioServer[]) {
     board,
     edit,
     ask,
-    close: () => bridge.kill(),
+    close,
   };
 }
 

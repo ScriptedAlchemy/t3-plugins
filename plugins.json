@@ -94,6 +94,12 @@
     "description": "Lets an agent see a Mac window you select and click in it. Installs Cua Driver on the Mac that runs T3 Code."
   },
   {
+    "slug": "machines",
+    "kind": "feature",
+    "title": "Machines",
+    "description": "Shows agents the load of this machine and every linked one, so heavy work goes where there is room."
+  },
+  {
     "slug": "tla-ts",
     "kind": "feature",
     "title": "TLA-ts",
