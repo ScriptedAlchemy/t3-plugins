@@ -84,7 +84,7 @@ The card names the machine behind the agent, and **Machine** in the details says
 
 The worker gets the code through the repository's shared remote, `origin`. Foreman pushes your last commit to a branch of the plan, `foreman/<plan>/plan`, and only when a task goes elsewhere. The worker pushes its commits to `foreman/<plan>/<task>-<attempt>`. They are fetched and checked here like any other result. Nothing is forced, and no branch of yours is pushed. If you have workflows that run on every push, these branches start them too. Branches of accepted work are deleted at the end. Without a shared remote, everything runs here.
 
-If a machine stops answering or its link expires, its work counts as lost and is done again, here or on another machine. Foreman finds out at the next turn of the thread that runs the plan. **If nothing else is running then, no turn comes until the machine is back**, because T3 Code does not report a machine that fell silent. Write to the thread to go on sooner.
+If a machine stops answering or its link expires, its work counts as lost and is done again, here or on another machine. The thread that runs the plan looks for that in each of its turns. If nothing else gives it one, T3 Code wakes it once the machine has been silent for five minutes. An older T3 Code does not do that: there, **a plan with nothing else running waits until the machine is back**, or until you write to the thread.
 
 T3 settles a worker's thread within about a minute after its result is in, so finished workers do not pile up in the thread list. They still open from the map. The thread that runs the plan stays open, and your own settings say when T3 settles it.
 
