@@ -1,21 +1,12 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
-import {
-  ago,
-  looks,
-  matches,
-  progress,
-  states,
-  tasksIn,
-  type State,
-  type Survey,
-} from "./board.ts";
+import { looks, matches, progress, states, tasksIn, type State, type Survey } from "./board.ts";
 import css from "./foreman.module.css";
 import { Icon } from "./icons.tsx";
 import type { Task, Wave } from "./model.ts";
 
 /** Phones show the map under three tabs, as T3's workflow runs do. */
-export type Scope = "needs" | "running" | "all";
+export type Scope = "asks" | "working" | "all";
 
 type MapProps = {
   readonly view: Survey;
@@ -30,8 +21,6 @@ type MapProps = {
 
 /** A stage with more tasks than this folds the ones nobody asked about. */
 const crowded = 6;
-const needsPerson = (state: State) => state === "result" || state === "unsure";
-const isWorking = (state: State) => state === "working" || state === "starting";
 
 function toggled(set: ReadonlySet<string>, key: string) {
   const next = new Set(set);
@@ -60,7 +49,11 @@ function Node(props: {
   const { task, view } = props;
   const state = view.state(task);
   const look = looks[state];
-  const age = isWorking(state) && task.since ? ` · ${ago(task.since, view.now)}` : "";
+  const asks = state === "asks";
+  const detail = view.detail(task);
+  // What a task waits for says more than that it waits.
+  const word = state === "todo" && detail ? "" : look.label;
+  const line = [view.who(task), !asks && word, !asks && detail].filter(Boolean).join(" · ");
   return (
     <button
       type="button"
@@ -76,16 +69,13 @@ function Node(props: {
         <Icon name={state} />
         <span>
           <b>{task.title}</b>
-          <small>
-            {task.owner}
-            {"why" in look ? "" : ` · ${look.label}${age}`}
-          </small>
+          {line && <small>{line.charAt(0).toUpperCase() + line.slice(1)}</small>}
         </span>
       </span>
-      {"why" in look && (
+      {asks && (
         <span className={css.warn}>
           <Icon name="alert" />
-          {look.label} · {look.why}
+          {look.label} · {detail}
         </span>
       )}
     </button>
@@ -163,7 +153,7 @@ function useWires(beside: boolean, selected: Task | undefined, tasks: readonly T
           const [a, b] = [box(start), box(end)];
           const bend = Math.max(a.right, b.right) + Math.min(20, 8 + Math.abs(b.y - a.y) / 10);
           const path = `M${a.right} ${a.y}C${bend} ${a.y} ${bend} ${b.y} ${b.right} ${b.y}`;
-          next[from.status === "accepted" ? "done" : "open"] += path;
+          next[from.progress.is === "done" ? "done" : "open"] += path;
           next.ends += `M${b.right} ${b.y}h0`;
         }
     setWires((old) =>
@@ -188,7 +178,8 @@ function useWires(beside: boolean, selected: Task | undefined, tasks: readonly T
 export function WorkMap(props: MapProps) {
   const { view, selected, onSelect, scope, query, beside, zoom } = props;
   const { board } = view;
-  const [openStages, setOpenStages] = useState<ReadonlySet<string>>(new Set());
+  /** Stages that the person opened or closed by hand. */
+  const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set());
   const [openStacks, setOpenStacks] = useState<ReadonlySet<string>>(new Set());
   const { root, wires } = useWires(beside, selected, board.tasks);
   const scroller = useRef<HTMLDivElement>(null);
@@ -214,16 +205,12 @@ export function WorkMap(props: MapProps) {
 
   const related = (task: Task) =>
     !!selected && (selected.needs.includes(task.id) || task.needs.includes(selected.id));
-  const pinned = (task: Task) => task.id === id || related(task) || needsPerson(view.state(task));
+  const pinned = (task: Task) => task.id === id || related(task) || view.state(task) === "asks";
   const searching = query.trim() !== "";
 
   function stage(wave: Wave) {
     const tasks = tasksIn(board, wave.id);
-    const whole =
-      !searching &&
-      (openStages.has(wave.id) ||
-        scope === "all" ||
-        (view.phase === "planned" && board.tasks.length <= 12));
+    const whole = !searching && (scope === "all") !== flipped.has(wave.id);
     const rows: Row[] = [];
     for (const state of states) {
       const members = tasks.filter((task) => view.state(task) === state);
@@ -232,7 +219,7 @@ export function WorkMap(props: MapProps) {
         const shown = (task: Task) =>
           searching
             ? matches(view, task, query)
-            : pinned(task) || (scope !== "needs" && isWorking(state));
+            : pinned(task) || (scope !== "asks" && state === "working");
         rows.push(...members.filter(shown).map(one));
         continue;
       }
@@ -247,8 +234,8 @@ export function WorkMap(props: MapProps) {
       rows.push({ kind: "stack", key, state, amount: rest.length, open });
       if (open) rows.push(...rest.map(one));
     }
-    const needs = tasks.filter((task) => needsPerson(view.state(task))).length;
-    const done = tasks.filter(({ status }) => status === "accepted").length;
+    const needs = tasks.filter((task) => view.state(task) === "asks").length;
+    const done = tasks.filter((task) => view.state(task) === "done").length;
     return (
       <section key={wave.id} className={css.stage} data-stage aria-label={wave.title}>
         <button
@@ -256,7 +243,7 @@ export function WorkMap(props: MapProps) {
           className={css.stageHead}
           data-stage-head
           aria-expanded={whole}
-          onClick={() => setOpenStages((set) => toggled(set, wave.id))}
+          onClick={() => setFlipped((set) => toggled(set, wave.id))}
         >
           <b>{wave.title}</b>
           <Icon name="chevron" />
@@ -278,7 +265,7 @@ export function WorkMap(props: MapProps) {
                 <div
                   key={row.task.id}
                   data-row
-                  data-needs={needsPerson(view.state(row.task)) || undefined}
+                  data-needs={view.state(row.task) === "asks" || undefined}
                 >
                   <Node
                     task={row.task}
@@ -350,7 +337,7 @@ export function WorkList(props: Pick<MapProps, "view" | "selected" | "onSelect" 
             >
               {wave.title}
               <small>
-                {tasks.filter(({ status }) => status === "accepted").length} of {tasks.length} done
+                {tasks.filter((task) => view.state(task) === "done").length} of {tasks.length} done
               </small>
               <Icon name="chevron" />
             </button>
@@ -368,9 +355,12 @@ export function WorkList(props: Pick<MapProps, "view" | "selected" | "onSelect" 
                   >
                     <Icon name={state} />
                     <span>
-                      {task.title} <small>· {task.owner}</small>
+                      {task.title}
+                      {view.who(task) && <small> · {view.who(task)}</small>}
                     </span>
-                    <small>{looks[state].label}</small>
+                    <small>
+                      {[looks[state].label, view.detail(task)].filter(Boolean).join(" · ")}
+                    </small>
                   </button>
                 );
               })}

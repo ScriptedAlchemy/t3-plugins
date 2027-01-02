@@ -1,27 +1,24 @@
-import { useId, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import {
-  acceptEffect,
   ago,
-  blockers,
   clock,
   count,
+  decidedBy,
   dependents,
   findWave,
-  list,
   looks,
   madeBy,
-  receiptFor,
-  sentBack,
-  verdict,
-  waitingReason,
-  type Receipt,
+  stopReason,
   type Survey,
 } from "./board.ts";
+import { cardFor, redoCard } from "./choices.ts";
 import { runTitle } from "./coordinator.ts";
+import { Decide } from "./Decide.tsx";
 import css from "./foreman.module.css";
 import { Icon, type IconName } from "./icons.tsx";
-import type { Action, Artifact, Task } from "./model.ts";
+import type { Artifact, Task } from "./model.ts";
+import type { Going } from "./run.ts";
 
 /** What T3 can open from here. A page outside a thread can open only web links. */
 export type Target =
@@ -31,90 +28,101 @@ export interface Opener {
   readonly can: (target: Target) => boolean;
   readonly open: (target: Target) => void;
 }
-export type Send = (action: Action) => Promise<boolean>;
 
-interface Shared {
+/** Where this map stands towards the plan. Only the thread that runs it can be sent on from here. */
+export type Place = "runs" | "free" | "other" | "worker" | "nowhere";
+
+export interface Shared {
   readonly view: Survey;
   readonly opener: Opener | undefined;
   readonly busy: boolean;
-  readonly send: Send;
+  readonly going: Going;
+  readonly place: Place;
+  /** The chat the map sits beside. */
+  readonly threadId: string | undefined;
   readonly onSelect: (id: string) => void;
-  readonly inThread: boolean;
-  readonly run: Run | undefined;
 }
 
 const coarse = () => matchMedia("(pointer: coarse)").matches;
 
-/** Starts Foreman in this chat. `state` outlives the button, so a second view never sends twice. */
-export interface Run {
-  readonly state: "ready" | "sending" | "sent" | "busy" | "failed";
-  readonly start: () => void;
-}
-
-/** What the next run does, in words and on the button. Empty when it has nothing to do. */
-function nextRun(view: Survey) {
-  const { board, startable: starts, later } = view;
-  const lost = view.withState("unsure").map(({ owner }) => owner);
-  const wake = !board.paused && later !== null && !board.scheduleReceipt;
-  const work = [
-    lost.length > 0 && `check on ${list(lost)}`,
-    starts.length > 0 && `start ${list(starts.map(({ title }) => `“${title}”`))}`,
-    wake && "ask T3 to wake it at the start time",
-  ].filter((one) => one !== false);
-  const label =
-    view.phase === "planned" && starts.length
-      ? "Start the plan"
-      : work.length > 1
-        ? "Check and start"
-        : lost.length
-          ? `Check on ${list(lost)}`
-          : wake
-            ? "Set the wake-up"
-            : starts.length === 1
-              ? "Start it"
-              : `Start ${count(starts.length, "task")}`;
-  return { work: work.join(", then "), label };
-}
-
-const runNote = {
-  sending: "Sending…",
-  sent: "Foreman is working on it in this chat.",
-  busy: "This chat's agent is busy. Try again when it finishes.",
-  failed: "T3 did not send it.",
-} as const;
-
-/** One press where T3 lets a panel write in its chat. Elsewhere, where to send the message. */
-function RunNext({
-  view,
-  run,
-  inThread,
-}: {
-  readonly view: Survey;
-  readonly run: Run | undefined;
-  readonly inThread: boolean;
-}) {
-  const { work, label } = nextRun(view);
-  if (!work) return null;
-  if (!run)
+/** The one press that gets a plan going, or going again. The first line says where that happens. */
+function Go(props: Shared & { readonly label: string; readonly primary?: boolean }) {
+  const { view, opener, busy, going, place, threadId, label } = props;
+  const runs = view.board.coordinator?.threadId;
+  const target = runs === undefined ? undefined : ({ kind: "thread", threadId: runs } as const);
+  const open = place !== "runs" && target && opener?.can(target) && (
+    <button type="button" className={css.button} onClick={() => opener.open(target)}>
+      Open that thread
+    </button>
+  );
+  if (going.waiting)
     return (
-      <p className={css.note}>
-        <b>Agents start from a thread.</b> {inThread ? "In this one" : "Open one in this project"},
-        choose <b>{runTitle}</b> from the {coarse() ? "+ menu" : "command palette"}. It will {work}.
-      </p>
+      <div className={css.foot}>
+        <p className={css.say} role="status">
+          <Icon name="clock" />
+          <span>Goes on when this chat is free.</span>
+        </p>
+      </div>
     );
-  const waiting = run.state === "sending" || run.state === "sent";
   return (
-    <div className={css.run}>
-      <p className={css.note} role="status">
-        {run.state === "ready" ? `Foreman will ${work}.` : runNote[run.state]}
-      </p>
-      <button type="button" className={css.button} disabled={waiting} onClick={run.start}>
-        <Icon name={waiting ? "working" : "play"} />
-        {label}
-      </button>
+    <div className={css.foot}>
+      {place === "other" && (
+        <p className={css.say}>
+          Another thread runs this plan. If you go on here, this one takes over.
+        </p>
+      )}
+      {place === "worker" && (
+        <p className={css.say}>This thread did work for the plan. Go on in the one that runs it.</p>
+      )}
+      {place === "nowhere" && (
+        <p className={css.say}>
+          Choose <b>{runTitle}</b> from the {coarse() ? "+ menu" : "command palette"} in{" "}
+          {runs ? "the thread that runs the plan" : "a thread of this project"}.
+        </p>
+      )}
+      <div className={css.confirm} data-start>
+        {(place === "runs" || place === "free" || place === "other") && (
+          <button
+            type="button"
+            className={css.button}
+            data-kind="primary"
+            disabled={busy}
+            onClick={() => void going.act({ type: "start", threadId: threadId! })}
+          >
+            <Icon name="play" />
+            {label}
+          </button>
+        )}
+        {open}
+      </div>
     </div>
   );
 }
+
+/** What follows by itself once the person has answered. */
+const then = ({ view, place }: Pick<Shared, "view" | "place">) => {
+  if (view.board.paused) return "New work starts after you resume.";
+  if (view.board.coordinator?.halted) return "Foreman stays stopped until you continue.";
+  return place === "runs"
+    ? "Foreman goes on by itself."
+    : "It is saved for the thread that runs the plan.";
+};
+
+export interface Receipt {
+  /** What the person did, such as "Accepted". */
+  readonly past: string;
+  readonly title: string;
+}
+/** What the last answer did. It names the past, so it stays true while the board moves on. */
+export const Sent = ({ receipt, going }: { readonly receipt: Receipt; readonly going: Going }) => (
+  <p className={css.receipt} role="status">
+    <Icon name="done" />
+    <span>
+      <b>{receipt.past}</b>: “{receipt.title}”.
+      {going.waiting && " Foreman goes on when this chat is free."}
+    </span>
+  </p>
+);
 
 const Fact = (props: {
   readonly icon: IconName;
@@ -172,7 +180,9 @@ function MadeLink(props: {
 }) {
   const { item, opener } = props;
   const { icon, label, hint } = artifactLook(item);
-  const target = { kind: "artifact", item, threadId: props.task.threadId } as const;
+  const { progress } = props.task;
+  const threadId = "threadId" in progress ? progress.threadId : undefined;
+  const target = { kind: "artifact", item, threadId } as const;
   const body = (
     <>
       <Icon name={icon} />
@@ -200,16 +210,20 @@ function ThreadLink({
   readonly task: Task;
   readonly opener: Opener | undefined;
 }) {
-  if (!task.receipt) return <span className={css.dim}>No thread yet</span>;
-  const target = task.threadId ? ({ kind: "thread", threadId: task.threadId } as const) : undefined;
-  return target && opener?.can(target) ? (
+  const { progress } = task;
+  const threadId = "threadId" in progress ? progress.threadId : undefined;
+  if (!threadId) return <span className={css.dim}>No thread yet</span>;
+  const target = { kind: "thread", threadId } as const;
+  return opener?.can(target) ? (
     <button type="button" className={css.link} onClick={() => opener.open(target)}>
       <Icon name="chat" />
-      <span>{task.owner}'s thread</span>
+      <span>Open thread</span>
     </button>
   ) : (
     <span className={css.dim}>
-      {opener ? "Open it from the chat that ran Foreman" : "Open Foreman beside a chat to read it"}
+      {opener
+        ? "Open it from the chat that runs the plan"
+        : "Open Foreman beside a chat to read it"}
     </span>
   );
 }
@@ -228,229 +242,147 @@ function Header(props: {
   );
 }
 
-const choices = [
-  { accept: true, label: "Accept" },
-  { accept: false, label: "Send back" },
-] as const;
-
-/** Nothing is chosen in advance, and nothing is sent before the second press. */
-function Answer(props: {
-  readonly view: Survey;
-  readonly task: Task;
-  readonly busy: boolean;
-  readonly send: Send;
-  readonly onSent: (receipt: Receipt) => void;
-}) {
-  const { view, task, busy } = props;
-  const [picked, setPicked] = useState<boolean>();
-  const [reason, setReason] = useState("");
-  const label = useId();
-  const missing = picked === false && !reason.trim();
-  const choice = choices.find(({ accept }) => accept === picked);
-
-  async function confirm() {
-    if (picked === undefined) return;
-    const receipt = receiptFor(view.board, task, picked);
-    if (await props.send(verdict(task, picked, reason))) props.onSent(receipt);
-  }
-  return (
-    <form
-      className={css.foot}
-      aria-label={`Answer ${task.owner}`}
-      onSubmit={(event) => {
-        event.preventDefault();
-        void confirm();
-      }}
-    >
-      <div className={css.cards}>
-        {choices.map(({ accept, label: name }) => (
-          <button
-            key={name}
-            type="button"
-            className={css.card}
-            aria-pressed={picked === accept}
-            disabled={busy}
-            onClick={() => setPicked(picked === accept ? undefined : accept)}
-          >
-            <b>{name}</b>
-            <small>
-              {accept
-                ? acceptEffect(view.board, task)
-                : `Needs a reason. ${task.owner} gets it with the next attempt.`}
-            </small>
-          </button>
-        ))}
-      </div>
-      {picked !== undefined && (
-        <textarea
-          rows={2}
-          maxLength={2048}
-          aria-labelledby={label}
-          placeholder={picked ? "Add a note, if you like" : "What has to change"}
-          value={reason}
-          disabled={busy}
-          onChange={(event) => setReason(event.target.value)}
-        />
-      )}
-      <div className={css.confirm} aria-live="polite">
-        <span id={label}>
-          {choice ? (
-            missing ? (
-              "Needs a reason."
-            ) : (
-              <>
-                {busy ? "Sending " : "Answer "}
-                <b>{choice.label}</b>
-                {busy ? "…" : "?"}
-              </>
-            )
-          ) : (
-            <span className={css.hint}>Nothing is sent until you confirm.</span>
-          )}
-        </span>
-        {choice && (
-          <>
-            <button
-              type="button"
-              className={css.button}
-              data-kind="quiet"
-              disabled={busy}
-              onClick={() => setPicked(undefined)}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className={css.button}
-              data-kind="primary"
-              disabled={busy || missing}
-            >
-              Confirm
-            </button>
-          </>
-        )}
-      </div>
-    </form>
-  );
-}
-
-const nextLabel = (task: Task) =>
-  task.status === "review" ? `${task.owner}'s result` : `${task.owner} may not have started`;
+const Words = ({ title, text }: { readonly title: string; readonly text: string | undefined }) =>
+  text ? (
+    <section aria-label={title}>
+      <h3>{title}</h3>
+      <p className={css.prose}>{text}</p>
+    </section>
+  ) : null;
 
 export function TaskDetail(
   props: Shared & {
     readonly task: Task;
-    readonly receipt: Receipt | undefined;
-    readonly onSent: (receipt: Receipt) => void;
+    /** A phone first shows a task under the map, then over it. Other screens have room for both. */
+    readonly size: "peek" | "full" | undefined;
+    readonly onSize: () => void;
+    readonly onSent: (past: string) => void;
     readonly onClose: () => void;
   },
 ) {
-  const { view, task, opener, receipt, onSelect } = props;
-  const { board, now, needs } = view;
-  const state = view.state(task);
-  const look = looks[state];
-  const place = needs.indexOf(task);
-  const next = needs[(place + 1) % Math.max(1, needs.length)];
+  const { view, task, opener, going, size, onSize, onSelect } = props;
+  const { board, now, questions } = view;
+  const [again, setAgain] = useState(false);
+  const { progress, decision, question } = task;
+  const card = cardFor(board, task);
+  const place = questions.indexOf(task);
+  const next = questions[(place + 1) % Math.max(1, questions.length)];
   const after = dependents(board, task.id);
   const before = board.tasks.filter(({ id }) => task.needs.includes(id));
-  const { earlier } = blockers(board, task);
-  const returned = sentBack(task);
-  const age = task.since ? ` · ${ago(task.since, now)}` : "";
-  const reported = task.status === "review" || task.status === "accepted";
-  const question =
-    state === "result"
-      ? `${task.owner} says this is finished. Accept it?`
-      : state === "unsure"
-        ? task.claim
-          ? `T3 never confirmed that ${task.owner} started, so the agent may or may not be working.`
-          : `A place is held for ${task.owner}, but nobody has started the agent.`
-        : undefined;
-  const line = { ...props, view };
+  const result = progress.is === "reported" || progress.is === "done" ? progress : undefined;
+  const done = progress.is === "done" ? decision : undefined;
+  const back = decision && !decision.accepted ? decision : undefined;
+  const answer = question?.answer;
+  const line = [looks[view.state(task)].label, view.detail(task)].filter(Boolean).join(" · ");
+  const peek = size === "peek";
   return (
     <>
       <div className={css.detailTop}>
-        {place >= 0 ? (
-          <>
-            <span>
-              <b>Needs you</b>
-              {needs.length > 1 && ` · ${place + 1} of ${needs.length}`}
-            </span>
-            {next && next !== task && (
-              <button
-                type="button"
-                className={css.button}
-                data-kind="quiet"
-                onClick={() => onSelect(next.id)}
-              >
-                Next
-                <Icon name="chevron" />
-              </button>
-            )}
-          </>
-        ) : (
-          <button type="button" className={css.button} data-kind="quiet" onClick={props.onClose}>
-            <Icon name={needs.length ? "back" : "close"} />
-            {needs.length ? `Needs you (${needs.length})` : "Close"}
+        {size === "full" && (
+          <button type="button" className={css.button} data-kind="quiet" onClick={onSize}>
+            <Icon name="back" />
+            Map
           </button>
+        )}
+        {card ? (
+          <span>
+            <b>Needs you</b>
+            {questions.length > 1 && ` · ${place + 1} of ${questions.length}`}
+          </span>
+        ) : (
+          size !== "full" && (
+            <button type="button" className={css.button} data-kind="quiet" onClick={props.onClose}>
+              <Icon name={view.needs ? "back" : "close"} />
+              {view.needs ? `Needs you (${view.needs})` : "Close"}
+            </button>
+          )
+        )}
+        {card && next && next !== task ? (
+          <button
+            type="button"
+            className={css.button}
+            data-kind="quiet"
+            onClick={() => onSelect(next.id)}
+          >
+            Next
+            <Icon name="chevron" />
+          </button>
+        ) : (
+          peek &&
+          !card && (
+            <button type="button" className={css.button} data-kind="quiet" onClick={onSize}>
+              Show more
+            </button>
+          )
         )}
       </div>
       <div className={css.detailBody}>
         <Header
           where={`${board.title} › ${findWave(board, task.waveId)?.title ?? ""}`}
-          title={task.title}
-          line={`${task.owner} · ${"why" in look ? look.why : look.label.toLowerCase()}${age}`}
+          title={card?.title ?? task.title}
+          line={
+            card ? (
+              `About “${task.title}”`
+            ) : (
+              <>
+                {line} · <span title={task.owner}>{view.name(task)}</span>
+              </>
+            )
+          }
         />
-        {question && <p className={css.question}>{question}</p>}
-        {(state === "unsure" || (state === "queued" && view.startable.length > 0)) && (
-          <RunNext {...props} />
+        {card && <p className={css.note}>{card.why}</p>}
+        <Words title="More about it" text={card?.context} />
+        <Words title={done ? "Result" : "What the worker reports"} text={result?.evidence} />
+        <Words title="What was checked" text={done?.checked} />
+        <Words title="Not tested" text={done?.untested} />
+        {answer && (
+          <Words
+            title={answer.relayed ? "You said in the thread" : "You answered"}
+            text={[answer.choice, answer.note].filter(Boolean).join(". ")}
+          />
         )}
-        {reported && (
-          <section aria-label="Result">
-            <h3>Result</h3>
-            <p className={css.prose}>{task.evidence ?? "No result was recorded."}</p>
-          </section>
-        )}
-        {returned && (
+        {back && (
           <p className={css.note}>
-            Sent back {ago(returned.at, now)}: “{returned.reason}”
+            Came back {ago(back.at, now)}: “{back.reason}”
           </p>
         )}
         <dl className={css.facts}>
-          {(state === "queued" || state === "waiting") && (
-            <Fact icon="queued" label="Starts">
-              {waitingReason(view, task, (iso) => clock(iso, now))}
+          {done && (
+            <Fact icon="user" label="Accepted">
+              {decidedBy(task)}
             </Fact>
           )}
-          <Fact icon="chat" label="Thread">
-            <ThreadLink task={task} opener={opener} />
-          </Fact>
-          {reported && (
-            <Fact icon="link" label="Backed by">
-              {task.made?.length ? (
-                task.made.map((item, index) => (
-                  <MadeLink key={index} item={item} task={task} opener={opener} />
-                ))
-              ) : (
-                <span className={css.dim}>No pull request or file</span>
-              )}
+          {task.allowed && (
+            <Fact icon="alert" label="Allowed">
+              {task.outside}
             </Fact>
           )}
-          <Fact icon="back" label="Needs">
-            {before.map((other) => (
-              <TaskLink key={other.id} {...line} task={other} />
-            ))}
-            {!before.length && (
-              <span className={css.dim}>
-                {earlier.length ? "Everything in earlier stages" : "Nothing"}
-              </span>
-            )}
-          </Fact>
-          <Fact icon="chevron" label="Unlocks">
-            {after.map((other) => (
-              <TaskLink key={other.id} {...line} task={other} />
-            ))}
-            {!after.length && <span className={css.dim}>Nothing by itself</span>}
-          </Fact>
+          {progress.is !== "todo" && (
+            <Fact icon="chat" label="Thread">
+              <ThreadLink task={task} opener={opener} />
+            </Fact>
+          )}
+          {result?.made?.length ? (
+            <Fact icon="link" label="Made">
+              {result.made.map((item, index) => (
+                <MadeLink key={index} item={item} task={task} opener={opener} />
+              ))}
+            </Fact>
+          ) : null}
+          {before.length > 0 && (
+            <Fact icon="back" label="Needs">
+              {before.map((other) => (
+                <TaskLink key={other.id} {...props} task={other} />
+              ))}
+            </Fact>
+          )}
+          {after.length > 0 && (
+            <Fact icon="chevron" label="Unlocks">
+              {after.map((other) => (
+                <TaskLink key={other.id} {...props} task={other} />
+              ))}
+            </Fact>
+          )}
         </dl>
         <details className={css.section}>
           <summary>
@@ -460,26 +392,44 @@ export function TaskDetail(
           <p className={css.prose}>{task.brief}</p>
         </details>
       </div>
-      {receipt ? (
-        <div className={css.foot} role="status">
-          <p className={css.receipt}>
-            <Icon name="done" />
-            <span>
-              <b>{receipt.title}</b> {receipt.text}
-            </span>
-          </p>
-          {needs[0] ? (
-            <button type="button" className={css.button} onClick={() => onSelect(needs[0]!.id)}>
-              Next: {nextLabel(needs[0])}
-              <Icon name="chevron" />
-            </button>
-          ) : (
-            <p className={css.note}>Nothing else waits on you.</p>
+      {card ? (
+        <>
+          <Decide
+            key={`${task.attempt} ${card.title}`}
+            {...props}
+            act={going.act}
+            choices={card.choices}
+            then={then(props)}
+            hidden={peek}
+          />
+          {/* Reading comes first. A phone has no room for a result and its answers under the map. */}
+          {peek && (
+            <div className={css.foot}>
+              <button type="button" className={css.button} data-kind="primary" onClick={onSize}>
+                Read and answer
+              </button>
+            </div>
           )}
-          {state === "done" && <RunNext {...props} />}
-        </div>
+        </>
       ) : (
-        state === "result" && <Answer key={`${task.id} ${task.attempt}`} {...props} />
+        result &&
+        !peek &&
+        (again ? (
+          <Decide
+            {...props}
+            act={going.act}
+            choices={[redoCard(board, task)]}
+            then={then(props)}
+            onCancel={() => setAgain(false)}
+          />
+        ) : (
+          <div className={css.foot}>
+            <button type="button" className={css.button} onClick={() => setAgain(true)}>
+              <Icon name="redo" />
+              Do it again
+            </button>
+          </div>
+        ))
       )}
     </>
   );
@@ -500,15 +450,13 @@ function laterTimes(now: string) {
     .map((time) => new Date(time).toISOString());
 }
 
-export function PaceDetail(
-  props: Pick<Shared, "view" | "busy" | "send" | "run" | "inThread"> & {
-    readonly onClose: () => void;
-  },
-) {
-  const { view, busy, send } = props;
-  const { board, now, queued, later } = view;
-  const working = board.capacity - view.free;
-  const size = (capacity: number) => send({ type: "configure", title: board.title, capacity });
+/** What the person may set for the whole plan. */
+export function Options(props: Shared & { readonly onClose: () => void }) {
+  const { view, busy, going } = props;
+  const { board, now } = view;
+  const act = (action: Parameters<Going["act"]>[0]) => () => void going.act(action);
+  const size = (capacity: number) => act({ type: "configure", title: board.title, capacity });
+  const later = board.at !== null && Date.parse(board.at) > Date.parse(now) ? board.at : null;
   return (
     <>
       <div className={css.detailTop}>
@@ -518,17 +466,7 @@ export function PaceDetail(
         </button>
       </div>
       <div className={css.detailBody}>
-        <Header
-          where={board.title}
-          title="Starting work"
-          line={
-            board.paused
-              ? "Paused"
-              : later
-                ? `Starts ${clock(later, now)}`
-                : `${queued.length} queued · ${working} of ${board.capacity} agents busy`
-          }
-        />
+        <Header where={board.title} title="Options" line="For this plan" />
         <div className={css.setting}>
           <span>
             <b>{board.paused ? "New work is paused" : "New work can start"}</b>
@@ -538,7 +476,7 @@ export function PaceDetail(
             type="button"
             className={css.button}
             disabled={busy}
-            onClick={() => void send({ type: "pause", paused: !board.paused })}
+            onClick={act({ type: "pause", paused: !board.paused })}
           >
             <Icon name={board.paused ? "play" : "pause"} />
             {board.paused ? "Resume" : "Pause"}
@@ -554,7 +492,7 @@ export function PaceDetail(
               type="button"
               aria-label="Fewer agents"
               disabled={busy || board.capacity <= 1}
-              onClick={() => void size(board.capacity - 1)}
+              onClick={size(board.capacity - 1)}
             >
               <Icon name="minus" />
             </button>
@@ -562,14 +500,32 @@ export function PaceDetail(
               type="button"
               aria-label="More agents"
               disabled={busy || board.capacity >= 32}
-              onClick={() => void size(board.capacity + 1)}
+              onClick={size(board.capacity + 1)}
             >
               <Icon name="plus" />
             </button>
           </span>
         </div>
+        <div className={css.setting}>
+          <span>
+            <b>{board.reviews ? "You check every result" : "Foreman checks the results"}</b>
+            <small>
+              {board.reviews
+                ? "Each one waits for you."
+                : "You are asked only what it cannot settle."}
+            </small>
+          </span>
+          <button
+            type="button"
+            className={css.button}
+            disabled={busy}
+            onClick={act({ type: "reviews", by: board.reviews ? "coordinator" : "user" })}
+          >
+            {board.reviews ? "Let Foreman check" : "Check them myself"}
+          </button>
+        </div>
         <section aria-label="Start later">
-          <h3>Start later</h3>
+          <h3>{later ? `Starts ${clock(later, now)}` : "Start later"}</h3>
           <div className={css.times}>
             {laterTimes(now).map((at, index) => (
               <button
@@ -577,7 +533,7 @@ export function PaceDetail(
                 type="button"
                 className={css.button}
                 disabled={busy}
-                onClick={() => void send({ type: "schedule", at })}
+                onClick={act({ type: "schedule", at })}
               >
                 {index ? clock(at, now) : "In 1 hour"}
               </button>
@@ -588,120 +544,155 @@ export function PaceDetail(
                 className={css.button}
                 data-kind="quiet"
                 disabled={busy}
-                onClick={() => void send({ type: "schedule", at: null })}
+                onClick={act({ type: "schedule", at: null })}
               >
                 Clear
               </button>
             )}
           </div>
-          <p className={css.note}>
-            {later
-              ? board.scheduleReceipt
-                ? `T3 wakes Foreman ${clock(later, now)}.`
-                : `Nothing starts before ${clock(later, now)}. T3 has no wake-up for it yet, and ${runTitle} sets one.`
-              : "Queued work waits until the time you pick."}
-          </p>
         </section>
-        <RunNext {...props} />
       </div>
     </>
   );
 }
 
-/** Shown when no task is chosen: the plan, the calm, or the end. */
+/** Shown when no task is chosen: how the plan stands, and the one press that moves it. */
 export function Overview(props: Shared) {
-  const { view, opener, onSelect } = props;
-  const { board, now, phase, queued } = view;
-  const working = view.withState("working", "starting");
-  if (phase === "done") {
-    const made = madeBy(board);
+  const { view, opener, going, onSelect, threadId } = props;
+  const { board, now, phase, left } = view;
+  const tasks = count(board.tasks.length, "task");
+  const size = `${tasks} in ${count(board.waves.length, "stage")}`;
+  const thread = threadId ? "the thread" : "a thread";
+  if (phase === "stopped" || (going.refused && phase !== "done"))
     return (
       <>
         <div className={css.detailBody}>
           <Header
             where={board.title}
-            title="Everything is done"
-            line={count(board.tasks.length, "task")}
+            title={board.going ? "Foreman stopped with work left" : "The plan was not finished"}
+            line={stopReason(board, going.refused)}
           />
-          <section aria-label="What was made">
-            <h3>What was made</h3>
-            {made.length ? (
-              <div className={css.times}>
-                {made.map(({ item, task }, index) => (
-                  <MadeLink key={index} item={item} task={task} opener={opener} />
-                ))}
-              </div>
-            ) : (
-              <p className={css.note}>
-                No pull request or file was recorded. Open a task to read its result.
-              </p>
-            )}
-          </section>
-          <p className={css.note}>
-            <b>What next?</b> Describe it in a thread and Foreman plans it.
-          </p>
+          {board.going && left.length > 0 && (
+            <dl className={css.facts}>
+              <Fact icon="clock" label="Left">
+                {[...new Set(left.flatMap((item) => ("taskId" in item ? [item.taskId] : [])))]
+                  .slice(0, 4)
+                  .flatMap((id) => board.tasks.filter((task) => task.id === id))
+                  .map((task) => (
+                    <TaskLink key={task.id} {...props} task={task} />
+                  ))}
+              </Fact>
+            </dl>
+          )}
         </div>
+        <Go {...props} label="Continue" />
       </>
     );
+  if (phase === "done") {
+    const made = madeBy(board);
+    const untested = board.tasks.filter(({ decision }) => decision?.untested);
+    return (
+      <div className={css.detailBody}>
+        <Header where={board.title} title="Everything is done" line={tasks} />
+        {made.length > 0 && (
+          <section aria-label="What was made">
+            <h3>What was made</h3>
+            <div className={css.times}>
+              {made.map(({ item, task }, index) => (
+                <MadeLink key={index} item={item} task={task} opener={opener} />
+              ))}
+            </div>
+          </section>
+        )}
+        {untested.length > 0 && (
+          <section aria-label="Not tested">
+            <h3>Not tested</h3>
+            {untested.map((task) => (
+              <p key={task.id} className={css.untested}>
+                {task.decision?.untested} <TaskLink {...props} task={task} />
+              </p>
+            ))}
+          </section>
+        )}
+        <p className={css.note}>
+          <b>Not right?</b> Open a task and choose Do it again. For something new, ask in {thread}.
+        </p>
+      </div>
+    );
   }
-  if (phase === "planned")
+  if (phase === "planning")
+    return (
+      <div className={css.detailBody}>
+        <Header where={board.title} title="Making a plan" line={`${size} so far`} />
+        <p className={css.say} role="status">
+          <Icon name="working" />
+          <span>Tasks appear as the agent adds them. You can start once the plan is complete.</span>
+        </p>
+      </div>
+    );
+  if (phase === "ready") {
+    const outside = board.tasks.filter((task) => task.outside && !task.allowed);
     return (
       <>
         <div className={css.detailBody}>
-          <Header
-            where={board.title}
-            title="Plan ready"
-            line={`${count(board.tasks.length, "task")} in ${count(board.waves.length, "stage")}`}
-          />
+          <Header where={board.title} title="Plan ready" line={size} />
           <dl className={css.facts}>
-            <Fact icon="user" label="At once">
-              Up to {count(board.capacity, "agent")}
+            <Fact icon="user" label="Agents">
+              {view.agents.length === 1 && `${view.agents[0]}, `}up to {board.capacity} at once
             </Fact>
             <Fact icon="play" label="First">
-              {queued.slice(0, board.capacity).map((task) => (
+              {view.next.map((task) => (
                 <TaskLink key={task.id} {...props} task={task} />
               ))}
             </Fact>
-            <Fact icon="chat" label="Change it">
-              <span className={css.dim}>Say what to change in a thread</span>
-            </Fact>
+            {outside.length > 0 && (
+              <Fact icon="alert" label="Asks you">
+                {outside.map((task) => (
+                  <TaskLink key={task.id} {...props} task={task} />
+                ))}
+              </Fact>
+            )}
           </dl>
-          <RunNext {...props} />
+          <p className={css.note}>To change it, say so in {thread}.</p>
         </div>
+        <Go {...props} label="Start the plan" />
       </>
     );
+  }
+  const working = view.withState("working");
   return (
-    <>
-      <div className={css.detailBody}>
-        <div className={css.calm}>
-          <Icon name="done" />
-          <b>Nothing here waits on you</b>
-          <p>
-            {board.paused && "New work is paused. "}
-            {working.length
-              ? "You are asked when an agent reports."
-              : queued.length
-                ? `${queued.length} queued and nobody is working.`
-                : "Nobody is working."}
-          </p>
-        </div>
-        {working.map((task) => (
-          <button
-            key={task.id}
-            type="button"
-            className={css.row}
-            data-tone="info"
-            onClick={() => onSelect(task.id)}
-          >
-            <Icon name={view.state(task)} />
-            <span>
-              {task.owner} <small>· {task.title}</small>
-            </span>
-            <small>{task.since && ago(task.since, now)}</small>
-          </button>
-        ))}
-        <RunNext {...props} />
+    <div className={css.detailBody}>
+      <div className={css.calm}>
+        <Icon name={going.waiting ? "clock" : "done"} />
+        <b>Nothing waits on you</b>
+        <p>
+          {board.paused
+            ? "New work is paused."
+            : board.planning
+              ? "The plan is being changed. New work starts when that is done."
+              : going.waiting
+                ? "Foreman goes on when this chat is free."
+                : board.reviews
+                  ? "You are asked when a result is in."
+                  : "You are asked only what Foreman cannot settle."}
+        </p>
       </div>
-    </>
+      {working.map((task) => (
+        <button
+          key={task.id}
+          type="button"
+          className={css.row}
+          data-tone="info"
+          onClick={() => onSelect(task.id)}
+        >
+          <Icon name="working" />
+          <span>
+            {task.title}
+            {view.who(task) && <small> · {view.who(task)}</small>}
+          </span>
+          <small>{view.detail(task)}</small>
+        </button>
+      ))}
+    </div>
   );
 }
