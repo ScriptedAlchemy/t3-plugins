@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "@rstest/core";
+import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Locator, Page } from "playwright";
@@ -42,10 +43,8 @@ async function second({ page, scope }: Thread) {
 /** Keeps the chat's agent at work until the returned function is called. */
 async function occupy({ page, workspaceRoot }: Thread) {
   await say(page, "hold the chat");
-  await page
-    .getByText(/^Working/)
-    .first()
-    .waitFor();
+  // T3 says "Working" before the agent has the prompt. After a Stop that early, its next turn hangs.
+  await expect.poll(() => existsSync(join(workspaceRoot, "held")), { timeout: 15_000 }).toBe(true);
   return () => writeFile(join(workspaceRoot, "free"), "");
 }
 const messages = (page: Page) =>

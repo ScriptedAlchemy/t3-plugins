@@ -1,7 +1,7 @@
 import { judgeOwnWork, runPlan, stageBoard, type StdioServer } from "./foreman-agent.ts";
 import { journey, learn, parts, takeTurn } from "./foreman-journey-agent.ts";
 import { spawnSync } from "node:child_process";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 let servers: StdioServer[] = [];
 const send = (data: object) => console.log(JSON.stringify({ jsonrpc: "2.0", ...data }));
@@ -9,7 +9,7 @@ const send = (data: object) => console.log(JSON.stringify({ jsonrpc: "2.0", ...d
 const project = process.cwd().replace(/-(desktop|compact|expanded)$/, "");
 /** Ends a turn that `hold` keeps open, as Stop does. */
 let stop = () => {};
-/** Keeps the chat busy until the test writes a file named `free`, or someone presses Stop. */
+/** Keeps the chat busy until the test writes a file named `free`, or someone presses Stop. `held` says so. */
 function hold(id: number, sessionId: string) {
   const end = (stopReason: string) => {
     clearInterval(timer);
@@ -27,6 +27,7 @@ function hold(id: number, sessionId: string) {
     end("end_turn");
   }, 100);
   stop = () => end("cancelled");
+  writeFileSync("held", "");
 }
 for await (const line of createInterface({ input: process.stdin })) {
   const { id, method, params } = JSON.parse(line);
