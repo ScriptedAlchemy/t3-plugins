@@ -25,6 +25,7 @@ export function launch(board: Board, task: Task, call: Call): Outcome {
   const { now, key, thread } = call;
   const reason = refusal(board, task, now);
   if (reason !== null) return fail(reason);
+  if (!board.going) return fail("The user has not said go yet.");
   if (!key || !thread) return fail("Missing launch key.");
   const attempt = task.attempt + 1;
   const message = `Launched attempt ${attempt} of ${task.id}.`;

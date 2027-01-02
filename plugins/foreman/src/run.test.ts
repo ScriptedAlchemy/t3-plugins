@@ -55,7 +55,7 @@ it("waits for a busy chat and then sends once, from two panels on one page too",
 
 it("lets go when the work is done, or when the person paused the plan or stopped the chat", async () => {
   for (const board of [
-    runEnded(going, lead, T.after(1), true)!,
+    runEnded(going, lead, T.after(1), "interrupted")!,
     as(lead, going, ...T.launch("a"), ...T.launch("b")),
     as(you, going, { type: "pause", paused: true }),
   ]) {

@@ -135,8 +135,9 @@ function lastSign({ coordinator, history, tasks }: Board): string {
     .reduce((a, b) => (Date.parse(a) > Date.parse(b) ? a : b), "1970-01-01T00:00:00.000Z");
 }
 
-/** What is left to do. Nobody is sent after it while the person has paused the plan. */
-const left = (board: Board, now: string) => (board.paused ? [] : todo(board, now));
+/** What is left to do. Nobody is sent after it while a plan waits for its go or the person paused it. */
+const left = (board: Board, now: string) =>
+  board.paused || !(board.going || board.planning) ? [] : todo(board, now);
 
 /**
  * Which thread has to go on, while work is left. The key names what is waiting and since when, so a

@@ -51,7 +51,7 @@ describe("what the coordinator is told each turn", () => {
   });
 
   it("starts nothing before the person said go, and names what waits for them", () => {
-    expect(standing(plan, noon)).toContain("only when the user says go");
+    expect(standing(plan, noon)).toContain("Start nothing new before they do");
     expect(standing(plan, noon)).not.toContain("Next:");
     const asked = as(lead, going, T.ask("a"));
     expect(standing(asked, noon)).toMatch(/has to answer about a “Do a”. The rest goes on/);

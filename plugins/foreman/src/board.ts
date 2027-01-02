@@ -178,7 +178,9 @@ export function survey(board: Board, now: string, time = clock) {
 
 /** One line that says how the plan stands, and whether it waits for a person. */
 export function statusLine({ board, phase, questions, left, withState }: Survey) {
-  const total = board.tasks.length;
+  const { tasks } = board;
+  const total = tasks.length;
+  const finished = `${withState("done").length} of ${total} done`;
   const paused = board.paused ? " · paused" : "";
   const some = questions.length;
   const need = [left.length && "stopped", some && `${some} need${some === 1 ? "s" : ""} you`]
@@ -190,11 +192,16 @@ export function statusLine({ board, phase, questions, left, withState }: Survey)
     case "planning":
       return { text: total ? `${count(total, "task")} so far` : "Making a plan", need };
     case "ready":
-      return { text: `${count(total, "task")} · not started${paused}`, need };
+      return {
+        text: tasks.some(({ attempt }) => attempt > 0)
+          ? `${finished} · waits for your go${paused}`
+          : `${count(total, "task")} · not started${paused}`,
+        need,
+      };
     case "done":
       return { text: `All ${total} done`, need };
     default:
-      return { text: `${withState("done").length} of ${total} done${paused}`, need };
+      return { text: finished + paused, need };
   }
 }
 

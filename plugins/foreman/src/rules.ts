@@ -403,7 +403,6 @@ export function decide(
   if (!outcome.ok) return outcome;
   let next = outcome.board;
   if (thread) next = { ...next, coordinator: { threadId: thread, at: now } };
-  if (action.type === "dispatch") next = { ...next, going: true };
   if (
     action.type === "wave" ||
     action.type === "task" ||
@@ -417,6 +416,8 @@ export function decide(
   return keep(next);
 }
 
+/** How T3 says that a run ended. A person's Stop interrupts it, and a restart of T3 cancels it. */
+type Ending = "completed" | "interrupted" | "failed" | "cancelled";
 /**
  * T3 says that a chat's run is over. For the coordinator that is the one sign that nobody is at it, until
  * it writes again. For a worker it means that there is something to report. Undefined when it is neither.
@@ -425,7 +426,7 @@ export function runEnded(
   board: Board,
   threadId: string,
   endedAt: string,
-  halted = false,
+  ending: Ending = "completed",
 ): Board | undefined {
   // The same chat may already have begun again when T3 reports its earlier run.
   const over = (at: string | undefined) => !at || Date.parse(at) <= Date.parse(endedAt);
@@ -434,9 +435,9 @@ export function runEnded(
     const { at, ended } = coordinator;
     // A turn that changed nothing here still ended, and how it ended counts.
     const known = ended !== undefined && Date.parse(ended) >= Date.parse(endedAt);
-    return over(at) && !known
-      ? { ...board, coordinator: { threadId, at, ended: endedAt, ...(halted && { halted }) } }
-      : undefined;
+    if (!over(at) || known) return undefined;
+    const halted = ending === "interrupted" && { halted: true as const };
+    return { ...board, coordinator: { threadId, at, ended: endedAt, ...halted } };
   }
   let changed = false;
   const tasks = board.tasks.map((task): Task => {

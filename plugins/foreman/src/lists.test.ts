@@ -33,7 +33,7 @@ describe("what the coordinator can do", () => {
     expect(doing(begun)).toEqual(["complete-plan"]);
     // An agent that never said it was planning still has to say when it is done.
     expect(doing(as(lead, plan, T.task("c")))).toEqual(["complete-plan"]);
-    const paused = as(you, as(lead, plan, ...T.launch("a"), T.report("a")), {
+    const paused = as(you, as(lead, going, ...T.launch("a"), T.report("a")), {
       ...{ type: "pause", paused: true },
     } as const);
     expect(doing(paused)).toEqual(["decide a"]);
@@ -47,7 +47,7 @@ describe("what the coordinator can do", () => {
       "decide b",
       "dispatch a",
     ]);
-    const built = as(lead, plan, ...["a", "b", "z"].flatMap((id) => T.finish(id)));
+    const built = as(lead, going, ...["a", "b", "z"].flatMap((id) => T.finish(id)));
     const again = as(you, built, T.redo("a"));
     expect(doing(again)).toEqual(["dispatch a"]);
     expect(doing(as(lead, again, ...T.finish("a", 2)))).toEqual(["decide z", "dispatch y"]);
@@ -56,7 +56,7 @@ describe("what the coordinator can do", () => {
 
 describe("what needs the person", () => {
   it("is a question, never a result, a check or a launch", () => {
-    const busy = as(lead, plan, ...T.launch("a"), T.report("a"), ...T.launch("b"));
+    const busy = as(lead, going, ...T.launch("a"), T.report("a"), ...T.launch("b"));
     expect(asking(busy)).toEqual([]);
     const two = as(lead, plan, T.ask("b"), T.ask("a"));
     // The answer that frees the most work comes first.
@@ -67,7 +67,7 @@ describe("what needs the person", () => {
 
   it("asks for permission only when the work could start, and again if a refusal is ignored", () => {
     const push = { outside: "Pushes main to GitHub" };
-    const board = as(lead, plan, T.task("p", "two", ["a"], push), T.complete);
+    const board = as(lead, going, T.task("p", "two", ["a"], push), T.complete);
     expect(asking(board)).toEqual([]);
     const near = as(lead, board, ...T.finish("a"), ...T.finish("b"));
     expect(asking(near)).toEqual(["permission p"]);
@@ -79,7 +79,7 @@ describe("what needs the person", () => {
 });
 
 describe("a plan that stopped", () => {
-  const reported = as(lead, plan, ...T.launch("a"), T.report("a"), ...T.launch("b"));
+  const reported = as(lead, going, ...T.launch("a"), T.report("a"), ...T.launch("b"));
 
   it("has work left and nobody at it", () => {
     expect(asking(reported, after(29))).toEqual([]);
@@ -91,9 +91,9 @@ describe("a plan that stopped", () => {
   });
 
   it("is not one whose workers still run, which waits for an answer, or which nobody began", () => {
-    const working = as(lead, plan, ...T.launch("a"), ...T.launch("b"));
+    const working = as(lead, going, ...T.launch("a"), ...T.launch("b"));
     expect(asking(ended(working), after(600))).toEqual([]);
-    const waiting = as(lead, plan, T.ask("a"), ...T.launch("b"));
+    const waiting = as(lead, going, T.ask("a"), ...T.launch("b"));
     expect(asking(ended(waiting), after(600))).toEqual(["question a"]);
     expect(asking(ended(plan), after(600))).toEqual([]);
   });
@@ -103,7 +103,7 @@ describe("a plan that stopped", () => {
     expect(asking(ended(half), after(2))).toEqual(["stopped"]);
     const pressed = as(you, ended(plan), T.go());
     expect([asking(pressed), asking(pressed, after(2))]).toEqual([[], ["stopped"]]);
-    const working = ended(as(lead, plan, ...T.launch("a"), ...T.launch("b")));
+    const working = ended(as(lead, going, ...T.launch("a"), ...T.launch("b")));
     const silent = runEnded(working, worker("a"), noon)!;
     expect([asking(silent, after(9)), asking(silent, after(10))]).toEqual([[], ["stopped"]]);
   });
@@ -122,7 +122,7 @@ describe("a plan that stopped", () => {
 });
 
 describe("the wake", () => {
-  const reported = ended(as(lead, plan, ...T.launch("a"), T.report("a"), ...T.launch("b")));
+  const reported = ended(as(lead, going, ...T.launch("a"), T.report("a"), ...T.launch("b")));
 
   it("has one key for the same work left, and a new one once anything happened", () => {
     const due = dueWake(reported, noon);
@@ -136,7 +136,7 @@ describe("the wake", () => {
     expect(dueWake(ended(plan), noon)).toBeUndefined();
     expect(dueWake(as(you, ended(plan), T.go()), noon)).toBeDefined();
     expect(dueWake(as(you, reported, { type: "pause", paused: true }), noon)).toBeUndefined();
-    const waiting = ended(as(lead, plan, T.ask("a"), ...T.launch("b")));
+    const waiting = ended(as(lead, going, T.ask("a"), ...T.launch("b")));
     expect(dueWake(waiting, noon)).toBeUndefined();
     expect(dueWake(as(you, waiting, T.answer(waiting, "a")), noon)).toBeDefined();
     const half = as(lead, initial, { type: "planning", on: true });

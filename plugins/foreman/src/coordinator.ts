@@ -64,7 +64,7 @@ export function standing(board: Board, now: string): string {
   const ready = !board.going && !board.planning && board.tasks.length > 0;
   return [
     `This thread coordinates the plan “${board.title}” on this project's Foreman board. It hands out the work, answers the workers, checks each result itself and decides. ${done} of ${board.tasks.length} tasks are done.`,
-    ready && "The plan has not started. Start it only when the user says go.",
+    ready && "The user has not said go. Start nothing new before they do.",
     board.paused && "The user paused new work.",
     waiting.length > 0 && `The user has to answer about ${waiting.join(", ")}. The rest goes on.`,
     steps.length > 0 && ["Next:", ...steps, "", closing].join("\n"),

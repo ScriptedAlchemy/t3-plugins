@@ -143,8 +143,7 @@ const settle = defineFeatureTask({
       const { claim } = yield* FeatureTaskContext;
       const { pages, revision, board } = yield* everyPage;
       const { threadId } = claim.scope;
-      const halted = status === "interrupted" || status === "cancelled";
-      const next = runEnded(board, threadId, completedAt, halted);
+      const next = runEnded(board, threadId, completedAt, status);
       if (!next) return nothing;
       const saved = save(pages.length, revision, next);
       return Result.isSuccess(saved)

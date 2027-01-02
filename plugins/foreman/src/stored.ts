@@ -73,11 +73,10 @@ function decisionOf({ verdict }: StoredTask): Decision | undefined {
 
 export function read(stored: StoredBoard): Board {
   const launched = stored.tasks.findLast(({ claim: launch }) => launch);
-  const begun = !stored.coordinator && stored.tasks.some(({ attempt }) => attempt > 0);
   return {
     ...stored,
-    ...(begun && { going: true as const }),
-    // Older boards name only the thread that launched the work.
+    // Older boards name only the thread that launched the work. They wait for a go of their own: the
+    // person agreed to each step then, and never to a run to the end.
     ...(!stored.coordinator &&
       launched?.claim && {
         coordinator: { threadId: launched.claim.threadId, at: launched.since ?? "1970-01-01" },

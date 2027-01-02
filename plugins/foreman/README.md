@@ -61,7 +61,7 @@ T3 wakes the coordinator when a worker finishes or asks. After you answer, the p
 - `dispatch` and `claimSchedule` return a T3 request. Send it unchanged, and record T3's answer with `link` or `scheduled`. T3 returns the same task for the same request, so repeat a launch that was not confirmed in the thread that made it.
 - A worker never writes to the board. Its assignment says to ask the coordinator, with its question tool or by ending its turn with the question.
 
-[lists.ts](src/lists.ts) has the two lists that everything else reads: `todo`, and `asks` for what only a person can do. Boards from earlier releases keep their saved form. [stored.ts](src/stored.ts) turns them into tasks with one kind of progress and back.
+[lists.ts](src/lists.ts) has the two lists that everything else reads: `todo`, and `asks` for what only a person can do. Boards from earlier releases keep their saved form. [stored.ts](src/stored.ts) turns them into tasks with one kind of progress and back. A plan from an earlier release waits for its own go, even if some of its work has run.
 
 The program fits in four 56,000-byte pages, including repeated wave metadata. Recent history keeps up to 200 events within 24,000 bytes. A write over budget fails atomically.
 

@@ -46,8 +46,15 @@ describe("what a person sees", () => {
     const stopped = runEnded(going, lead, noon)!;
     expect(phase(stopped, after(2))).toBe("stopped");
     expect(statusLine(survey(stopped, after(2)))).toEqual({ text: "0 of 4 done", need: "stopped" });
-    const done = as(lead, going, ...["a", "b", "z", "y"].flatMap((id) => T.finish(id)));
+    const all = ["a", "b", "z", "y"].flatMap((id) => T.finish(id));
+    const done = as(lead, going, ...all);
     expect(phase(done)).toBe("done");
+    // More work after that waits for the next go.
+    const more = as(lead, done, T.task("c", "two"), T.complete);
+    expect([phase(more), statusLine(survey(more, noon)).text]).toEqual([
+      "ready",
+      "4 of 5 done · waits for your go",
+    ]);
   });
 });
 

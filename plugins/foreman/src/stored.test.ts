@@ -1,10 +1,11 @@
 import { expect, it } from "@rstest/core";
 import * as S from "effect/Schema";
-import { asks } from "./lists.ts";
+import { asks, dueWake, todo } from "./lists.ts";
 import { Board } from "./model.ts";
+import { runEnded } from "./rules.ts";
 import { read, StoredBoard, write } from "./stored.ts";
 import * as T from "./testing.ts";
-import { as, get, lead, noon, plan, you } from "./testing.ts";
+import { as, get, going, lead, noon, you } from "./testing.ts";
 
 const decode = S.decodeUnknownSync(StoredBoard);
 /** A task as foreman-v1 and v2 saved it. */
@@ -22,7 +23,7 @@ it("keeps every step of a plan through saving and reading", () => {
   const push = { outside: "Pushes main", allowed: "Push it" };
   const steps = [T.task("p", "two", [], push), ...T.launch("a"), T.report("a"), T.redo("a")];
   const more = [...T.launch("a", 2), T.report("a", 2), T.accept("a", 2), T.ask("b")];
-  let board = plan;
+  let board = going;
   for (const action of [...steps, ...more]) {
     board = as(lead, board, action);
     expect(read(decode(write(board)))).toEqual(board);
@@ -53,8 +54,25 @@ it("reads boards from the first releases", () => {
   expect(get(board, "lost").progress).toEqual({ is: "starting", claim });
   expect(get(board, "mine").decision).toMatchObject({ by: "user", accepted: true });
   expect(get(board, "theirs").decision).toMatchObject({ by: "coordinator", checkedBy: "Bo" });
-  // Whoever launched the work runs the plan, and nobody has for long.
+  // Whoever launched the work runs the plan.
   expect(board.coordinator?.threadId).toBe("first");
-  expect(asks(board, T.after(60)).map(({ is }) => is)).toEqual(["stopped"]);
   expect(as("first", board, T.accept("result")).coordinator?.threadId).toBe("first");
+});
+
+it("lets an old plan wait for its own go, also when one of its tasks runs", () => {
+  // In foreman-v2 the person agreed to each step, and never to the whole run.
+  const claim = { threadId: "first", key: "k" };
+  const running = { receipt: "r", threadId: "w", claim, since: noon };
+  const board = read(decode(saved(old("runs", "running", running), old("next", "waiting"))));
+  expect(board.going).toBeUndefined();
+  const heard = runEnded(board, "w", T.after(1), "completed")!;
+  const later = T.after(600);
+  const reported = as("first", heard, T.report("runs"), T.accept("runs"));
+  for (const quiet of [board, heard, reported, read(decode(write(reported)))]) {
+    expect(todo(quiet, later).filter((item) => item.do === "dispatch")).toEqual([]);
+    expect([asks(quiet, later), dueWake(quiet, later)]).toEqual([[], undefined]);
+  }
+  expect(T.refusal(reported, "first", T.dispatch("next"))).toMatch(/has not said go/);
+  const gone = as(you, reported, T.go("first"));
+  expect(todo(gone, later)).toEqual([{ do: "dispatch", taskId: "next", attempt: 0 }]);
 });
