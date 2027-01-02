@@ -50,7 +50,7 @@ async function occupy({ page, workspaceRoot }: Thread) {
   return () => writeFile(join(workspaceRoot, "free"), "");
 }
 const messages = (page: Page) =>
-  page.getByRole("region", { name: "Conversation" }).getByText(/Go on with the plan/);
+  page.getByRole("region", { name: "Conversation" }).getByText(/Run the plan/);
 /** How often the chat shows that Foreman asked T3 for another turn. */
 const wakes = ({ page }: Pick<Thread, "page">) =>
   page.getByRole("region", { name: "Conversation" }).getByText("Foreman has work left").count();
@@ -240,7 +240,7 @@ test("finished work goes back with a reason, and the thread is woken for it", ()
     expect(await button("Do it again").isDisabled()).toBe(true);
     await panel.getByRole("textbox").fill("It is too slow.");
     await button("Do it again").click();
-    await panel.getByText(/Came back.*It is too slow/).waitFor();
+    await panel.getByText(/came back once: “It is too slow/).first().waitFor();
     await expect.poll(() => wakes(thread), { timeout: 15_000 }).toBeGreaterThan(before);
   }));
 
@@ -279,6 +279,10 @@ test("a plan is being made until it is complete, and says so when its chat was s
     await panel.getByText("You stopped it.").waitFor();
     await panel.getByRole("button", { name: "Continue" }).click();
     await expect.poll(() => wakes(thread), { timeout: 15_000 }).toBe(1);
+    // What is typed while the woken turn still runs would stay in the message box.
+    const replies = page.getByText("ACP fixture replied", { exact: true });
+    await expect.poll(() => replies.count(), { timeout: 15_000 }).toBe(2);
+    await page.getByRole("button", { name: /^Stop/ }).first().waitFor({ state: "detached" });
     await stage(thread, complete);
     await panel.getByText("Plan ready").waitFor();
   }));
@@ -387,11 +391,12 @@ test("a phone screen and the map share one board", () =>
     const panel = await beside(thread);
     await panel.getByText(question).waitFor();
     // The line opens the question in T3. An older app follows it to the task.
+    // The plan is ready once the turn that wrote it is over.
+    await expect.poll(async () => JSON.stringify(await show("map"))).toContain("Start the plan");
     const home = await show("map");
     const { requestId } = (await read()).board.tasks[0].asked;
     expect(JSON.stringify(home)).toContain(JSON.stringify(requestId));
     expect(JSON.stringify(await show("task", { task: "T1" }))).toContain("Answer it in the chat");
-    expect(JSON.stringify(home)).toContain("Start the plan");
     const before = await wakes(thread);
     expect((await press({ do: "start" })).value.message).toMatch(/goes on by itself/);
     expect((await read()).board.going).toBe(true);

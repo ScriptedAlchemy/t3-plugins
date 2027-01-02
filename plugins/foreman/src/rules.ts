@@ -8,7 +8,7 @@ import {
   officialQuestion,
   waitsForPerson,
 } from "./lists.ts";
-import type { Action, Board, Decision, Task } from "./model.ts";
+import type { Action, Artifact, Board, Decision, Task } from "./model.ts";
 import {
   change,
   changeTask,
@@ -168,9 +168,12 @@ function redo(board: Board, task: Task, action: Omit<Of<"redo">, "type">, call: 
     returns += 1;
   }
   const by = byUser ? "user" : "coordinator";
+  // A run that ended without a result brought nothing that could come back.
+  const sentBack = progress.is === "reported" || progress.is === "done";
   const next = {
     ...requeue(task, { by, accepted: false, reason, at: call.now }, call.now),
     returns,
+    ...(sentBack && { sentBack: { times: (task.sentBack?.times ?? 0) + 1, reason } }),
     ...(owner && { owner }),
   };
   const message = `Attempt ${attempt} of ${task.id} (${task.owner}) is done again: ${reason}`;
@@ -184,15 +187,18 @@ function accept(
   board: Board,
   task: Task,
   decision: Omit<Decision, "accepted" | "at">,
+  brought: readonly Artifact[],
   call: Call,
 ): Outcome {
   const { progress } = task;
   if (progress.is !== "reported") return fail(`${task.id} has no result to accept.`);
   const [first] = blockers(board, task).needs;
   if (first) return fail(`${task.id} builds on ${first.id}, which is not done.`);
+  const made = [...(progress.made ?? []), ...brought];
+  if (made.length > 8) return fail("List at most eight things that were made.");
   const next: Task = {
     ...task,
-    progress: { ...progress, is: "done" },
+    progress: { ...progress, is: "done", ...(made.length > 0 && { made }) },
     since: call.now,
     decision: { ...decision, accepted: true, at: call.now },
   };
@@ -280,9 +286,9 @@ function onTask(
       if (action.attempt !== task.attempt) return fail(`That attempt of ${task.id} is over.`);
       if (waitsForPerson(board, task)) return fail(`${task.id} waits for the user.`);
       if (!action.checked) return fail("Say in checked what you looked at and ran yourself.");
-      const { type: _, taskId: __, attempt: ___, ...check } = action;
+      const { type: _, taskId: __, attempt: ___, made = [], ...check } = action;
       const said = isApproved(task) ? task.decision : undefined;
-      return accept(board, task, { by: "coordinator", ...said, ...check }, call);
+      return accept(board, task, { by: "coordinator", ...said, ...check }, made, call);
     }
     case "redo":
       return redo(board, task, action, call);

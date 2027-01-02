@@ -95,7 +95,7 @@ const signs = {
 
 function row(view: Survey, task: Task, badge = true): Link {
   const state = view.state(task);
-  const more = [view.who(task), view.detail(task)].filter(Boolean).join(" · ");
+  const more = [view.who(task), view.story(task)].filter(Boolean).join(" · ");
   return link(
     task.title,
     screens.task,
@@ -201,12 +201,18 @@ function home(view: Survey): PluginScreenView {
         }),
       ),
       ...(done
-        ? group(
-            "What was made",
-            madeBy(board)
-              .slice(0, 50)
-              .map(({ item, task }) => made(view, item, task)),
-          )
+        ? [
+            ...group(
+              "What was made",
+              madeBy(board)
+                .slice(0, 50)
+                .map(({ item, task }) => made(view, item, task)),
+            ),
+            ...group(
+              "Came back",
+              board.tasks.filter(({ sentBack }) => sentBack).map((task) => row(view, task, false)),
+            ),
+          ]
         : [
             {
               items: [
@@ -300,7 +306,7 @@ function question(task: Task): Link {
 }
 
 function taskDetail(view: Survey, task: Task): PluginScreenView {
-  const { board, now } = view;
+  const { board } = view;
   const state = view.state(task);
   const { progress, decision } = task;
   const result = progress.is === "reported" || progress.is === "done" ? progress : undefined;
@@ -333,15 +339,10 @@ function taskDetail(view: Survey, task: Task): PluginScreenView {
         "Made",
         (result?.made ?? []).map((item) => made(view, item, task)),
       ),
-      ...(decision && !decision.accepted
-        ? group("Came back", [
-            say(clip(decision.reason ?? "", 500) || "No reason was written down.", {
-              icon: "refresh",
-              status: "warning",
-              detail: distance(decision.at, now),
-            }),
-          ])
-        : []),
+      ...words(
+        task.sentBack?.times === 1 ? "Came back once" : `Came back ${task.sentBack?.times} times`,
+        task.sentBack?.reason,
+      ),
       ...group(
         "Needs",
         needs.map((need) => row(view, need)),

@@ -7,8 +7,11 @@ import { release } from "./release.ts";
  * message is from and what it may authorize, so none of that is repeated here.
  */
 
-/** What the person's own command sends in the chat. T3 expands the skill, so its text stays out of sight. */
-export const goOn = "$foreman:run Go on with the plan.";
+/**
+ * What the person's own command sends in the chat, the first time and later. T3 gives a command no way to
+ * read the board. It expands the skill, so the skill's text stays out of sight.
+ */
+export const runPlan = "$foreman:run Run the plan.";
 export const planPrefix = "$foreman:plan ";
 /** The command as T3 lists it. */
 export const runTitle = release.contributions.find(
@@ -35,7 +38,7 @@ function step(board: Board, item: Todo): string {
     case "decide":
       if (isApproved(task))
         return `The user accepted ${named(task)}, attempt ${item.attempt}. Bring its commits in, then accept it.`;
-      return `Check the result of ${named(task)}, attempt ${item.attempt}, and decide. The worker's report is not verified.${task.readOnly ? "" : " Bring its commits in only to accept it."}`;
+      return `Check the result of ${named(task)}, attempt ${item.attempt}, and decide. The worker's report is not verified.${task.readOnly ? "" : " Check it in its own checkout. Bring its commits in only to accept it."}`;
     case "dispatch":
       if (task.progress.is !== "starting") return `Start ${named(task)}.`;
       return [
@@ -109,7 +112,7 @@ const assignment = (task: Task) =>
       : "You work in a Git checkout of your own. It starts from the last commit, without files that the user has not committed. Commit your work here, do not merge it, and name each commit in your answer. If something you need is missing, say so.",
     "If you are unsure or blocked, do not guess and do not ask the user. Ask the thread that gave you this: use your question tool, or end your turn with one clear question. The answer comes back here.",
     "Do nothing that cannot be undone or that leaves this machine, such as a push, a publish or a message, unless it is allowed above.",
-    "End with what you changed, what you checked, what you did not test and links to what you made. The thread that gave you this checks it before it counts as done.",
+    "End with a report that the user can read. Begin with what changed, not with who asked for it. Then say how you checked it, and what you did not test. Link what you made. The thread that gave you this checks it before it counts as done.",
   ].join("\n\n");
 
 /** What the agent should send to T3 to start a worker, argument for argument. */

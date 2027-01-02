@@ -77,16 +77,6 @@ export const recorded = (board: Board, taskId: string, answer: string, byPerson 
   return hear(board, lead, new Map([[requestId, { is: "answered", byPerson, replies }]]), noon)!;
 };
 export const go = (threadId = lead): Action => ({ type: "start", threadId });
-/** Two stages. `z` needs `a`, and `y` only comes later. */
-export const plan = as(
-  lead,
-  initial,
-  { type: "configure", title: "Release", capacity: 2 },
-  ...[wave("one"), wave("two"), task("a"), task("b"), task("z", "two", ["a"]), task("y", "two")],
-  complete,
-);
-/** The same plan once the person said go. */
-export const going = as(you, plan, go());
 /** The board after T3 reported that a run is over. */
 export const ended = (
   board: Board,
@@ -94,3 +84,15 @@ export const ended = (
   endedAt = noon,
   status: Ended["status"] = "completed",
 ) => runEnded(board, { threadId, endedAt, status }, endedAt) ?? board;
+
+const written = as(
+  lead,
+  initial,
+  { type: "configure", title: "Release", capacity: 2 },
+  ...[wave("one"), wave("two"), task("a"), task("b"), task("z", "two", ["a"]), task("y", "two")],
+  complete,
+);
+/** Two stages. `z` needs `a`, and `y` only comes later. The turn that wrote it is over. */
+export const plan = ended(written);
+/** The same plan once the person said go. */
+export const going = as(you, plan, go());

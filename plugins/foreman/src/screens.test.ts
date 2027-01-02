@@ -96,6 +96,15 @@ describe("phone screens", () => {
     );
   });
 
+  it("says at the end which result came back and why", () => {
+    const back = [...T.launch("a"), T.report("a"), T.redo("a", 1, "It crashes.")];
+    const rest = [...T.finish("a", 2), ...["b", "z", "y"].flatMap((id) => T.finish(id))];
+    const all = as(lead, going, ...back, ...rest);
+    expect(titles(all)).toEqual(["Stages", "What was made", "Came back"]);
+    expect(said(all, screens.home)).toContain("came back once: “It crashes.”");
+    expect(said(all, screens.task, at)).toContain("Came back once");
+  });
+
   it("ends with what was made and what nobody tested", () => {
     const last = { ...T.accept("y"), untested: "Windows." } as ReturnType<typeof T.accept>;
     const most = ["a", "b", "z"].flatMap((id) => T.finish(id));

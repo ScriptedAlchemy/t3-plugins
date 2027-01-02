@@ -79,7 +79,10 @@ export function read(stored: StoredBoard): Board {
     // person agreed to each step then, and never to a run to the end.
     ...(!stored.coordinator &&
       launched?.claim && {
-        coordinator: { threadId: launched.claim.threadId, idle: 0 },
+        coordinator: {
+          ...{ threadId: launched.claim.threadId, idle: 0 },
+          ended: launched.since ?? "1970-01-01T00:00:00.000Z",
+        },
       }),
     tasks: stored.tasks.map((task) => {
       const { status: _, receipt: __, evidence: ___, threadId: _t, made: _m, ...rest } = task;

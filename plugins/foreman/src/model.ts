@@ -102,6 +102,8 @@ export const Task = S.Struct({
   asked: S.optionalKey(Asked),
   /** The last accept or redo. Until the next one, it tells the worker why the work came back. */
   decision: S.optionalKey(Decision),
+  /** How often a result of this task came back, whoever sent it, and why the last time. */
+  sentBack: S.optionalKey(S.Struct({ times: count, reason: text })),
   /** How often the coordinator sent results back since a person last decided. */
   returns: S.optionalKey(count),
 });
@@ -159,7 +161,14 @@ export const Action = S.Union([
   S.Struct({ type: S.Literal("scheduled"), at: name, receipt }),
   // and decides.
   S.Struct({ type: S.Literal("report"), ...attempt, ...result }),
-  S.Struct({ type: S.Literal("accept"), ...attempt, ...check, reason: S.optionalKey(text) }),
+  S.Struct({
+    type: S.Literal("accept"),
+    ...attempt,
+    ...check,
+    reason: S.optionalKey(text),
+    /** What bringing it in added, such as a merge commit. */
+    made: result.made,
+  }),
   // It asks in T3, and writes down what it asked and what the person said.
   S.Struct({ type: S.Literal("ask"), taskId: id, requestId: receipt, text }),
   S.Struct({ type: S.Literal("answered"), taskId: id, requestId: receipt, choice: text }),

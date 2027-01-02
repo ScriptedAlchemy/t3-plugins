@@ -1,7 +1,6 @@
 import { useId, useState, type ReactNode } from "react";
 
 import {
-  ago,
   clock,
   count,
   decidedBy,
@@ -319,15 +318,14 @@ export function TaskDetail(
   },
 ) {
   const { view, task, opener, size, onSize } = props;
-  const { board, now, questions } = view;
+  const { board, questions } = view;
   const [again, setAgain] = useState(false);
   const { progress, decision, asked } = task;
   const after = dependents(board, task.id);
   const before = board.tasks.filter(({ id }) => task.needs.includes(id));
   const result = progress.is === "reported" || progress.is === "done" ? progress : undefined;
   const done = progress.is === "done" ? decision : undefined;
-  const back = decision && !decision.accepted ? decision : undefined;
-  const line = [looks[view.state(task)].label, view.detail(task)].filter(Boolean).join(" · ");
+  const line = [looks[view.state(task)].label, view.story(task)].filter(Boolean).join(" · ");
   const peek = size === "peek";
   return (
     <>
@@ -364,11 +362,6 @@ export function TaskDetail(
         <Words title="What was checked" text={done?.checked} />
         <Words title="Not tested" text={done?.untested} />
         <Words title={asked?.choice ? `You answered “${asked.text}”` : ""} text={asked?.choice} />
-        {back && (
-          <p className={css.note}>
-            Came back {ago(back.at, now)}: “{back.reason}”
-          </p>
-        )}
         <dl className={css.facts}>
           {done && (
             <Fact icon="user" label="Accepted">
@@ -552,6 +545,28 @@ export function Options(props: Shared & { readonly onClose: () => void }) {
   );
 }
 
+/** What there is to say about single tasks at the end, each under the task's own name. */
+function Notes(
+  props: Shared & {
+    readonly title: string;
+    readonly text: (task: Task) => string | undefined;
+  },
+) {
+  const { title, text, view } = props;
+  const tasks = view.board.tasks.filter(text);
+  return tasks.length > 0 ? (
+    <section aria-label={title}>
+      <h3>{title}</h3>
+      {tasks.map((task) => (
+        <div key={task.id} className={css.untested}>
+          <TaskLink {...props} task={task} />
+          <p>{text(task)}</p>
+        </div>
+      ))}
+    </section>
+  ) : null;
+}
+
 /** Shown when no task is chosen: how the plan stands, and the one press that moves it. */
 export function Overview(props: Shared) {
   const { view, opener, onSelect, threadId } = props;
@@ -595,7 +610,6 @@ export function Overview(props: Shared) {
     );
   if (phase === "done") {
     const made = madeBy(board);
-    const untested = board.tasks.filter(({ decision }) => decision?.untested);
     return (
       <div className={css.detailBody}>
         <Header where={board.title} title="Everything is done" line={tasks} />
@@ -609,16 +623,8 @@ export function Overview(props: Shared) {
             </div>
           </section>
         )}
-        {untested.length > 0 && (
-          <section aria-label="Not tested">
-            <h3>Not tested</h3>
-            {untested.map((task) => (
-              <p key={task.id} className={css.untested}>
-                {task.decision?.untested} <TaskLink {...props} task={task} />
-              </p>
-            ))}
-          </section>
-        )}
+        <Notes {...props} title="Came back" text={(task) => task.sentBack?.reason} />
+        <Notes {...props} title="Not tested" text={({ decision }) => decision?.untested} />
         <p className={css.note}>
           <b>Not right?</b> Open a task and choose Do it again. For something new, ask in {thread}.
         </p>

@@ -53,7 +53,9 @@ function Node(props: {
   const detail = view.detail(task);
   // What a task waits for says more than that it waits.
   const word = state === "todo" && detail ? "" : look.label;
-  const line = [view.who(task), !asks && word, !asks && detail].filter(Boolean).join(" · ");
+  const line = [view.who(task), !asks && word, !asks && view.story(task)]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <button
       type="button"
@@ -69,7 +71,7 @@ function Node(props: {
         <Icon name={state} />
         <span>
           <b>{task.title}</b>
-          {line && <small>{line.charAt(0).toUpperCase() + line.slice(1)}</small>}
+          {line && <small title={line}>{line.charAt(0).toUpperCase() + line.slice(1)}</small>}
         </span>
       </span>
       {asks && (

@@ -323,6 +323,37 @@ describe("doing work again", () => {
   });
 });
 
+describe("a result that came back", () => {
+  it("stays on record after the next one is accepted, with the last reason", () => {
+    const back = as(lead, reported, T.redo("a", 1, "It crashes."));
+    expect(get(back, "a").sentBack).toEqual({ times: 1, reason: "It crashes." });
+    const done = as(lead, back, ...T.finish("a", 2));
+    expect(get(done, "a")).toMatchObject({
+      progress: { is: "done" },
+      decision: { accepted: true },
+      sentBack: { times: 1, reason: "It crashes." },
+    });
+    expect(get(as(you, done, T.redo("a", 2, "Slow.")), "a").sentBack).toEqual({
+      ...{ times: 2, reason: "Slow." },
+    });
+  });
+
+  it("is none when the worker never brought one", () => {
+    const cut = as(lead, going, ...T.launch("a"), T.redo("a", 1, "Its run was interrupted."));
+    expect(get(cut, "a")).not.toHaveProperty("sentBack");
+  });
+});
+
+it("lists what bringing a result in added, beside what the worker made", () => {
+  const merge = { kind: "commit", sha: "08a1e39", title: "Merge the work" } as const;
+  const accept = { ...T.accept("a"), made: [merge] } as Action;
+  expect(get(as(lead, reported, accept), "a").progress).toMatchObject({
+    made: [{ kind: "file", path: "a.md" }, merge],
+  });
+  const many = { ...accept, made: Array(8).fill(merge) } as Action;
+  expect(refusal(reported, lead, many)).toMatch(/at most eight/);
+});
+
 describe("saying go", () => {
   it("comes before the first launch, and no agent's launch stands in for it", () => {
     expect(refusal(plan, lead, T.dispatch("a"))).toMatch(/has not said go/);

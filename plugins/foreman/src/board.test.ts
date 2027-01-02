@@ -29,9 +29,36 @@ describe("what a person sees", () => {
       T.redo("a"),
     );
     expect(seen(again)).toMatchObject({
-      a: "todo: starts next",
+      a: "todo: starts next · came back once",
       z: "todo: checked again after “Do a”",
     });
+  });
+
+  it("says that a worker is finished as soon as T3 does", () => {
+    const working = as(lead, going, ...T.launch("a"));
+    expect(seen(T.ended(working, T.worker("a"), after(1)), after(2))).toMatchObject({
+      a: "working: finished, to be checked",
+    });
+  });
+
+  it("keeps saying that a result came back, and why where there is room", () => {
+    const back = as(lead, going, ...T.launch("a"), T.report("a"), T.redo("a", 1, "It crashes."));
+    expect(seen(back)).toMatchObject({ a: "todo: starts next · came back once" });
+    const done = as(lead, back, ...T.finish("a", 2));
+    expect(seen(done)).toMatchObject({ a: "done: came back once" });
+    expect(survey(done, noon).story(get(done, "a"))).toBe("came back once: “It crashes.”");
+  });
+
+  it("is ready only once the turn that writes the plan is over", () => {
+    const writing = as(lead, plan, T.task("c"), T.complete);
+    expect(survey(writing, noon).phase).toBe("planning");
+    expect(survey(T.ended(writing), noon).phase).toBe("ready");
+  });
+
+  it("names the first of many things that a task waits for, and how many more", () => {
+    const needs = ["a", "b", "z"];
+    const board = as(lead, plan, T.task("last", "two", needs));
+    expect(seen(board)).toMatchObject({ last: "todo: waits for “Do a” and 2 more" });
   });
 
   it("follows the plan from the first task to the last", () => {
@@ -49,7 +76,7 @@ describe("what a person sees", () => {
     const done = as(lead, going, ...all);
     expect(phase(done)).toBe("done");
     // More work after that waits for the next go.
-    const more = as(lead, done, T.task("c", "two"), T.complete);
+    const more = T.ended(as(lead, done, T.task("c", "two"), T.complete));
     expect([phase(more), statusLine(survey(more, noon)).text]).toEqual([
       "ready",
       "4 of 5 done · waits for your go",

@@ -25,7 +25,7 @@ const isDone = ({ progress: at }: Task) => at.is === "done";
 export const count = (amount: number, word: string) =>
   `${amount} ${word}${amount === 1 ? "" : "s"}`;
 export function list(names: readonly string[]) {
-  const shown = names.length > 4 ? [...names.slice(0, 2), `${names.length - 2} more`] : names;
+  const shown = names.length > 2 ? [names[0]!, `${names.length - 1} more`] : names;
   return shown.length < 2
     ? (shown[0] ?? "")
     : `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}`;
@@ -88,8 +88,12 @@ export function clock(iso: string, now: string) {
   });
 }
 
+/** That a result came back stays visible, also once the next one is accepted. */
+const cameBack = ({ sentBack }: Task) =>
+  sentBack ? `came back ${sentBack.times === 1 ? "once" : `${sentBack.times} times`}` : "";
+
 /** What is true about a task beyond its state, in one short line. Empty when there is nothing to add. */
-function detail(board: Board, task: Task, now: string, free: boolean, time: typeof clock): string {
+function standingOf(board: Board, task: Task, now: string, free: boolean, time: typeof clock): string {
   const { progress: at, since } = task;
   if (isOpen(task) && at.is !== "done") return "question";
   switch (at.is) {
@@ -98,6 +102,7 @@ function detail(board: Board, task: Task, now: string, free: boolean, time: type
     case "starting":
       return "starting";
     case "working":
+      if (at.ended) return "finished, to be checked";
       return since ? ago(since, now) : "";
     case "reported": {
       const { needs } = blockers(board, task);
@@ -140,7 +145,10 @@ export function survey(board: Board, now: string, time = clock) {
           ? "done"
           : board.going
             ? "running"
-            : "ready";
+            : // The thread that wrote the plan is still at it, and may say more about it.
+              board.coordinator && !board.coordinator.ended
+              ? "planning"
+              : "ready";
   const state = (task: Task): State => {
     if (isDone(task)) return "done";
     if (questions.includes(task)) return "asks";
@@ -148,12 +156,19 @@ export function survey(board: Board, now: string, time = clock) {
   };
   const names = nameAgents(board);
   const name = ({ owner }: Task) => names.get(owner) ?? owner;
+  const detail = (task: Task) =>
+    [standingOf(board, task, now, next.includes(task), time), cameBack(task)]
+      .filter(Boolean)
+      .join(" · ");
   return {
     board,
     now,
     phase,
     state,
-    detail: (task: Task) => detail(board, task, now, next.includes(task), time),
+    detail,
+    /** The same with the reason why it came back, where there is room for more than one line. */
+    story: (task: Task) =>
+      detail(task) + (task.sentBack ? `: “${task.sentBack.reason}”` : ""),
     withState: (one: State) => tasks.filter((task) => state(task) === one),
     /** Questions for the person, the one that frees the most work first. */
     questions,

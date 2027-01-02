@@ -600,13 +600,15 @@
   font-weight: 600;
 }
 
+/* What a task waits for, or why it came back, is read here. Only a long reason is cut. */
 .nodeRow small {
-  display: block;
+  display: -webkit-box;
   overflow: hidden;
   color: var(--muted-foreground);
   font-size: var(--tiny);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
 .warn {
@@ -848,12 +850,12 @@
 }
 
 .untested {
-  margin-top: 0.25rem;
+  margin-top: 0.5rem;
   font-size: var(--small);
   overflow-wrap: anywhere;
 }
 
-.untested .link {
+.untested p {
   margin-top: 0.25rem;
 }
 

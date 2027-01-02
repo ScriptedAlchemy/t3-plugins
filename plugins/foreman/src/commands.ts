@@ -1,5 +1,5 @@
 import type { ComposerActions, ComposerSnapshot } from "t3_api/ui";
-import { goOn, planPrefix } from "./coordinator.ts";
+import { runPlan, planPrefix } from "./coordinator.ts";
 
 type Draft = Pick<ComposerSnapshot, "threadId" | "isRunning" | "text" | "attachmentCount">;
 type Actions = Pick<ComposerActions, "startTurn" | "appendText" | "replaceText" | "requestSubmit">;
@@ -9,7 +9,7 @@ const unavailable = () => new Error("Foreman could not write the message.");
 /** Sends the request on an idle thread. Otherwise it waits in the message box, after any draft. */
 export async function runForeman(draft: Draft | undefined, actions: Actions | undefined) {
   if (!draft || !actions) throw unavailable();
-  const text = goOn;
+  const text = runPlan;
   const idle = draft.threadId !== null && !draft.isRunning;
   if (idle && (await actions.startTurn({ text }))) return;
   // The desktop composer starts turns for a plugin only while the plugin also shows a control there.
