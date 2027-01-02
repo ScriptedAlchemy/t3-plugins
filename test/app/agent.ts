@@ -1,4 +1,5 @@
 import { judgeOwnWork, runPlan, stageBoard, type StdioServer } from "./foreman-agent.ts";
+import { journey, learn, parts, takeTurn } from "./foreman-journey-agent.ts";
 import { spawnSync } from "node:child_process";
 import { existsSync, rmSync } from "node:fs";
 import { createInterface } from "node:readline";
@@ -130,13 +131,26 @@ for await (const line of createInterface({ input: process.stdin })) {
     }
     // T3 expands the skill mention, so the agent gets a path to read instead of the whole text.
     const prompt: string = params.prompt.map((part: { text?: string }) => part.text ?? "").join("\n");
+    const script = parts(prompt)[1].includes("stage the board") ? undefined : journey();
+    if (!script) learn();
+    const turn = script && (await takeTurn(servers, prompt, script));
+    if (turn === "hold") {
+      hold(id, params.sessionId);
+      continue;
+    }
+    if (turn === "fail") {
+      send({ id, error: { code: -32603, message: "The provider failed" } });
+      continue;
+    }
     const skill = /\/foreman-(agent|start)$/.test(project)
       ? /^foreman skill: run\n<foreman>: (.+)$/m.exec(prompt)?.[1]
       : undefined;
     const assigned = /Foreman task ([\w-]+), attempt/.exec(prompt)?.[1];
     // T3 puts what plugins want the agent to know before the message itself.
     const context = /\[Plugin context: t3\/foreman\/[^\]]*\]\n[\s\S]*?(?=\n\nCurrent message:|\n\n\[|$)/.exec(prompt)?.[0];
-    const text = skill
+    const text = turn
+      ? turn
+      : skill
       ? await runPlan(servers, skill).catch(error => String(error))
       : assigned
       ? await judgeOwnWork(servers, assigned)
@@ -161,3 +175,5 @@ for await (const line of createInterface({ input: process.stdin })) {
   }
   send({ id, result });
 }
+// Without T3, a held turn must not keep this process alive.
+process.exit();

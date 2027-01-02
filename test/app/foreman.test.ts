@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, expect, test } from "@rstest/core";
-import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Locator, Page } from "playwright";
+import { api, firstCommit, say, stage } from "./foreman-board.ts";
 import { layouts, start, type Thread } from "./host.ts";
 import { rpc } from "./rpc.ts";
 
@@ -39,26 +39,6 @@ async function second({ page, scope }: Thread) {
   return { page: other, close: () => context.close() };
 }
 
-async function say(page: Page, text: string) {
-  await page.locator('[contenteditable="true"]').first().click();
-  await page.keyboard.type(text);
-  await page.keyboard.press("Enter");
-}
-let steps = 0;
-/** Lets the chat's own agent do this on the board, so T3 names its thread as the one that runs the plan. */
-async function stage(
-  { page, workspaceRoot }: Pick<Thread, "page" | "workspaceRoot">,
-  ...actions: object[]
-) {
-  const step = ++steps;
-  await writeFile(join(workspaceRoot, "stage.json"), JSON.stringify({ step, actions }));
-  await say(page, "stage the board");
-  await page
-    .getByText(new RegExp(`^(Staged ${step}|Error: .*)$`))
-    .last()
-    .waitFor({ timeout: 15_000 });
-  await page.getByText(`Staged ${step}`, { exact: true }).waitFor();
-}
 /** Keeps the chat's agent at work until the returned function is called. */
 async function occupy({ page, workspaceRoot }: Thread) {
   await say(page, "hold the chat");
@@ -105,38 +85,6 @@ const ask = (taskId: string, text = "Which name should it have?") => ({
   recommend: "Foreman",
 });
 
-async function api(thread: Thread) {
-  const { featurePlugins } = await rpc(thread, "server.getConfig", {});
-  const { pluginId, generation, releaseId, available } = featurePlugins.find(
-    (entry: { pluginId: string }) => entry.pluginId === "t3/foreman",
-  );
-  expect(available).toBe(true);
-  const { environmentId, projectId } = thread.scope;
-  const target = {
-    ...{ pluginId, generation, releaseId },
-    scope: { type: "project", environmentId, projectId },
-  };
-  const read = async (operationId: string, input: object) =>
-    (
-      await rpc(thread, "plugins.invoke", {
-        ...target,
-        ...{ requestId: randomUUID(), operationId, operationVersion: "1", input },
-      })
-    ).value;
-  const command = (commandName: string, input: object) =>
-    rpc(thread, "plugins.command", {
-      ...target,
-      ...{ requestId: randomUUID(), domainId: "work", commandName, commandVersion: "1" },
-      ...{ commandId: randomUUID(), input },
-    });
-  return {
-    read: () => read("board", {}),
-    show: (screenId: string, parameters = {}) => read("screen", { screenId, parameters }),
-    press: (parameters: object) => command("act", { screenId: "task", parameters }),
-    edit: (action: object) => command("change", { action }),
-  };
-}
-
 /** Runs one story, and shows the page when it goes wrong. */
 async function story(
   name: string,
@@ -147,6 +95,7 @@ async function story(
   const { page } = thread;
   page.setDefaultTimeout(7_000);
   try {
+    await firstCommit(thread);
     await page
       .getByText("ACP fixture replied", { exact: true })
       .first()

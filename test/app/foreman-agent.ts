@@ -9,7 +9,7 @@ export type StdioServer = {
   args: string[];
   env: { name: string; value: string }[];
 };
-type Step = { do: string; taskId?: string; attempt?: number };
+export type Step = { do: string; taskId?: string; attempt?: number };
 type Reply = {
   revision: number;
   todo: Step[];
@@ -17,7 +17,7 @@ type Reply = {
 };
 
 /** An agent's own line to T3, with the credential T3 gave its thread. */
-async function connect(servers: StdioServer[]) {
+export async function connect(servers: StdioServer[]) {
   const server = servers.find((entry) => entry.name === "t3-code");
   if (!server?.command) throw new Error("Missing T3 agent bridge");
   const bridge = spawn(server.command, server.args, {
