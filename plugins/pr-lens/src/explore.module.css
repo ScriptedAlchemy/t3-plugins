@@ -419,8 +419,12 @@
     flex: none;
     flex-direction: column;
   }
+  /* The strip scrolls sideways only. A box that also scrolled down caught every swipe meant for
+     the page. */
   .files {
     flex: none;
+    max-height: none;
+    overflow: visible;
   }
   .map {
     flex: none;

@@ -22,13 +22,27 @@
   font-size: 0.75rem;
 }
 
+/* T3's segmented control: a muted track, and the chosen tab raised out of it. */
+.workspaceNav [role="tablist"] {
+  flex-wrap: nowrap;
+  gap: 0.125rem;
+  min-width: 0;
+  padding: 0.125rem;
+  border-radius: 0.5rem;
+  background: var(--muted);
+}
+
 .workspaceNav [role="tab"] {
   border-color: transparent;
+  color: var(--muted-foreground);
+  background: none;
+  font-weight: 500;
 }
 
 .workspaceNav [role="tab"][aria-selected="true"] {
-  border-color: var(--border);
-  background: var(--muted);
+  color: var(--foreground);
+  background: var(--background);
+  box-shadow: 0 0 0 1px var(--border);
 }
 
 .workspaceNav button:focus-visible {

@@ -358,6 +358,7 @@ test.each(surfaceLayouts)("PR Lens opens the selected file's diff from its map (
     const lens = page.getByRole("dialog", { name: "PR Lens workspace" });
     const file = lens.getByRole("button", { name: /hello\.ts/ });
     await expectTouchReady(layout, lens, [
+      lens.getByRole("tab", { name: "Overview" }),
       lens.getByRole("tab", { name: "Explore" }),
       lens.getByRole("tab", { name: "Narrative" }),
       lens.getByRole("button", { name: "Expand canvas" }),
@@ -397,6 +398,61 @@ test.each(surfaceLayouts)("PR Lens opens the selected file's diff from its map (
     await press(layout, lens.getByText("Source locations"));
     await press(layout, lens.getByRole("button", { name: /hello\.ts/ }).last());
     await page.getByText("export const greeting = 'hello';", { exact: false }).first().waitFor();
+  }, undefined, layout));
+
+test.each(surfaceLayouts)("PR Lens Overview tours the change on its map (%s)", (layout) =>
+  withT3("lens-tour", async ({ page, scope, workspaceRoot }) => {
+    await review(page, scope.projectId, workspaceRoot);
+    await press(layout, page.getByRole("button", { name: "Code", exact: true }));
+    await press(layout, page.getByRole("button", { name: "Review layout" }));
+    await press(layout, page.getByText("PR Lens", { exact: true }));
+    const lens = page.getByRole("dialog", { name: "PR Lens workspace" });
+    const map = lens.getByRole("region", { name: "Map of this change" });
+    await map.getByRole("heading", { name: "The whole change" }).waitFor();
+    await map.getByRole("img").waitFor();
+    const start = map.getByRole("button", { name: "Start the tour" });
+    await expectTouchReady(layout, lens, [start]);
+    await press(layout, start);
+    await map.getByRole("heading", { name: /^Stop 1 of 2:/ }).waitFor();
+    const back = map.getByRole("button", { name: "Back" });
+    const next = map.getByRole("button", { name: "Next" });
+    await expectTouchReady(layout, lens, [back, next]);
+    // The camera has framed the stop: the picture is larger than the stage, and the stage clips it.
+    const stage = map.locator("#pr-lens-map");
+    await expect
+      .poll(() =>
+        stage.evaluate((node) => {
+          const picture = node.querySelector("img")!.getBoundingClientRect();
+          const box = node.getBoundingClientRect();
+          return picture.width > box.width && getComputedStyle(node).overflowX === "hidden";
+        }),
+      )
+      .toBe(true);
+    // A card leads to its file in the list under the map.
+    const file = lens.getByRole("button", { name: /hello\.ts/ });
+    expect(await file.getAttribute("aria-expanded")).toBe("false");
+    await press(layout, map.getByRole("link", { name: /hello\.ts/ }));
+    await expect.poll(() => file.getAttribute("aria-expanded")).toBe("true");
+    // The buttons stay where they are from stop to stop, whatever the words under them do.
+    // Measured from the top of the map in one reading, so the page scrolling to the file does not count.
+    const place = () =>
+      back.evaluate((node) =>
+        Math.round(node.getBoundingClientRect().top - node.closest("section")!.getBoundingClientRect().top),
+      );
+    const held = await place();
+    await press(layout, next);
+    await map.getByRole("heading", { name: /^Stop 2 of 2:/ }).waitFor();
+    expect(await place()).toBe(held);
+    const whole = map.getByRole("button", { name: "Whole change" });
+    await expectTouchReady(layout, lens, [whole]);
+    await press(layout, whole);
+    await map.getByRole("heading", { name: "The whole change" }).waitFor();
+    expect(await place()).toBe(held);
+    // Only the page scrolls: nothing in the Overview is wider than it.
+    const overview = await lens
+      .getByRole("region", { name: "Overview" })
+      .evaluate((node) => ({ scrollWidth: node.scrollWidth, clientWidth: node.clientWidth }));
+    expect(overview.scrollWidth, JSON.stringify(overview)).toBeLessThanOrEqual(overview.clientWidth + 1);
   }, undefined, layout));
 
 test("CPA supplies the authenticated loopback model catalog", () =>
@@ -765,6 +821,7 @@ test.each(surfaceLayouts)("PR Lens Explore lists the indexed relationships it dr
       await press(layout, page.getByRole("button", { name: "Review layout" }));
       await press(layout, page.getByText("PR Lens", { exact: true }));
       const lens = page.getByRole("dialog", { name: "PR Lens workspace" });
+      await press(layout, lens.getByRole("tab", { name: "Explore" }));
       await press(layout, lens.getByRole("button", { name: /hello\.ts/ }));
       // The code search plugin indexes the project, then the changed file lists its symbols.
       const symbol = lens.getByRole("button", { name: /^greet function/ });

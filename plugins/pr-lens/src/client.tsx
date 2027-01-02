@@ -16,6 +16,7 @@ import type { Anchor, AnchorTrust, ReviewGraph } from "./graph.ts";
 import { prLensIdentity } from "./identity.ts";
 import { cacheGraph, getCachedGraph, reviewGraphCacheKey } from "./graphCache.ts";
 import styles from "./layout.module.css";
+import { OverviewPanel } from "./overview.tsx";
 
 const ExplorePanel = lazy(() =>
   import("./explore.tsx").then((module) => ({ default: module.ExplorePanel })),
@@ -523,9 +524,14 @@ function focusCloseButton(node: HTMLButtonElement | null) {
 }
 
 function ReviewWorkspace(props: ReviewLayoutProps) {
-  const [mode, setMode] = useState<"explore" | "narrative">(
-    props.featureContext || props.files.length > 0 ? "explore" : "narrative",
+  // The overview needs only the loaded files, so it is what a review opens on.
+  const [mode, setMode] = useState<"overview" | "explore" | "narrative">(
+    props.files.length > 0 ? "overview" : props.featureContext ? "explore" : "narrative",
   );
+  const [explored, setExplored] = useState<string | undefined>(undefined);
+  const canExplore =
+    typeof props.queryProjectCode === "function" ||
+    (props.featureContext?.operations.length ?? 0) > 0;
   const [ready, setReady] = useState(false);
   const [opened, setOpened] = useState<string | null>(null);
   const origin = useRef<HTMLElement | null>(null);
@@ -545,7 +551,7 @@ function ReviewWorkspace(props: ReviewLayoutProps) {
     else el.show();
     setExpanded(full);
   }
-  const hasMap = mode === "explore" || ready;
+  const hasMap = mode !== "narrative" || ready;
   const inspecting = hasMap && opened !== null;
   function showDiff(path: string, trigger: HTMLElement | null) {
     origin.current = trigger;
@@ -582,7 +588,7 @@ function ReviewWorkspace(props: ReviewLayoutProps) {
     >
       <header className={styles.workspaceNav}>
         <div className={styles.actions} role="tablist" aria-label="PR Lens modes">
-          {(["explore", "narrative"] as const).map((entry) => (
+          {(["overview", "explore", "narrative"] as const).map((entry) => (
             <button
               key={entry}
               type="button"
@@ -593,7 +599,7 @@ function ReviewWorkspace(props: ReviewLayoutProps) {
                 setOpened(null);
               }}
             >
-              {entry === "explore" ? "Explore" : "Narrative"}
+              {entry === "overview" ? "Overview" : entry === "explore" ? "Explore" : "Narrative"}
             </button>
           ))}
         </div>
@@ -603,9 +609,28 @@ function ReviewWorkspace(props: ReviewLayoutProps) {
           </button>
         </div>
       </header>
-      {mode === "explore" ? (
+      {mode === "overview" ? (
+        <OverviewPanel
+          {...props}
+          onOpened={showDiff}
+          onExplore={
+            canExplore
+              ? (path) => {
+                  setExplored(path);
+                  setOpened(null);
+                  setMode("explore");
+                }
+              : undefined
+          }
+        />
+      ) : mode === "explore" ? (
         <Suspense fallback={<p className={styles.note}>Loading code explorer…</p>}>
-          <ExplorePanel {...props} onOpened={showDiff} onNarrative={() => setMode("narrative")} />
+          <ExplorePanel
+            {...props}
+            initialPath={explored}
+            onOpened={showDiff}
+            onNarrative={() => setMode("narrative")}
+          />
         </Suspense>
       ) : (
         <GraphPanel
